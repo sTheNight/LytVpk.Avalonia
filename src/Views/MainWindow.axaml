@@ -23,13 +23,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://LytVpk.Avalonia/Views/MainWindowChrome.axaml" />
             </ResourceDictionary.MergedDictionaries>
-            <StreamGeometry x:Key="IconMods">M3,3 H9 V9 H3 Z M11,3 H17 V9 H11 Z M3,11 H9 V17 H3 Z M11,11 H17 V17 H11 Z</StreamGeometry>
-            <StreamGeometry x:Key="IconWorkshop">M10,2 L12.5,7.1 L18,7.9 L14,11.8 L15,17.3 L10,14.7 L5,17.3 L6,11.8 L2,7.9 L7.5,7.1 Z</StreamGeometry>
-            <StreamGeometry x:Key="IconDownload">M9,2 H11 V10 L14,7 L15.5,8.5 L10,14 L4.5,8.5 L6,7 L9,10 Z M3,15 H17 V17 H3 Z</StreamGeometry>
-            <StreamGeometry x:Key="IconServer">M2,3 H18 V9 H2 Z M4,5 V7 H6 V5 Z M2,11 H18 V17 H2 Z M4,13 V15 H6 V13 Z</StreamGeometry>
-            <StreamGeometry x:Key="IconTools">M12,2 A5,5 0 0 0 7,8 L2,13 A2.8,2.8 0 0 0 6,17 L11,12 A5,5 0 0 0 17,5 L14,8 L11.5,7 L11,5 Z</StreamGeometry>
-            <StreamGeometry x:Key="IconSettings">M8,2 H12 L12.5,4.2 L14,5.1 L16.1,4.3 L18,7.7 L16.5,9.3 V10.7 L18,12.3 L16.1,15.7 L14,14.9 L12.5,15.8 L12,18 H8 L7.5,15.8 L6,14.9 L3.9,15.7 L2,12.3 L3.5,10.7 V9.3 L2,7.7 L3.9,4.3 L6,5.1 L7.5,4.2 Z M10,7 A3,3 0 1 0 10,13 A3,3 0 1 0 10,7 Z</StreamGeometry>
-            <StreamGeometry x:Key="IconPlay">M5,2 L17,10 L5,18 Z</StreamGeometry>
         </ResourceDictionary>
     </Window.Resources>
     <Window.WindowDecorationsTheme>
@@ -50,37 +43,37 @@
                          AutomationProperties.Name="应用导航">
                     <ListBoxItem Classes="nav">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <PathIcon Data="{StaticResource IconMods}" />
+                            <LucideIcon Kind="Layers" />
                             <TextBlock Text="Mod 管理" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem Classes="nav">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <PathIcon Data="{StaticResource IconWorkshop}" />
+                            <LucideIcon Kind="Star" />
                             <TextBlock Text="创意工坊" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem Classes="nav">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <PathIcon Data="{StaticResource IconDownload}" />
-                        <TextBlock Text="下载管理" />
+                            <LucideIcon Kind="Download" />
+                            <TextBlock Text="下载与解析" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem Classes="nav">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <PathIcon Data="{StaticResource IconServer}" />
+                            <LucideIcon Kind="Server" />
                             <TextBlock Text="收藏服务器" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem Classes="nav">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <PathIcon Data="{StaticResource IconTools}" />
+                            <LucideIcon Kind="Wrench" />
                             <TextBlock Text="工具箱" />
                         </StackPanel>
                     </ListBoxItem>
                     <ListBoxItem Classes="nav">
                         <StackPanel Orientation="Horizontal" Spacing="12">
-                            <PathIcon Data="{StaticResource IconSettings}" />
+                            <LucideIcon Kind="Settings" />
                             <TextBlock Text="设置" />
                         </StackPanel>
                     </ListBoxItem>
@@ -88,7 +81,7 @@
                 <Button Grid.Row="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
                         Padding="12,9" Command="{Binding LaunchGameCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="9">
-                        <PathIcon Data="{StaticResource IconPlay}" Foreground="{DynamicResource AccentTextBrush}" />
+                        <LucideIcon Kind="Play" Foreground="{DynamicResource AccentTextBrush}" />
                         <TextBlock Text="启动游戏" />
                     </StackPanel>
                 </Button>

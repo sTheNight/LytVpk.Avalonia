@@ -32,7 +32,7 @@ internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : Observa
 internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : ObservableObject
 {
     private const int PageSize = 50;
-    private static readonly string[] SortValues = ["trend", "recent", "top", "relevance"];
+    private static readonly string[] SortValues = ["trend", "recent", "top", "subs", "relevance"];
     private static readonly string?[] Tags = [null, "Survivors", "Infected", "Campaigns", "Weapons", "Sounds"];
     private int _page = 1;
     private bool _watch;
@@ -70,6 +70,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     public IReadOnlyList<WorkshopItem> Requirements => Detail?.RequiredItems ?? [];
     public bool HasChildren => Children.Count > 0;
     public bool HasRequirements => Requirements.Count > 0;
+    public WorkspaceViewModel Workspace => workspace;
 
     private string Line => workspace.State.Settings.ApiLine;
     private string CurrentQuery => Query?.Trim() ?? "";
@@ -94,33 +95,35 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     }
 
     [RelayCommand]
-    private async Task SearchAsync()
-    {
-        if (WorkshopService.TryParseId(CurrentQuery) is { } id)
-        {
-            await OpenIdAsync(id);
-            return;
-        }
+    private Task SearchAsync() => WorkshopService.TryParseId(CurrentQuery) is { } id ? OpenIdAsync(id) : SearchResultsAsync();
 
-        _search = (CurrentQuery, SortValues[Math.Clamp(SortIndex, 0, SortValues.Length - 1)], TypeIndex == 1 ? "1" : "0",
-            Tags[Math.Clamp(CategoryIndex, 0, Tags.Length - 1)]);
-        await LoadPageAsync(1);
+    partial void OnSortIndexChanged(int value)
+    {
+        if (value >= 0 && !_watch && !HasDetail && !workspace.Busy)
+            _ = SearchResultsAsync();
     }
 
-    private Task LoadPageAsync(int page) => workspace.RunAsync("正在读取创意工坊…", async token =>
-    {
-        var result = await WorkshopService.SearchAsync(Line, page, _search.Query, _search.Sort, _search.Type, _search.Tag, token);
-        _watch = false;
-        _page = page;
-        WatchToggle = "稍后再看";
-        ListTitle = "搜索结果";
-        SetList(result.Items, "没有找到符合条件的工坊物品。");
-        var totalPages = Math.Max(1, (result.Total + (long)PageSize - 1) / PageSize);
-        PageLabel = $"第 {page} 页 / 共 {totalPages} 页";
-        CanPrevious = page > 1;
-        CanNext = page < totalPages;
-        workspace.SetStatus($"工坊返回 {result.Total:N0} 个结果。");
-    });
+    private Task SearchResultsAsync() => LoadPageAsync(1, (CurrentQuery,
+        SortValues[Math.Clamp(SortIndex, 0, SortValues.Length - 1)], TypeIndex == 1 ? "1" : "0",
+        Tags[Math.Clamp(CategoryIndex, 0, Tags.Length - 1)]));
+
+    private Task LoadPageAsync(int page, (string Query, string Sort, string Type, string? Tag)? request = null) =>
+        workspace.RunAsync("正在读取创意工坊…", async token =>
+        {
+            var search = request ?? _search;
+            var result = await WorkshopService.SearchAsync(Line, page, search.Query, search.Sort, search.Type, search.Tag, token);
+            _search = search;
+            _watch = false;
+            _page = page;
+            WatchToggle = "稍后再看";
+            ListTitle = "搜索结果";
+            SetList(result.Items, "没有找到符合条件的工坊物品。");
+            var totalPages = Math.Max(1, (result.Total + (long)PageSize - 1) / PageSize);
+            PageLabel = $"第 {page} 页 / 共 {totalPages} 页";
+            CanPrevious = page > 1;
+            CanNext = page < totalPages;
+            workspace.SetStatus($"工坊返回 {result.Total:N0} 个结果。");
+        });
 
     [RelayCommand] private Task PreviousAsync() => LoadPageAsync(_page - 1);
     [RelayCommand] private Task NextAsync() => LoadPageAsync(_page + 1);
@@ -170,7 +173,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
                 await slots.WaitAsync(request.Token);
                 try
                 {
-                    var bitmap = await ReadPreviewAsync(tile.Item.PreviewUrl, 480, request.Token);
+                    var bitmap = await WorkshopService.LoadPreviewAsync(tile.Item.PreviewUrl, 480, request.Token);
                     if (request.IsCancellationRequested)
                         bitmap?.Dispose();
                     else
@@ -256,7 +259,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         _previewRequest = request;
         try
         {
-            var bitmap = await ReadPreviewAsync(url, 680, request.Token);
+            var bitmap = await WorkshopService.LoadPreviewAsync(url, 680, request.Token);
             if (request.IsCancellationRequested || Detail?.PreviewUrl != url)
                 bitmap?.Dispose();
             else
@@ -266,25 +269,6 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         {
             if (ReferenceEquals(_previewRequest, request))
                 _previewRequest = null;
-        }
-    }
-
-    private static async Task<Bitmap?> ReadPreviewAsync(string? url, int width, CancellationToken token)
-    {
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
-        request.CancelAfter(TimeSpan.FromSeconds(15));
-        try
-        {
-            var bytes = await WorkshopService.PreviewAsync(url, request.Token);
-            if (bytes is null || request.IsCancellationRequested)
-                return null;
-            using var input = new MemoryStream(bytes);
-            return Bitmap.DecodeToWidth(input, width);
-        }
-        catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or
-                                           IOException or InvalidOperationException or ArgumentException)
-        {
-            return null;
         }
     }
 
@@ -317,4 +301,16 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     [RelayCommand] private Task OpenHomeAsync() => workspace.OpenAsync(WorkshopService.BrowserHome);
     [RelayCommand] private Task OpenItemAsync() => Detail is { } item
         ? workspace.OpenAsync(WorkshopService.BrowserUrl(item.Id)) : Task.CompletedTask;
+
+    [RelayCommand] private Task CopyItemIdAsync() => Detail is { } item
+        ? CopyAsync(item.Id, "工坊 ID") : Task.CompletedTask;
+
+    [RelayCommand] private Task CopyItemLinkAsync() => Detail is { } item
+        ? CopyAsync(WorkshopService.BrowserUrl(item.Id), "Steam 链接") : Task.CompletedTask;
+
+    private Task CopyAsync(string text, string label) => workspace.RunAsync($"正在复制{label}…", async _ =>
+    {
+        await workspace.Desktop.WriteClipboardAsync(text);
+        workspace.SetStatus($"已复制{label}。");
+    });
 }

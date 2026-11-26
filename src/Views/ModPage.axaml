@@ -4,40 +4,16 @@
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              x:Class="LytVpk.Avalonia.Views.ModPage" x:DataType="vm:ModViewModel">
     <UserControl.Resources>
-        <StreamGeometry x:Key="ArchiveIcon">M2,5 L10,1 L18,5 V15 L10,19 L2,15 Z M4,6 L10,9 L16,6 L10,3 Z M4,8 V14 L9,16.5 V10.5 Z M11,10.5 V16.5 L16,14 V8 Z</StreamGeometry>
-        <StreamGeometry x:Key="FolderIcon">M2,4 H8 L10,6 H18 V17 H2 Z M4,8 V15 H16 V8 Z</StreamGeometry>
-        <StreamGeometry x:Key="RefreshIcon">M13.5,6.5 A5.25,5.25 0 1 0 13.5,10.5 M13.5,2.75 V6.5 H9.75</StreamGeometry>
-        <StreamGeometry x:Key="ImportIcon">M9,2 H11 V10 L14,7 L15.5,8.5 L10,14 L4.5,8.5 L6,7 L9,10 Z M3,15 H17 V17 H3 Z</StreamGeometry>
         <DataTemplate x:Key="ModStatusTemplate" x:DataType="svc:ModItem">
             <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                <Border Classes="modStatus" Classes.enabled="{Binding IsEnabled}" Classes.disabled="{Binding IsDisabled}">
-                    <TextBlock Text="{Binding StatusLabel}" FontSize="12" FontWeight="SemiBold" />
+                <Border Classes="statusBadge" Classes.positive="{Binding IsEnabled}" Classes.negative="{Binding IsDisabled}">
+                    <TextBlock Text="{Binding StatusLabel}" />
                 </Border>
-                <TextBlock IsVisible="{Binding HasWarning}" Text="!" FontWeight="Bold"
-                           Foreground="{DynamicResource WarningText}" VerticalAlignment="Center"
-                           AutomationProperties.Name="待检查" ToolTip.Tip="{Binding Warning}" />
+                <LucideIcon IsVisible="{Binding HasWarning}" Kind="TriangleExclamationPoint" Size="14"
+                            Foreground="{DynamicResource WarningText}" AutomationProperties.Name="待检查" ToolTip.Tip="{Binding Warning}" />
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
-    <UserControl.Styles>
-        <Style Selector="Border.modStatus">
-            <Setter Property="Background" Value="{DynamicResource ShellBrush}" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="6,3" />
-        </Style>
-        <Style Selector="Border.modStatus.enabled">
-            <Setter Property="Background" Value="{DynamicResource EnabledFill}" />
-        </Style>
-        <Style Selector="Border.modStatus.enabled > TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource EnabledText}" />
-        </Style>
-        <Style Selector="Border.modStatus.disabled">
-            <Setter Property="Background" Value="{DynamicResource DisabledFill}" />
-        </Style>
-        <Style Selector="Border.modStatus.disabled > TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
-        </Style>
-    </UserControl.Styles>
     <Grid Margin="28,24" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="17" DragDrop.AllowDrop="True">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Spacing="3">
@@ -47,15 +23,13 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="重新扫描 · F5">
                     <StackPanel Orientation="Horizontal" Spacing="7">
-                        <Path Data="{StaticResource RefreshIcon}" Width="16" Height="16" VerticalAlignment="Center"
-                              Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
-                              StrokeLineCap="Round" StrokeJoin="Round" />
+                        <LucideIcon Kind="RefreshCw" />
                         <TextBlock Text="刷新" />
                     </StackPanel>
                 </Button>
                 <Button Classes="accent" Command="{Binding ImportCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="导入 VPK、ZIP、RAR 或 7z">
                     <StackPanel Orientation="Horizontal" Spacing="7">
-                        <PathIcon Data="{StaticResource ImportIcon}" />
+                        <LucideIcon Kind="Download" />
                         <TextBlock Text="导入 Mod" />
                     </StackPanel>
                 </Button>
@@ -65,7 +39,7 @@
             <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="10">
                 <Grid Flex.Basis="340" Flex.Grow="1" ColumnDefinitions="44,*" ColumnSpacing="12">
                     <Border Background="{DynamicResource TintBrush}" CornerRadius="7" Height="44">
-                        <PathIcon Data="{StaticResource FolderIcon}" Foreground="{DynamicResource AccentTextBrush}" Width="22" Height="22" />
+                        <LucideIcon Kind="FolderOpen" Foreground="{DynamicResource AccentTextBrush}" Size="22" />
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                         <TextBlock Text="当前 addons 目录" FontWeight="SemiBold" />
@@ -131,7 +105,7 @@
                                 <Grid ColumnDefinitions="*,64,88,68" ColumnSpacing="7" Margin="3,4">
                                     <Grid ColumnDefinitions="34,*" ColumnSpacing="9">
                                         <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="34" Height="34">
-                                            <PathIcon Data="{StaticResource ArchiveIcon}" Foreground="{DynamicResource AccentTextBrush}" />
+                                            <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" />
                                         </Border>
                                         <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -158,8 +132,8 @@
                             <DataTemplate x:DataType="svc:ModItem">
                                 <Border Width="150" MinHeight="116" Classes="card" Padding="10">
                                     <StackPanel Spacing="6">
-                                        <PathIcon Data="{StaticResource ArchiveIcon}" Foreground="{DynamicResource AccentTextBrush}"
-                                                  HorizontalAlignment="Left" Width="25" Height="25" />
+                                        <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}"
+                                                    HorizontalAlignment="Left" Size="25" />
                                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
                                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}" />
                                         <TextBlock Text="{Binding Category}" Classes="secondary" TextTrimming="CharacterEllipsis" />
@@ -172,7 +146,7 @@
                                 Spacing="7" Margin="16" MaxWidth="310">
                         <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
                                 HorizontalAlignment="Center" Margin="0,0,0,6">
-                            <PathIcon Data="{StaticResource ArchiveIcon}" Foreground="{DynamicResource AccentTextBrush}" Width="28" Height="28" />
+                            <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
                         </Border>
                         <TextBlock Text="{Binding EmptyTitle}" Classes="sectionTitle" TextAlignment="Center" />
                         <TextBlock Text="{Binding EmptyText}"
@@ -206,7 +180,11 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                 <Button Content="启用" Command="{Binding EnableCommand}" IsEnabled="{Binding CanEnable}" />
                 <Button Content="禁用" Command="{Binding DisableCommand}" IsEnabled="{Binding CanDisable}" />
-                <Button Content="更多 ▾" IsEnabled="{Binding HasSelection}">
+                <Button IsEnabled="{Binding HasSelection}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="更多" />
+                        <LucideIcon Kind="ChevronDown" Size="14" />
+                    </StackPanel>
                     <Button.Flyout>
                         <MenuFlyout>
                             <MenuItem Header="导出 ZIP" Command="{Binding ExportCommand}" />

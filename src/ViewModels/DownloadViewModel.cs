@@ -9,6 +9,7 @@ internal sealed partial class DownloadTaskViewModel(WorkshopItem item) : Observa
 {
     internal WorkshopItem Item { get; } = item;
     public string Title => Item.Label;
+    public string? PreviewUrl => Item.PreviewUrl;
     public string Status => IsRunning ? "下载中" : "等待中";
     public bool IsRunning => Transfer is not null;
     public bool IsIndeterminate => Transfer?.Total is not > 0;
@@ -33,6 +34,13 @@ internal sealed partial class DownloadViewModel : ObservableObject
 
     [ObservableProperty] public partial ObservableCollection<DownloadTaskViewModel> ActiveTasks { get; private set; } = [];
     [ObservableProperty] public partial bool HasActiveTasks { get; private set; }
+    [ObservableProperty] public partial int SelectedTabIndex { get; set; }
+    [ObservableProperty] public partial string? WorkshopInput { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasParsedGroups)), NotifyPropertyChangedFor(nameof(ParseSummary)),
+        NotifyPropertyChangedFor(nameof(HasParsedFiles))]
+    public partial IReadOnlyList<WorkshopDownloadGroup> ParsedGroups { get; private set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(SelectedFiles)), NotifyPropertyChangedFor(nameof(HasSelectedFiles))]
+    public partial WorkshopDownloadGroup? SelectedGroup { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty))]
     public partial IReadOnlyList<DownloadRecord> History { get; private set; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanOpenFolder)), NotifyPropertyChangedFor(nameof(CanOpenWorkshop))]
@@ -41,6 +49,73 @@ internal sealed partial class DownloadViewModel : ObservableObject
     public bool Empty => History.Count == 0;
     public bool CanOpenFolder => Selected is { Path: { } path } && File.Exists(path);
     public bool CanOpenWorkshop => Selected is { } record && WorkshopService.TryParseId(record.Id) == record.Id;
+    public bool HasParsedGroups => ParsedGroups.Count > 0;
+    public bool HasParsedFiles => ParsedGroups.Any(group => group.Files.Length > 0);
+    public IReadOnlyList<WorkshopItem> SelectedFiles => SelectedGroup?.Files ?? [];
+    public bool HasSelectedFiles => SelectedFiles.Count > 0;
+    public string ParseSummary => $"已解析 {ParsedGroups.Count:N0} 组 · {AllParsedFiles().Count():N0} 个可下载文件";
+
+    private IEnumerable<WorkshopItem> AllParsedFiles() =>
+        ParsedGroups.SelectMany(group => group.Files).DistinctBy(item => item.Id);
+
+    partial void OnWorkshopInputChanged(string? value)
+    {
+        SelectedGroup = null;
+        ParsedGroups = [];
+    }
+
+    [RelayCommand]
+    private Task PasteWorkshopLinksAsync() => _workspace.RunAsync("正在读取剪贴板…", async _ =>
+    {
+        var text = await _workspace.Desktop.ReadClipboardAsync();
+        if (!string.IsNullOrWhiteSpace(text))
+            WorkshopInput = text;
+        _workspace.SetStatus(string.IsNullOrWhiteSpace(text) ? "剪贴板中没有文本。" : "已粘贴工坊链接。");
+    });
+
+    [RelayCommand]
+    private Task ParseWorkshopLinksAsync() => _workspace.RunAsync("正在解析工坊链接…", async token =>
+    {
+        var input = WorkshopInput ?? "";
+        var ids = input.Split(['\r', '\n', '\t', ' ', ',', '，', ';', '；'],
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(WorkshopService.TryParseId).ToArray();
+        if (ids.Length == 0 || ids.Any(id => id is null))
+            throw new InvalidDataException("请输入有效的 Steam 创意工坊链接或数字 ID。多个物品可以分行输入。");
+
+        var sources = ids.OfType<string>().Distinct(StringComparer.Ordinal)
+            .Select(id => new WorkshopItem { Id = id }).ToArray();
+        var groups = await WorkshopService.ResolveDownloadsAsync(_workspace.State.Settings.ApiLine, sources, token);
+        token.ThrowIfCancellationRequested();
+        if (input != WorkshopInput)
+        {
+            _workspace.SetStatus("输入已修改，请重新解析。");
+            return;
+        }
+
+        ParsedGroups = groups;
+        SelectedGroup = groups.FirstOrDefault(group => group.Files.Length > 0) ?? groups.FirstOrDefault();
+        _workspace.SetStatus(ParseSummary);
+    });
+
+    [RelayCommand]
+    private Task OpenParsedWorkshopAsync() => (SelectedGroup?.Source.Id ?? WorkshopService.TryParseId(WorkshopInput)) is { } id
+        ? _workspace.OpenAsync(WorkshopService.BrowserUrl(id)) : _workspace.OpenAsync(WorkshopService.BrowserHome);
+
+    [RelayCommand] private Task DownloadAllAsync() => DownloadResolvedAsync(AllParsedFiles().ToArray());
+    [RelayCommand] private Task DownloadGroupAsync() => DownloadResolvedAsync(SelectedGroup?.Files ?? []);
+    [RelayCommand] private Task DownloadFileAsync(WorkshopItem? item) => item is null ? Task.CompletedTask : DownloadResolvedAsync([item]);
+    [RelayCommand] private Task CopyAllLinksAsync() => CopyLinksAsync(AllParsedFiles());
+    [RelayCommand] private Task CopyFileLinkAsync(WorkshopItem? item) => item is null ? Task.CompletedTask : CopyLinksAsync([item]);
+
+    private Task CopyLinksAsync(IEnumerable<WorkshopItem> items) => _workspace.RunAsync("正在复制下载链接…", async _ =>
+    {
+        var links = items.Select(item => item.FileUrl).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        if (links.Length == 0)
+            return;
+        await _workspace.Desktop.WriteClipboardAsync(string.Join(Environment.NewLine, links));
+        _workspace.SetStatus($"已复制 {links.Length:N0} 条下载链接。");
+    });
 
     internal Task DownloadAsync(WorkshopItem item) =>
         _workspace.RunAsync("正在解析可下载的工坊物品…", async token =>
@@ -48,21 +123,32 @@ internal sealed partial class DownloadViewModel : ObservableObject
             var root = _workspace.RequireAddons();
             var settings = _workspace.State.Settings;
             var downloads = await WorkshopService.GetDownloadsAsync(settings.ApiLine, item, token);
-            if (!await _workspace.Desktop.ConfirmAsync("下载工坊物品",
-                    $"将 {downloads.Length} 个工坊物品安装到\n{root}？", "下载"))
-            {
-                _workspace.SetStatus("已取消下载。");
-                return;
-            }
-
-            await RunBatchAsync(root, downloads, settings.WorkshopMetaEnabled != false, token);
+            await ConfirmDownloadAsync(root, downloads, settings.WorkshopMetaEnabled != false, token);
         });
+
+    private Task DownloadResolvedAsync(WorkshopItem[] downloads) => downloads.Length == 0 ? Task.CompletedTask
+        : _workspace.RunAsync("准备下载…", token => ConfirmDownloadAsync(_workspace.RequireAddons(), downloads,
+            _workspace.State.Settings.WorkshopMetaEnabled != false, token));
+
+    private async Task ConfirmDownloadAsync(string root, WorkshopItem[] downloads, bool writeMetadata, CancellationToken token)
+    {
+        if (!await _workspace.Desktop.ConfirmAsync("下载工坊物品",
+                $"将 {downloads.Length} 个工坊物品安装到\n{root}？", "下载"))
+        {
+            _workspace.SetStatus("已取消下载。");
+            return;
+        }
+
+        token.ThrowIfCancellationRequested();
+        await RunBatchAsync(root, downloads, writeMetadata, token);
+    }
 
     private async Task RunBatchAsync(string root, WorkshopItem[] downloads, bool writeMetadata, CancellationToken token)
     {
         var tasks = downloads.Select(item => new DownloadTaskViewModel(item)).ToArray();
         ActiveTasks = new ObservableCollection<DownloadTaskViewModel>(tasks);
         HasActiveTasks = tasks.Length > 0;
+        SelectedTabIndex = 1;
         var errors = new List<string>();
         string? historyWarning = null;
         var success = 0;
@@ -130,7 +216,10 @@ internal sealed partial class DownloadViewModel : ObservableObject
     {
         try
         {
-            _workspace.State.AddDownload(new(task.Item.Id, task.Title, status, path, DateTimeOffset.Now));
+            _workspace.State.AddDownload(new(task.Item.Id, task.Title, status, path, DateTimeOffset.Now)
+            {
+                PreviewUrl = task.PreviewUrl
+            });
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

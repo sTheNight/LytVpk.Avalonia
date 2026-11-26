@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="using:LytVpk.Avalonia.Services"
+             xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:views="using:LytVpk.Avalonia.Views"
+             x:Class="LytVpk.Avalonia.Views.WorkshopLinkPage" x:DataType="vm:DownloadViewModel" x:Name="LinkPage">
+    <Grid RowDefinitions="Auto,*" RowSpacing="12" Margin="0,12,0,0">
+        <Border Classes="card" Padding="14">
+            <StackPanel Spacing="8">
+                <TextBlock Text="创意工坊链接" FontWeight="SemiBold" />
+                <TextBox Text="{Binding WorkshopInput, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+                         MinHeight="60" Height="68" IsEnabled="{Binding !ParseWorkshopLinksCommand.IsRunning}"
+                         PlaceholderText="粘贴 Steam 创意工坊链接或 ID，多个物品可分行输入"
+                         AutomationProperties.Name="待解析的工坊链接" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button Content="粘贴" Command="{Binding PasteWorkshopLinksCommand}" />
+                    <Button Content="在 Steam 中打开" Command="{Binding OpenParsedWorkshopCommand}" />
+                    <Button Content="解析" Classes="accent" Command="{Binding ParseWorkshopLinksCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Grid Grid.Row="1" IsVisible="{Binding HasParsedGroups}" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="{Binding ParseSummary}" Classes="secondary" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="复制全部链接" Command="{Binding CopyAllLinksCommand}" IsEnabled="{Binding HasParsedFiles}" />
+                    <Button Content="全部下载" Classes="accent" Command="{Binding DownloadAllCommand}" IsEnabled="{Binding HasParsedFiles}" />
+                </StackPanel>
+            </Grid>
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding ParsedGroups}" SelectedItem="{Binding SelectedGroup, Mode=TwoWay}"
+                          AutomationProperties.Name="已解析的工坊物品">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="svc:WorkshopDownloadGroup">
+                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Content="下载本组" Command="{Binding DownloadGroupCommand}" IsEnabled="{Binding HasSelectedFiles}" />
+            </Grid>
+            <Border Grid.Row="2" Classes="card" ClipToBounds="True">
+                <Panel>
+                    <ListBox ItemsSource="{Binding SelectedFiles}" IsVisible="{Binding HasSelectedFiles}"
+                             Background="Transparent" BorderThickness="0" Padding="6" AutomationProperties.Name="可下载的 VPK 文件">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="svc:WorkshopItem">
+                                <Grid ColumnDefinitions="92,*,Auto" ColumnSpacing="10" Margin="4,5" MinHeight="54">
+                                    <views:WorkshopCover PreviewUrl="{Binding PreviewUrl}" Width="92" Height="54" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" />
+                                        <TextBlock Text="{Binding DownloadFileName}" Classes="secondary" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding DownloadSize}" Classes="secondary" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Button Content="复制链接" Command="{Binding #LinkPage.DataContext.CopyFileLinkCommand}" CommandParameter="{Binding}" />
+                                        <Button Content="下载" Command="{Binding #LinkPage.DataContext.DownloadFileCommand}" CommandParameter="{Binding}" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <TextBlock IsVisible="{Binding !HasSelectedFiles}" Classes="secondary" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Text="这组物品没有可供直接下载的文件，可以在 Steam 中查看。" TextWrapping="Wrap" Margin="12" />
+                </Panel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

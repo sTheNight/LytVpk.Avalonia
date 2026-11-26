@@ -31,6 +31,15 @@
         "resolved": "8.4.2",
         "contentHash": "WadCzGEc2U+3e20avRLng4qNtt4zoOGWrdUISqJWrHe3/FSnrYjuM5Sb4yQb09LhkBXrrI4Zt3dLKgRMbItsrg=="
       },
+      "Lucide.Avalonia": {
+        "type": "Direct",
+        "requested": "[0.2.32, )",
+        "resolved": "0.2.32",
+        "contentHash": "EJ6h528RJvd5tCf/f98H6J6jOa6+QhKcD08ccw5Mvf68suarD24N1ZDv88JjBot0BcNzrR8sNL7HpiUQXLAfqA==",
+        "dependencies": {
+          "Avalonia": "11.3.17"
+        }
+      },
       "SharpCompress": {
         "type": "Direct",
         "requested": "[0.50.12, )",

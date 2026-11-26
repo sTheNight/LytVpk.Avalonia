@@ -17,7 +17,11 @@
         <Border Grid.Row="1" Classes="card" Padding="12">
             <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
                 <Button Content="刷新状态" Command="{Binding RefreshCommand}" IsEnabled="{Binding !Empty}" />
-                <Button Content="导入与导出 ▾">
+                <Button>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="导入与导出" />
+                        <LucideIcon Kind="ChevronDown" Size="14" />
+                    </StackPanel>
                     <Button.Flyout>
                         <MenuFlyout>
                             <MenuItem Header="从 JSON 文件导入" Command="{Binding ImportCommand}" />
@@ -27,7 +31,11 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
-                <Button Content="最近连接 ▾">
+                <Button>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="最近连接" />
+                        <LucideIcon Kind="ChevronDown" Size="14" />
+                    </StackPanel>
                     <Button.Flyout>
                         <Flyout>
                             <StackPanel Spacing="7">

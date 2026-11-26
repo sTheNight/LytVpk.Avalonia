@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Avalonia.Media.Imaging;
 
 namespace LytVpk.Avalonia.Services;
 
@@ -13,6 +14,9 @@ internal sealed record WorkshopItem
     [JsonPropertyName("file_description")] public string? FileDescription { get; init; }
     [JsonPropertyName("preview_url")] public string? PreviewUrl { get; init; }
     [JsonPropertyName("file_url")] public string? FileUrl { get; init; }
+    [JsonPropertyName("filename")] public string? FileName { get; init; }
+    [JsonPropertyName("file_size"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public long? FileSize { get; init; }
     [JsonPropertyName("file_type")] public int FileType { get; init; }
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public long? Views { get; init; }
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public long? Subscriptions { get; init; }
@@ -24,12 +28,21 @@ internal sealed record WorkshopItem
         : !string.IsNullOrWhiteSpace(FileDescription) ? FileDescription : null;
     [JsonIgnore] public string Caption => $"{(FileType == 2 ? "合集" : "工坊物品")}  ·  {Id}";
     [JsonIgnore] public string Label => string.IsNullOrWhiteSpace(Title) ? Id : Title;
+    [JsonIgnore] public string DownloadFileName => string.IsNullOrWhiteSpace(FileName) ? $"{Id}.vpk" : Path.GetFileName(FileName);
+    [JsonIgnore] public string DownloadSize => FileSize is >= 0 ? Files.FormatSize(FileSize.Value) : "大小未知";
 }
 
 internal sealed record WorkshopChild([property: JsonPropertyName("publishedfileid")] string Id);
 internal sealed record DownloadRecord(string Id, string Title, string Status, string? Path, DateTimeOffset Time)
 {
+    public string? PreviewUrl { get; init; }
+    [JsonIgnore] public bool IsCompleted => Status == "已完成";
+    [JsonIgnore] public bool IsFailed => Status == "失败";
     public string DateText => Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+}
+internal sealed record WorkshopDownloadGroup(WorkshopItem Source, WorkshopItem[] Files)
+{
+    public string Label => $"{Source.Label}  ·  #{Source.Id}";
 }
 internal sealed record WorkshopSearch(WorkshopItem[] Items, int Total);
 internal sealed record TransferProgress(long Bytes, long? Total, string Title)
@@ -112,15 +125,34 @@ internal static class WorkshopService
 
     public static async Task<WorkshopItem[]> GetDownloadsAsync(string line, WorkshopItem item, CancellationToken token)
     {
-        List<string> known = [item.Id];
-        known.AddRange((item.ChildItems ?? []).Select(child => child.Id));
-        known.AddRange((item.RequiredItems ?? []).Select(child => child.Id));
+        var groups = await ResolveDownloadsAsync(line, [item], token).ConfigureAwait(false);
+        return groups[0].Files.Length > 0 ? groups[0].Files
+            : throw new InvalidDataException("服务没有返回可下载的 VPK，可在 Steam 工坊订阅此物品。");
+    }
+
+    public static async Task<WorkshopDownloadGroup[]> ResolveDownloadsAsync(string line, IReadOnlyList<WorkshopItem> sources,
+        CancellationToken token)
+    {
+        var known = new Dictionary<string, WorkshopItem>(StringComparer.Ordinal);
+        foreach (var source in sources)
+        {
+            foreach (var item in (source.ChildItems ?? []).Concat(source.RequiredItems ?? []).Prepend(source))
+            {
+                if (TryParseId(item.Id) is { } canonical && canonical == item.Id && (!known.TryGetValue(item.Id, out var other) ||
+                    string.IsNullOrWhiteSpace(other.PreviewUrl)))
+                    known[item.Id] = item;
+            }
+        }
         var allItems = new Dictionary<string, WorkshopItem>(StringComparer.Ordinal);
-        var pending = known.Where(id => TryParseId(id) == id).Distinct(StringComparer.Ordinal).ToArray();
+        var pending = known.Keys.Concat(sources.SelectMany(RelatedIds))
+            .Where(id => TryParseId(id) is { } canonical && canonical == id).Distinct(StringComparer.Ordinal).ToArray();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
         while (pending.Length > 0)
         {
+            if (seen.Count + pending.Length > 1000)
+                throw new InvalidDataException("解析范围包含超过 1000 个工坊物品，请分批解析。");
+
             List<string> children = [];
             foreach (var batch in pending.Chunk(100))
             {
@@ -132,23 +164,47 @@ internal static class WorkshopService
                 var details = await response.Content.ReadFromJsonAsync<WorkshopItem[]>(StateStore.Json, token).ConfigureAwait(false) ?? [];
                 foreach (var detail in details)
                 {
-                    if (!seen.Contains(detail.Id) || detail.Result != 1)
+                    if (!batch.Contains(detail.Id, StringComparer.Ordinal))
                         continue;
-                    allItems[detail.Id] = detail;
-                    children.AddRange((detail.Children ?? []).Select(child => child.Id));
+                    known.TryGetValue(detail.Id, out var fallback);
+                    allItems[detail.Id] = detail with
+                    {
+                        Title = string.IsNullOrWhiteSpace(detail.Title) ? fallback?.Title ?? "" : detail.Title,
+                        PreviewUrl = TryHttps(detail.PreviewUrl, out _) ? detail.PreviewUrl : fallback?.PreviewUrl,
+                        FileName = string.IsNullOrWhiteSpace(detail.FileName) ? fallback?.FileName : detail.FileName,
+                        FileSize = detail.FileSize ?? fallback?.FileSize,
+                        DetailDescription = detail.Description ?? fallback?.Description
+                    };
+                    children.AddRange(RelatedIds(detail));
                 }
             }
 
-            pending = children.Where(id => !seen.Contains(id) && TryParseId(id) == id)
+            pending = children.Where(id => !seen.Contains(id) && TryParseId(id) is { } canonical && canonical == id)
                 .Distinct(StringComparer.Ordinal).ToArray();
-            if (seen.Count + pending.Length > 1000)
-                throw new InvalidDataException("合集包含超过 1000 个工坊物品，请分批下载。");
         }
 
-        var downloadable = allItems.Values.Where(detail => TryHttps(detail.FileUrl, out _)).ToArray();
-        return downloadable.Length > 0
-            ? downloadable : throw new InvalidDataException("服务没有返回可下载的 VPK，可在 Steam 工坊订阅此物品。");
+        return sources.Select(source =>
+        {
+            var items = new List<WorkshopItem>();
+            var queued = new Queue<string>(RelatedIds(source).Prepend(source.Id));
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            while (queued.TryDequeue(out var id))
+            {
+                if (!visited.Add(id) || !allItems.TryGetValue(id, out var detail))
+                    continue;
+                if (detail.Result == 1 && TryHttps(detail.FileUrl, out _))
+                    items.Add(detail);
+                foreach (var child in RelatedIds(detail))
+                    queued.Enqueue(child);
+            }
+            return new WorkshopDownloadGroup(allItems.GetValueOrDefault(source.Id, source), items.ToArray());
+        }).ToArray();
     }
+
+    private static IEnumerable<string> RelatedIds(WorkshopItem item) =>
+        (item.Children ?? []).Select(child => child.Id)
+            .Concat((item.ChildItems ?? []).Select(child => child.Id))
+            .Concat((item.RequiredItems ?? []).Select(child => child.Id));
 
     public static async Task<string> DownloadAsync(string root, WorkshopItem item, bool writeMetadata,
         IProgress<TransferProgress> progress, CancellationToken token)
@@ -228,7 +284,26 @@ internal static class WorkshopService
         return target;
     }
 
-    public static async Task<byte[]?> PreviewAsync(string? value, CancellationToken token)
+    public static async Task<Bitmap?> LoadPreviewAsync(string? url, int width, CancellationToken token)
+    {
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
+        request.CancelAfter(TimeSpan.FromSeconds(15));
+        try
+        {
+            var bytes = await PreviewAsync(url, request.Token).ConfigureAwait(false);
+            if (bytes is null || request.IsCancellationRequested)
+                return null;
+            using var input = new MemoryStream(bytes);
+            return Bitmap.DecodeToWidth(input, width);
+        }
+        catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or
+                                           IOException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<byte[]?> PreviewAsync(string? value, CancellationToken token)
     {
         const int maxLength = 5 * 1024 * 1024;
         if (!TryHttps(value, out var url))

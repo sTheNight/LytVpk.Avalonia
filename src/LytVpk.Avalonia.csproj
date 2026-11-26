@@ -15,6 +15,7 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Lucide.Avalonia" Version="0.2.32" />
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="SmoothScroll.Avalonia" Version="12.0.0.15" />
     <AvaloniaResource Include="Assets/AppIcon.png" />

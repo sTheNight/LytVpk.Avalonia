@@ -3,9 +3,6 @@
              xmlns:svc="using:LytVpk.Avalonia.Services"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              x:Class="LytVpk.Avalonia.Views.WorkshopPage" x:DataType="vm:WorkshopViewModel" x:Name="WorkshopView">
-    <UserControl.Resources>
-        <StreamGeometry x:Key="GalleryPlaceholder">M2,3 H18 V17 H2 Z M4,5 V14 L8,10 L11,13 L14,9 L16,11 V5 Z M6,6 H9 V9 H6 Z</StreamGeometry>
-    </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="Button.workshopTile">
             <Setter Property="Padding" Value="0" />
@@ -18,6 +15,18 @@
         </Style>
         <Style Selector="Button.workshopTile:pointerover /template/ ContentPresenter">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="Grid.workshopDetail.open">
+            <Style.Animations>
+                <Animation Duration="0:0:0.16" Easing="SineEaseOut">
+                    <KeyFrame Cue="0%">
+                        <Setter Property="Opacity" Value="0" />
+                    </KeyFrame>
+                    <KeyFrame Cue="100%">
+                        <Setter Property="Opacity" Value="1" />
+                    </KeyFrame>
+                </Animation>
+            </Style.Animations>
         </Style>
     </UserControl.Styles>
     <Grid Margin="28,24" RowDefinitions="Auto,*" RowSpacing="16">
@@ -44,10 +53,12 @@
             </Border>
 
             <FlexPanel Grid.Row="1" Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
-                <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}" MinWidth="112" AutomationProperties.Name="工坊排序">
+                <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}" IsEnabled="{Binding !Workspace.Busy}"
+                          MinWidth="112" AutomationProperties.Name="工坊排序">
                     <ComboBoxItem Content="热门趋势" />
                     <ComboBoxItem Content="最近更新" />
                     <ComboBoxItem Content="评分最高" />
+                    <ComboBoxItem Content="订阅最多" />
                     <ComboBoxItem Content="相关性" />
                 </ComboBox>
                 <ComboBox SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" MinWidth="93" AutomationProperties.Name="工坊物品类型">
@@ -84,8 +95,8 @@
                                     <Grid RowDefinitions="132,Auto" ClipToBounds="True">
                                         <Border Background="{DynamicResource TintBrush}" CornerRadius="7,7,0,0" ClipToBounds="True">
                                             <Grid>
-                                                <PathIcon IsVisible="{Binding !HasCover}" Data="{StaticResource GalleryPlaceholder}"
-                                                          Width="32" Height="32" Foreground="{DynamicResource AccentTextBrush}" />
+                                                <LucideIcon IsVisible="{Binding !HasCover}" Kind="Image"
+                                                            Size="32" Foreground="{DynamicResource AccentTextBrush}" />
                                                 <Image IsVisible="{Binding HasCover}" Source="{Binding Cover}" Stretch="UniformToFill" />
                                                 <Border IsVisible="{Binding IsCollection}" HorizontalAlignment="Right" VerticalAlignment="Top"
                                                         Background="#D920262E" CornerRadius="4" Padding="7,3" Margin="8">
@@ -107,8 +118,7 @@
                 </ScrollViewer>
                 <Border Grid.Row="1" IsVisible="{Binding Empty}" Classes="card">
                     <StackPanel Spacing="9" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20" MaxWidth="300">
-                        <PathIcon Data="{StaticResource GalleryPlaceholder}" Width="32" Height="32"
-                                  Foreground="{DynamicResource AccentTextBrush}" />
+                        <LucideIcon Kind="Image" Size="32" Foreground="{DynamicResource AccentTextBrush}" />
                         <TextBlock Text="{Binding ListHint}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
                     </StackPanel>
                 </Border>
@@ -123,16 +133,41 @@
             </Grid>
         </Grid>
 
-        <Grid Grid.Row="1" IsVisible="{Binding HasDetail}" RowDefinitions="Auto,*" RowSpacing="12">
-            <Button Content="← 返回工坊结果" Command="{Binding BackCommand}" />
+        <Grid Grid.Row="1" Classes="workshopDetail" Classes.open="{Binding HasDetail}"
+              IsVisible="{Binding HasDetail}" RowDefinitions="Auto,*" RowSpacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Button Command="{Binding BackCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="ArrowLeft" />
+                        <TextBlock Text="返回工坊结果" />
+                    </StackPanel>
+                </Button>
+                <Button Grid.Column="1" IsEnabled="{Binding !Workspace.Busy}" AutomationProperties.Name="复制工坊信息">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="Copy" />
+                        <TextBlock Text="复制" />
+                        <LucideIcon Kind="ChevronDown" Size="14" />
+                    </StackPanel>
+                    <Button.Flyout>
+                        <MenuFlyout>
+                            <MenuItem Header="复制工坊 ID" Command="{Binding CopyItemIdCommand}">
+                                <MenuItem.Icon><LucideIcon Kind="Hash" /></MenuItem.Icon>
+                            </MenuItem>
+                            <MenuItem Header="复制 Steam 链接" Command="{Binding CopyItemLinkCommand}">
+                                <MenuItem.Icon><LucideIcon Kind="Link" /></MenuItem.Icon>
+                            </MenuItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
                 <Grid ColumnDefinitions="242,*" ColumnSpacing="14">
                     <Border Classes="card" Padding="14" VerticalAlignment="Top">
                         <StackPanel Spacing="9">
                             <Border Background="{DynamicResource TintBrush}" CornerRadius="5" ClipToBounds="True" Height="134">
                                 <Grid>
-                                    <PathIcon IsVisible="{Binding !HasPreview}" Data="{StaticResource GalleryPlaceholder}"
-                                              Width="32" Height="32" Foreground="{DynamicResource AccentTextBrush}" />
+                                    <LucideIcon IsVisible="{Binding !HasPreview}" Kind="Image"
+                                                Size="32" Foreground="{DynamicResource AccentTextBrush}" />
                                     <Image IsVisible="{Binding HasPreview}" Source="{Binding Preview}" Stretch="UniformToFill" />
                                 </Grid>
                             </Border>
