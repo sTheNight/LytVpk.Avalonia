@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
@@ -33,13 +32,9 @@ internal sealed partial class ModViewModel : ObservableObject
     [ObservableProperty] public partial string EmptyTitle { get; private set; } = "";
     [ObservableProperty] public partial string EmptyText { get; private set; } = "";
     [ObservableProperty] public partial bool Empty { get; private set; } = true;
-    [ObservableProperty] public partial string SelectionHint { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDetail)), NotifyPropertyChangedFor(nameof(ShowMove)),
-        NotifyPropertyChangedFor(nameof(ShowWorkshop)), NotifyPropertyChangedFor(nameof(DetailInfo)), NotifyPropertyChangedFor(nameof(DetailMeta)),
-        NotifyPropertyChangedFor(nameof(DetailDescription))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDetail), nameof(ShowMove), nameof(ShowWorkshop))]
+    [NotifyCanExecuteChangedFor(nameof(ShowDetailCommand))]
     public partial ModItem? Detail { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPreview))]
-    public partial Bitmap? Preview { get; private set; }
     [ObservableProperty] public partial bool CanEnable { get; private set; }
     [ObservableProperty] public partial bool CanDisable { get; private set; }
     [ObservableProperty] public partial bool HasSelection { get; private set; }
@@ -47,14 +42,8 @@ internal sealed partial class ModViewModel : ObservableObject
     [ObservableProperty] public partial bool CanRename { get; private set; }
     [ObservableProperty] public partial bool CanRecycle { get; private set; }
     public bool HasDetail => Detail is not null;
-    public bool HasPreview => Preview is not null;
     public bool ShowMove => Detail?.Location == ModLocation.Workshop;
     public bool ShowWorkshop => WorkshopService.TryParseId(Detail?.WorkshopId) is not null;
-    public string DetailMeta => Detail is { } item ? $"{item.Category}  ·  {item.Source}" : "";
-    public string DetailDescription => Detail?.Warning ?? Detail?.Description ?? "";
-    public string DetailInfo => Detail is { } item
-        ? string.Join('\n', new[] { item.Name, item.Author, item.TagsText,
-            $"{item.FileCountText}  ·  {item.SizeText}", item.ModifiedText }.Where(text => !string.IsNullOrWhiteSpace(text))) : "";
     public bool Cards => ViewIndex == 1;
     public bool List => !Cards;
 
@@ -146,32 +135,18 @@ internal sealed partial class ModViewModel : ObservableObject
         CanRecycle = CanEdit && OperatingSystem.IsWindows();
         Status = $"{Results.Count} / {_items.Length} 个 Mod" +
             (HasSelection ? $"  ·  已选 {Selection.Count} 个" : "");
-        SelectionHint = Selection.Count > 1 ? $"已选择 {Selection.Count} 个 Mod，可批量启用、禁用或导出。"
-            : "从列表选择 Mod，查看来源、资源和文件信息。";
-        var detail = Selection.Count == 1 ? Selection[0] : null;
-        if (ReferenceEquals(Detail, detail))
-            return;
-        Detail = detail;
-        var previous = Preview;
-        Preview = null;
-        previous?.Dispose();
-        if (detail is not null)
-            _ = LoadPreviewAsync(detail);
+        Detail = Selection.Count == 1 ? Selection[0] : null;
     }
 
-    private async Task LoadPreviewAsync(ModItem item)
+    [RelayCommand(CanExecute = nameof(HasDetail))]
+    private async Task ShowDetailAsync()
     {
-        try
-        {
-            var bytes = await Task.Run(() => ModLibrary.ReadPreview(item));
-            if (bytes is not null && ReferenceEquals(Detail, item))
-            {
-                using var input = new MemoryStream(bytes);
-                Preview = Bitmap.DecodeToWidth(input, 400);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
-                                           or ArgumentException or InvalidOperationException) { }
+        if (Detail is not { } item)
+            return;
+
+        using var details = new ModDetailsViewModel(item);
+        _ = details.LoadPreviewAsync();
+        await _workspace.Desktop.ShowModDetailsAsync(details);
     }
 
     [RelayCommand]

@@ -16,7 +16,7 @@ public sealed partial class MainWindow : Window, IDesktopDialogs
     public MainWindow()
     {
         InitializeComponent();
-        _dialogs = new(this, WorkspaceSurface, DialogLayer, DialogContent);
+        _dialogs = new(this, WorkspaceSurface, DialogLayer, DialogBackdrop, DialogContent);
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
@@ -104,6 +104,9 @@ public sealed partial class MainWindow : Window, IDesktopDialogs
     }
 
     Task IDesktopDialogs.ShowAsync(string title, string message) => _dialogs.ShowAsync(title, message);
+
+    Task IDesktopDialogs.ShowModDetailsAsync(ModDetailsViewModel details) =>
+        _dialogs.ShowModDetailsAsync(details);
 
     Task<bool> IDesktopDialogs.ConfirmAsync(string title, string message, string action) =>
         _dialogs.ConfirmAsync(title, message, action);

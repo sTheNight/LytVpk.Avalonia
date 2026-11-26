@@ -1,0 +1,53 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             x:Class="LytVpk.Avalonia.Views.ModDetailsView" x:DataType="vm:ModDetailsViewModel">
+    <ScrollViewer MaxHeight="340" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+        <StackPanel Margin="0,0,10,0" Spacing="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock Text="{Binding Item.Title}" Classes="sectionTitle" TextWrapping="Wrap" />
+                <Border Grid.Column="1" Classes="statusBadge" Classes.positive="{Binding Item.IsEnabled}"
+                        Classes.negative="{Binding Item.IsDisabled}" VerticalAlignment="Top">
+                    <TextBlock Text="{Binding Item.StatusLabel}" />
+                </Border>
+            </Grid>
+
+            <Border Classes="card" Background="{DynamicResource SurfaceBrush}" Padding="12">
+                <Grid ColumnDefinitions="*,Auto">
+                    <Grid ColumnDefinitions="68,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                          ColumnSpacing="8" RowSpacing="5">
+                        <TextBlock Text="文件名" Classes="secondary" />
+                        <SelectableTextBlock Grid.Column="1" Text="{Binding Item.Name}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="1" Text="作者" Classes="secondary" />
+                        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Author}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="2" Text="类型" Classes="secondary" />
+                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Item.Category}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="3" Text="来源" Classes="secondary" />
+                        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Item.Source}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="4" Text="资源数量" Classes="secondary" />
+                        <SelectableTextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Item.FileCountText}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="5" Text="文件大小" Classes="secondary" />
+                        <SelectableTextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Item.SizeText}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="6" Text="修改时间" Classes="secondary" />
+                        <SelectableTextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Item.ModifiedText}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="7" IsVisible="{Binding HasTags}" Text="标签" Classes="secondary" />
+                        <SelectableTextBlock Grid.Row="7" Grid.Column="1" IsVisible="{Binding HasTags}" Text="{Binding Item.TagsText}" TextWrapping="Wrap" />
+                    </Grid>
+                    <Border Grid.Column="1" IsVisible="{Binding HasPreview}" CornerRadius="6" ClipToBounds="True"
+                            VerticalAlignment="Top" Margin="14,0,0,0">
+                        <Image Source="{Binding Preview}" Width="116" Height="116" Stretch="UniformToFill" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <StackPanel IsVisible="{Binding Item.HasWarning}" Spacing="4">
+                <TextBlock Text="文件检查" FontWeight="SemiBold" Foreground="{DynamicResource WarningText}" />
+                <SelectableTextBlock Text="{Binding Item.Warning}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel IsVisible="{Binding HasDescription}" Spacing="4">
+                <TextBlock Text="简介" FontWeight="SemiBold" />
+                <SelectableTextBlock Text="{Binding Item.Description}" TextWrapping="Wrap" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
