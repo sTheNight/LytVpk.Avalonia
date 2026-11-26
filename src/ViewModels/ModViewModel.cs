@@ -310,7 +310,7 @@ internal sealed partial class ModViewModel : ObservableObject
 
     [RelayCommand]
     private Task ToggleHiddenAsync() => MutateAsync(Selection.ToArray(), "切换隐藏状态", item =>
-        ModLibrary.Rename(item, item.Hidden ? item.Name[1..] : "_" + item.Name));
+        ModLibrary.Rename(item, item.Hidden ? item.Name[1..] : "_" + item.Name), notifyOnSuccess: false);
 
     [RelayCommand]
     private async Task RenameAsync()

@@ -35,10 +35,7 @@
     </UserControl.Styles>
     <Grid Margin="28,24" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="17" DragDrop.AllowDrop="True">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <StackPanel Spacing="3">
-                <TextBlock Text="Mod 管理" Classes="pageTitle" />
-                <TextBlock Text="管理本地与创意工坊的 VPK，整理当前游戏目录。" Classes="secondary" TextWrapping="Wrap" />
-            </StackPanel>
+            <TextBlock Text="Mod 管理" Classes="pageTitle" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="重新扫描 · F5">
                     <StackPanel Orientation="Horizontal" Spacing="7">
@@ -78,31 +75,43 @@
                 </StackPanel>
             </FlexPanel>
         </Border>
-        <FlexPanel Grid.Row="2" Wrap="Wrap" ColumnSpacing="8" RowSpacing="8">
-            <TextBox x:Name="SearchBox" MinWidth="230" Flex.Grow="1" PlaceholderText="搜索名称、文件或标签" Text="{Binding Search, Mode=TwoWay}"
+        <FlexPanel Grid.Row="2" Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="8">
+            <TextBox x:Name="SearchBox" MinHeight="36" Flex.Basis="230" Flex.Grow="1" PlaceholderText="搜索名称、文件或标签" Text="{Binding Search, Mode=TwoWay}"
                      AutomationProperties.Name="搜索 Mod" />
-            <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
-                <ComboBox MinWidth="119" SelectedIndex="{Binding LocationIndex, Mode=TwoWay}"
+            <StackPanel Orientation="Horizontal" Spacing="8" Flex.Shrink="0">
+                <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding LocationIndex, Mode=TwoWay}"
                           AutomationProperties.Name="按位置筛选">
                     <ComboBoxItem Content="全部位置" />
                     <ComboBoxItem Content="本地" />
                     <ComboBoxItem Content="创意工坊" />
                     <ComboBoxItem Content="禁用目录" />
                 </ComboBox>
-                <ComboBox MinWidth="108" ItemsSource="{Binding Categories}" SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}"
-                          AutomationProperties.Name="按类型筛选" />
-                <ComboBox MinWidth="119" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
+                <ComboBox Width="120" MinHeight="36" VerticalAlignment="Center" ItemsSource="{Binding Categories}"
+                          SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" AutomationProperties.Name="按类型筛选">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                </ComboBox>
+                <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
                           AutomationProperties.Name="排序">
                     <ComboBoxItem Content="名称排序" />
                     <ComboBoxItem Content="最近修改" />
                     <ComboBoxItem Content="大小排序" />
                 </ComboBox>
-                <ComboBox MinWidth="103" SelectedIndex="{Binding ViewIndex, Mode=TwoWay}"
-                          AutomationProperties.Name="显示方式">
-                    <ComboBoxItem Content="列表视图" />
-                    <ComboBoxItem Content="卡片视图" />
-                </ComboBox>
-            </FlexPanel>
+                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                        BorderThickness="1" CornerRadius="6" VerticalAlignment="Center">
+                    <TabStrip SelectedIndex="{Binding ViewIndex, Mode=TwoWay}" AutomationProperties.Name="显示方式">
+                        <TabStripItem ToolTip.Tip="列表视图" AutomationProperties.Name="列表视图" Padding="9,3">
+                            <LucideIcon Kind="List" />
+                        </TabStripItem>
+                        <TabStripItem ToolTip.Tip="卡片视图" AutomationProperties.Name="卡片视图" Padding="9,3">
+                            <LucideIcon Kind="LayoutGrid" />
+                        </TabStripItem>
+                    </TabStrip>
+                </Border>
+            </StackPanel>
         </FlexPanel>
         <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <Border Classes="card" ClipToBounds="True" DragDrop.AllowDrop="True" x:Name="LibraryPane">
@@ -116,7 +125,7 @@
                             <TextBlock Grid.Column="3" Text="大小" Classes="secondary" FontWeight="SemiBold" />
                         </Grid>
                     </Border>
-                    <ListBox Grid.Row="1" Classes="modItems" IsVisible="{Binding List}" Background="Transparent" BorderThickness="0" Padding="4,3"
+                    <ListBox Grid.Row="1" Classes="modItems reveal" Classes.shown="{Binding List}" IsVisible="{Binding List}" Background="Transparent" BorderThickness="0" Padding="4,3"
                              ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
                              SelectionMode="Multiple" AutomationProperties.Name="Mod 列表">
                         <ListBox.ItemTemplate>
@@ -139,7 +148,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <ListBox Grid.Row="1" Classes="modItems" IsVisible="{Binding Cards}" Background="Transparent" BorderThickness="0" Padding="7"
+                    <ListBox Grid.Row="1" Classes="modItems reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}" Background="Transparent" BorderThickness="0" Padding="7"
                              ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
                              SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片">
                         <ListBox.ItemsPanel>
@@ -182,8 +191,19 @@
                             <Border IsVisible="{Binding HasPreview}" CornerRadius="5" ClipToBounds="True" Height="114">
                                 <Image Source="{Binding Preview}" Stretch="UniformToFill" />
                             </Border>
-                            <TextBlock Text="{Binding Detail.Title}" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
-                            <ContentControl Content="{Binding Detail}" ContentTemplate="{StaticResource ModStatusTemplate}" />
+                            <TransitioningContentControl Content="{Binding Detail}">
+                                <TransitioningContentControl.PageTransition>
+                                    <CrossFade Duration="0:0:0.16" />
+                                </TransitioningContentControl.PageTransition>
+                                <TransitioningContentControl.ContentTemplate>
+                                    <DataTemplate x:DataType="svc:ModItem">
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap" />
+                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </TransitioningContentControl.ContentTemplate>
+                            </TransitioningContentControl>
                             <TextBlock Text="{Binding DetailMeta}" Classes="eyebrow" TextWrapping="Wrap" />
                             <SelectableTextBlock Text="{Binding DetailDescription}" FontSize="13" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding DetailInfo}" Classes="secondary" TextWrapping="Wrap" />

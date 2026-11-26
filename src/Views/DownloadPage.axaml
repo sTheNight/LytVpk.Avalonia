@@ -7,15 +7,18 @@
     <Grid Margin="28,24" RowDefinitions="Auto,*" RowSpacing="10">
         <TextBlock Text="下载与解析" Classes="pageTitle" />
         <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+            <TabControl.PageTransition>
+                <CrossFade Duration="0:0:0.18" />
+            </TabControl.PageTransition>
             <TabItem Header="解析链接">
                 <views:WorkshopLinkPage />
             </TabItem>
             <TabItem Header="下载任务">
                 <Grid Margin="0,12,0,0" RowDefinitions="Auto,*,Auto" RowSpacing="14">
-                    <Border Classes="card" ClipToBounds="True">
+                    <Border Classes="card reveal" Classes.shown="{Binding HasActiveTasks}" IsVisible="{Binding HasActiveTasks}" ClipToBounds="True">
                         <Grid RowDefinitions="Auto,Auto">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,10" MinHeight="32">
-                                <TextBlock Text="下载任务" Classes="sectionTitle" VerticalAlignment="Center" />
+                                <TextBlock Text="下载队列" Classes="sectionTitle" VerticalAlignment="Center" />
                                 <Button Grid.Column="1" Content="取消下载" Command="{Binding CancelDownloadsCommand}"
                                         IsVisible="{Binding HasActiveTasks}" VerticalAlignment="Center" />
                             </Grid>
@@ -24,25 +27,23 @@
                                      AutomationProperties.Name="当前下载任务">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:DownloadTaskViewModel">
-                                        <Grid ColumnDefinitions="60,*,190,72" ColumnSpacing="10" Margin="4,5" MinHeight="36">
-                                            <views:WorkshopCover PreviewUrl="{Binding PreviewUrl}" Width="60" Height="36" VerticalAlignment="Center" />
+                                        <Grid ColumnDefinitions="76,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="3" ColumnSpacing="10" Margin="4,5" MinHeight="36">
+                                            <views:WorkshopCover PreviewUrl="{Binding PreviewUrl}" Grid.RowSpan="2" Width="76" Height="44" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"
                                                        TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                                            <StackPanel Grid.Column="2" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" Spacing="5">
+                                            <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="reveal" Classes.shown="{Binding IsRunning}" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" Spacing="5">
                                                 <TextBlock Text="{Binding SizeText}" Classes="secondary" TextTrimming="CharacterEllipsis" />
                                                 <Border ClipToBounds="True">
                                                     <ProgressBar Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}" MinWidth="0"
                                                                  AutomationProperties.Name="物品下载进度" />
                                                 </Border>
                                             </StackPanel>
-                                            <TextBlock Grid.Column="3" Text="{Binding Status}" Classes="secondary" Classes.eyebrow="{Binding IsRunning}"
+                                            <TextBlock Grid.Column="2" Text="{Binding Status}" Classes="secondary" Classes.eyebrow="{Binding IsRunning}"
                                                        VerticalAlignment="Center" />
                                         </Grid>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
-                            <TextBlock Grid.Row="1" IsVisible="{Binding !HasActiveTasks}" Text="暂无进行中的下载"
-                                       Classes="secondary" Margin="16,0,16,14" />
                         </Grid>
                     </Border>
                     <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">

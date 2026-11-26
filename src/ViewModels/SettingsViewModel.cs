@@ -1,5 +1,7 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LytVpk.Avalonia.Services;
 
 namespace LytVpk.Avalonia.ViewModels;
 
@@ -13,6 +15,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial int ApiLineIndex { get; set; }
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
     [ObservableProperty] public partial string SnapshotFolder { get; private set; }
+    public WorkspaceViewModel Workspace => _workspace;
     public string Version => ".NET 11 · C# 15 · Avalonia 12.2.0";
 
     internal SettingsViewModel(WorkspaceViewModel workspace)
@@ -35,35 +38,56 @@ internal sealed partial class SettingsViewModel : ObservableObject
 
     partial void OnThemeIndexChanged(int value)
     {
-        if (!_loading && value >= 0 && value < Themes.Length)
-            App.ApplyTheme(Themes[value]);
+        if (_loading || value < 0 || value >= Themes.Length)
+            return;
+
+        var settings = _workspace.State.Settings;
+        var theme = Themes[value];
+        if (theme != settings.Theme && TrySave(settings with { Theme = theme }))
+            App.ApplyTheme(theme);
     }
 
-    [RelayCommand]
-    private async Task SaveAsync()
+    partial void OnApiLineIndexChanged(int value)
     {
-        var saved = false;
-        await _workspace.RunAsync("正在保存设置…", async token =>
+        if (_loading || value is not (0 or 1))
+            return;
+
+        var settings = _workspace.State.Settings;
+        var line = value == 1 ? "backup" : "primary";
+        if (line != settings.ApiLine)
+            TrySave(settings with { ApiLine = line });
+    }
+
+    partial void OnKeepWorkshopMetadataChanged(bool value)
+    {
+        var settings = _workspace.State.Settings;
+        if (_loading || value == (settings.WorkshopMetaEnabled != false))
+            return;
+
+        if (TrySave(settings with { WorkshopMetaEnabled = value }) && _workspace.Addons is not null)
+            _ = _workspace.RunAsync("设置已保存，正在刷新 Mod 列表…", _workspace.Mods.ScanAsync,
+                "设置已保存，但 Mod 列表刷新失败");
+    }
+
+    private bool TrySave(AppSettings settings)
+    {
+        try
         {
-            var settings = _workspace.State.Settings;
-            var previousMetadata = settings.WorkshopMetaEnabled != false;
-            var theme = Themes[Math.Clamp(ThemeIndex, 0, Themes.Length - 1)];
-            _workspace.State.SaveSettings(settings with
-            {
-                Theme = theme,
-                ApiLine = ApiLineIndex == 1 ? "backup" : "primary",
-                WorkshopMetaEnabled = KeepWorkshopMetadata
-            });
-            saved = true;
-            if (previousMetadata != KeepWorkshopMetadata)
-                await _workspace.Mods.ScanAsync(token);
-            _workspace.SetStatus("已保存设置。");
-        });
-        if (!saved)
-        {
-            Reload();
-            App.ApplyTheme(_workspace.State.Settings.Theme);
+            _workspace.State.SaveSettings(settings);
         }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            // Restore the controls after the two-way binding finishes writing the rejected value.
+            Dispatcher.UIThread.Post(Reload);
+            if (!_workspace.Busy)
+                _workspace.SetStatus("设置保存失败，已保留原值。");
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Error, "设置保存失败", exception.Message);
+            return false;
+        }
+
+        if (!_workspace.Busy)
+            _workspace.SetStatus("已保存设置。");
+        return true;
     }
 
     [RelayCommand]

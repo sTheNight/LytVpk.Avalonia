@@ -20,7 +20,7 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="1" IsVisible="{Binding HasParsedGroups}" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+        <Grid Grid.Row="1" Classes="reveal" Classes.shown="{Binding HasParsedGroups}" IsVisible="{Binding HasParsedGroups}" RowDefinitions="Auto,Auto,*" RowSpacing="8">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <TextBlock Text="{Binding ParseSummary}" Classes="secondary" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">

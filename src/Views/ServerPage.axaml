@@ -5,10 +5,7 @@
              x:Class="LytVpk.Avalonia.Views.ServerPage" x:DataType="vm:ServerViewModel" x:Name="ServerView">
     <Grid Margin="28,24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <StackPanel Spacing="3">
-                <TextBlock Text="收藏服务器" Classes="pageTitle" />
-                <TextBlock Text="保存常用服务器、查看地图和在线玩家，并通过 Steam 连接。" Classes="secondary" TextWrapping="Wrap" />
-            </StackPanel>
+            <TextBlock Text="收藏服务器" Classes="pageTitle" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
                 <Button Content="IP 直连" Command="{Binding DirectCommand}" />
                 <Button Content="添加服务器" Classes="accent" Command="{Binding AddCommand}" />

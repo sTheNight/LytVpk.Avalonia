@@ -16,6 +16,20 @@
         <Style Selector="Button.workshopTile:pointerover /template/ ContentPresenter">
             <Setter Property="BorderBrush" Value="{DynamicResource AccentTextBrush}" />
         </Style>
+        <Style Selector="Border.openCue">
+            <Setter Property="Opacity" Value="0" />
+            <Setter Property="RenderTransform" Value="translateX(-6px)" />
+            <Setter Property="Transitions">
+                <Transitions>
+                    <DoubleTransition Property="Opacity" Duration="0:0:0.12" />
+                    <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.2" Easing="CubicEaseOut" />
+                </Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.workshopTile:pointerover Border.openCue, Button.workshopTile:focus-visible Border.openCue">
+            <Setter Property="Opacity" Value="1" />
+            <Setter Property="RenderTransform" Value="translateX(0px)" />
+        </Style>
         <Style Selector="Image.tileCover">
             <Setter Property="RenderTransform" Value="scale(1)" />
             <Setter Property="Transitions">
@@ -30,71 +44,57 @@
         <Style Selector="Button.workshopTile:pressed Image.tileCover">
             <Setter Property="RenderTransform" Value="scale(1.015)" />
         </Style>
-        <Style Selector="Grid.workshopDetail.open">
-            <Style.Animations>
-                <Animation Duration="0:0:0.16" Easing="SineEaseOut">
-                    <KeyFrame Cue="0%">
-                        <Setter Property="Opacity" Value="0" />
-                    </KeyFrame>
-                    <KeyFrame Cue="100%">
-                        <Setter Property="Opacity" Value="1" />
-                    </KeyFrame>
-                </Animation>
-            </Style.Animations>
-        </Style>
     </UserControl.Styles>
     <Grid Margin="28,24" RowDefinitions="Auto,*" RowSpacing="16">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <StackPanel Spacing="3">
-                <TextBlock Text="创意工坊" Classes="pageTitle" />
-                <TextBlock Text="查找 Left 4 Dead 2 的工坊物品与合集。" Classes="secondary" TextWrapping="Wrap" />
-            </StackPanel>
+            <TextBlock Text="创意工坊" Classes="pageTitle" />
             <Button Grid.Column="1" Content="在 Steam 中浏览" Command="{Binding OpenHomeCommand}" VerticalAlignment="Center" />
         </Grid>
 
-        <Grid Grid.Row="1" IsVisible="{Binding !HasDetail}" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="14">
+        <Grid Grid.Row="1" Classes="reveal" Classes.shown="{Binding !HasDetail}" IsVisible="{Binding !HasDetail}" RowDefinitions="Auto,*,Auto" RowSpacing="14">
             <Border Classes="card" Padding="14">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索关键词，或粘贴工坊链接 / ID"
-                             AutomationProperties.Name="工坊搜索">
-                        <TextBox.KeyBindings>
-                            <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
-                        </TextBox.KeyBindings>
-                    </TextBox>
-                    <Button Grid.Column="1" Content="搜索" Classes="accent" Command="{Binding SearchCommand}" />
-                    <Button Grid.Column="2" Content="ID 直达" Command="{Binding DirectCommand}" />
-                </Grid>
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索关键词，或粘贴工坊链接 / ID"
+                                 AutomationProperties.Name="工坊搜索">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Content="搜索" Classes="accent" Command="{Binding SearchCommand}" />
+                        <Button Grid.Column="2" Content="ID 直达" Command="{Binding DirectCommand}" />
+                    </Grid>
+                    <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
+                        <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}" IsEnabled="{Binding !Workspace.Busy}"
+                                  MinWidth="112" AutomationProperties.Name="工坊排序">
+                            <ComboBoxItem Content="热门趋势" />
+                            <ComboBoxItem Content="最近更新" />
+                            <ComboBoxItem Content="评分最高" />
+                            <ComboBoxItem Content="订阅最多" />
+                            <ComboBoxItem Content="相关性" />
+                        </ComboBox>
+                        <ComboBox SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" MinWidth="93" AutomationProperties.Name="工坊物品类型">
+                            <ComboBoxItem Content="物品" />
+                            <ComboBoxItem Content="合集" />
+                        </ComboBox>
+                        <ComboBox SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
+                            <ComboBoxItem Content="全部分类" />
+                            <ComboBoxItem Content="幸存者" />
+                            <ComboBoxItem Content="感染者" />
+                            <ComboBoxItem Content="战役" />
+                            <ComboBoxItem Content="武器" />
+                            <ComboBoxItem Content="音效" />
+                        </ComboBox>
+                        <Button Content="{Binding WatchToggle}" Command="{Binding ToggleWatchCommand}" />
+                    </FlexPanel>
+                </StackPanel>
             </Border>
 
-            <FlexPanel Grid.Row="1" Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
-                <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}" IsEnabled="{Binding !Workspace.Busy}"
-                          MinWidth="112" AutomationProperties.Name="工坊排序">
-                    <ComboBoxItem Content="热门趋势" />
-                    <ComboBoxItem Content="最近更新" />
-                    <ComboBoxItem Content="评分最高" />
-                    <ComboBoxItem Content="订阅最多" />
-                    <ComboBoxItem Content="相关性" />
-                </ComboBox>
-                <ComboBox SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" MinWidth="93" AutomationProperties.Name="工坊物品类型">
-                    <ComboBoxItem Content="物品" />
-                    <ComboBoxItem Content="合集" />
-                </ComboBox>
-                <ComboBox SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
-                    <ComboBoxItem Content="全部分类" />
-                    <ComboBoxItem Content="幸存者" />
-                    <ComboBoxItem Content="感染者" />
-                    <ComboBoxItem Content="战役" />
-                    <ComboBoxItem Content="武器" />
-                    <ComboBoxItem Content="音效" />
-                </ComboBox>
-                <Button Content="{Binding WatchToggle}" Command="{Binding ToggleWatchCommand}" />
-            </FlexPanel>
-
-            <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="10">
+            <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="10">
                 <TextBlock Text="{Binding ListTitle}" Classes="sectionTitle" />
                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
                               VerticalScrollBarVisibility="Auto" AutomationProperties.Name="工坊物品宫格">
-                    <ItemsControl ItemsSource="{Binding Results}" Margin="0,0,4,2">
+                    <ItemsControl x:Name="WorkshopResults" ItemsSource="{Binding Results}" Margin="0,0,4,2">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <WrapPanel ItemWidth="211" ItemSpacing="12" LineSpacing="12" ItemsAlignment="Stretch" />
@@ -102,7 +102,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:WorkshopTileViewModel">
-                                <Button Classes="workshopTile" HorizontalAlignment="Stretch"
+                                <Button Classes="workshopTile" Loaded="OnTileLoaded" HorizontalAlignment="Stretch"
                                         Command="{Binding #WorkshopView.((vm:WorkshopViewModel)DataContext).OpenDetailCommand}"
                                         CommandParameter="{Binding Item}" AutomationProperties.Name="{Binding Item.Label}"
                                         ToolTip.Tip="{Binding Item.Label}">
@@ -112,6 +112,11 @@
                                                 <LucideIcon IsVisible="{Binding !HasCover}" Kind="Image"
                                                             Size="32" Foreground="{DynamicResource AccentTextBrush}" />
                                                 <Image Classes="tileCover" IsVisible="{Binding HasCover}" Source="{Binding Cover}" Stretch="UniformToFill" />
+                                                <Border Classes="openCue" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                                                        CornerRadius="14" Width="28" Height="28" Margin="8" Background="#D920262E"
+                                                        IsHitTestVisible="False">
+                                                    <LucideIcon Kind="ArrowRight" Foreground="White" Size="16" />
+                                                </Border>
                                                 <Border IsVisible="{Binding IsCollection}" HorizontalAlignment="Right" VerticalAlignment="Top"
                                                         Background="#D920262E" CornerRadius="4" Padding="7,3" Margin="8">
                                                     <TextBlock Text="合集" FontSize="12" FontWeight="SemiBold" Foreground="White" />
@@ -138,7 +143,7 @@
                 </Border>
             </Grid>
 
-            <Grid Grid.Row="3" ColumnDefinitions="*,Auto">
+            <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
                 <TextBlock Text="{Binding PageLabel}" Classes="secondary" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
                     <Button Content="上一页" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}" />
@@ -147,7 +152,7 @@
             </Grid>
         </Grid>
 
-        <Grid Grid.Row="1" Classes="workshopDetail" Classes.open="{Binding HasDetail}"
+        <Grid Grid.Row="1" Classes="reveal" Classes.shown="{Binding HasDetail}"
               IsVisible="{Binding HasDetail}" RowDefinitions="Auto,*" RowSpacing="12">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Button Command="{Binding BackCommand}">
@@ -174,26 +179,30 @@
                     </Button.Flyout>
                 </Button>
             </Grid>
-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
-                <Grid ColumnDefinitions="242,*" ColumnSpacing="14">
-                    <Border Classes="card" Padding="14" VerticalAlignment="Top">
-                        <StackPanel Spacing="9">
-                            <Border Background="{DynamicResource TintBrush}" CornerRadius="5" ClipToBounds="True" Height="134">
-                                <Grid>
-                                    <LucideIcon IsVisible="{Binding !HasPreview}" Kind="Image"
-                                                Size="32" Foreground="{DynamicResource AccentTextBrush}" />
-                                    <Image IsVisible="{Binding HasPreview}" Source="{Binding Preview}" Stretch="UniformToFill" />
-                                </Grid>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                <StackPanel Spacing="14">
+                    <Border Classes="card" ClipToBounds="True">
+                        <Grid ColumnDefinitions="2*,3*">
+                            <Border Background="{DynamicResource TintBrush}" Height="164" ClipToBounds="True">
+                                <Panel>
+                                    <LucideIcon IsVisible="{Binding !HasPreview}" Kind="Image" Size="36"
+                                                Foreground="{DynamicResource AccentTextBrush}" />
+                                    <Image Source="{Binding Preview}" Stretch="UniformToFill" />
+                                </Panel>
                             </Border>
-                            <TextBlock Text="{Binding Detail.Caption}" Classes="secondary" />
-                            <Button Content="下载到 addons" Classes="accent" Command="{Binding DownloadCommand}" HorizontalAlignment="Stretch" />
-                            <Button Content="{Binding WatchAction}" Command="{Binding SaveWatchCommand}" HorizontalAlignment="Stretch" />
-                            <Button Content="Steam 页面" Command="{Binding OpenItemCommand}" HorizontalAlignment="Stretch" />
-                        </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="20" Spacing="10" HorizontalAlignment="Stretch" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Detail.Caption}" Classes="secondary" />
+                                <TextBlock Text="{Binding Detail.Label}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <WrapPanel HorizontalAlignment="Stretch" ItemSpacing="6" LineSpacing="6">
+                                    <Button Content="下载到 addons" Classes="accent" Command="{Binding DownloadCommand}" />
+                                    <Button Content="{Binding WatchAction}" Command="{Binding SaveWatchCommand}" />
+                                    <Button Content="Steam 页面" Command="{Binding OpenItemCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Grid>
                     </Border>
-                    <Border Grid.Column="1" Classes="card" Padding="18" VerticalAlignment="Top">
+                    <Border Classes="card" Padding="20">
                         <StackPanel Spacing="12">
-                            <TextBlock Text="{Binding Detail.Label}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Text="简介" Classes="sectionTitle" />
                             <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" />
                             <TextBlock IsVisible="{Binding HasChildren}" Text="合集物品" Classes="sectionTitle" />
@@ -220,7 +229,7 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
-                </Grid>
+                </StackPanel>
             </ScrollViewer>
         </Grid>
     </Grid>
