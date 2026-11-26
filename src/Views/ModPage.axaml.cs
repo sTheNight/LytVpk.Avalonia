@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using LytVpk.Avalonia.Services;
 using LytVpk.Avalonia.ViewModels;
 
@@ -15,6 +17,25 @@ public partial class ModPage : UserControl
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        AddHandler(ContextRequestedEvent, PrepareModContextMenu, RoutingStrategies.Tunnel);
+    }
+
+    private void PrepareModContextMenu(object? sender, ContextRequestedEventArgs args)
+    {
+        if (args.Source is not Visual source ||
+            source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { ContextMenu: { } menu, DataContext: ModItem item } container ||
+            container.FindAncestorOfType<ListBox>() is not { } list)
+            return;
+
+        if (DataContext is not ModViewModel { CanOpenContextMenu: true } viewModel)
+        {
+            args.Handled = true;
+            return;
+        }
+
+        if (!container.IsSelected)
+            list.SelectedItem = item;
+        menu.DataContext = viewModel;
     }
 
     private void OnDragOver(object? sender, DragEventArgs args)

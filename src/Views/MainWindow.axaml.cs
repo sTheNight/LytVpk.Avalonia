@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Avalonia.Controls;
+using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
@@ -118,8 +119,20 @@ public sealed partial class MainWindow : Window, IDesktopDialogs
 
     async Task IDesktopDialogs.WriteClipboardAsync(string text)
     {
-        if (Clipboard is { } clipboard)
-            await clipboard.SetTextAsync(text);
+        var clipboard = Clipboard ?? throw new InvalidOperationException("无法访问系统剪贴板。");
+        await clipboard.SetTextAsync(text);
+    }
+
+    void IDesktopDialogs.ShowNotification(DesktopNotificationType type, string title, string message)
+    {
+        var (severity, seconds) = type switch
+        {
+            DesktopNotificationType.Success => (NotificationType.Success, 3),
+            DesktopNotificationType.Warning => (NotificationType.Warning, 5),
+            DesktopNotificationType.Error => (NotificationType.Error, 6),
+            _ => (NotificationType.Information, 3)
+        };
+        Notifications.Show(new Notification(title, message, severity, TimeSpan.FromSeconds(seconds)));
     }
 
     void IDesktopDialogs.OpenExternal(string target) =>

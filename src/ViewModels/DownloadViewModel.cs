@@ -96,7 +96,13 @@ internal sealed partial class DownloadViewModel : ObservableObject
         ParsedGroups = groups;
         SelectedGroup = groups.FirstOrDefault(group => group.Files.Length > 0) ?? groups.FirstOrDefault();
         _workspace.SetStatus(ParseSummary);
-    });
+        if (groups.Any(group => group.Files.Length == 0))
+        {
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning,
+                HasParsedFiles ? "部分物品无法直接下载" : "没有可直接下载的文件",
+                "可以在 Steam 中查看并订阅这些物品。");
+        }
+    }, errorNotificationTitle: "解析工坊链接失败");
 
     [RelayCommand]
     private Task OpenParsedWorkshopAsync() => (SelectedGroup?.Source.Id ?? WorkshopService.TryParseId(WorkshopInput)) is { } id
@@ -114,8 +120,10 @@ internal sealed partial class DownloadViewModel : ObservableObject
         if (links.Length == 0)
             return;
         await _workspace.Desktop.WriteClipboardAsync(string.Join(Environment.NewLine, links));
-        _workspace.SetStatus($"已复制 {links.Length:N0} 条下载链接。");
-    });
+        var summary = $"已复制 {links.Length:N0} 条下载链接。";
+        _workspace.SetStatus(summary);
+        _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已复制下载链接", $"共 {links.Length:N0} 条。");
+    }, errorNotificationTitle: "复制下载链接失败");
 
     internal Task DownloadAsync(WorkshopItem item) =>
         _workspace.RunAsync("正在解析可下载的工坊物品…", async token =>
@@ -202,6 +210,8 @@ internal sealed partial class DownloadViewModel : ObservableObject
         _workspace.SetStatus(result);
         if (errors.Count > 0 || historyWarning is not null)
             await _workspace.Desktop.ShowAsync("下载结果", result);
+        else
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "下载完成", $"已安装 {success:N0} 个工坊物品到 addons。");
     }
 
     private void PublishProgress(DownloadTaskViewModel task, TransferProgress transfer)

@@ -205,6 +205,7 @@ internal sealed partial class ModViewModel : ObservableObject
     });
 
     internal bool CanDrop => HasFolder && !_workspace.Busy;
+    internal bool CanOpenContextMenu => !_workspace.Busy;
     internal Task DropAsync(string[] paths) =>
         _workspace.RunAsync("正在导入 Mod…", token => ImportPathsAsync(paths, token));
 
@@ -218,21 +219,21 @@ internal sealed partial class ModViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task EnableAsync() => ChangeAsync(ModLocation.Addons, ModLocation.Disabled, "启用");
+    private Task EnableAsync() => ChangeAsync(ModLocation.Addons, ModLocation.Disabled, "启用", notifyOnSuccess: false);
 
     [RelayCommand]
-    private Task DisableAsync() => ChangeAsync(ModLocation.Disabled, ModLocation.Addons, "禁用");
+    private Task DisableAsync() => ChangeAsync(ModLocation.Disabled, ModLocation.Addons, "禁用", notifyOnSuccess: false);
 
     [RelayCommand]
     private Task MoveWorkshopAsync() => ChangeAsync(ModLocation.Addons, ModLocation.Workshop, "转移");
 
-    private Task ChangeAsync(ModLocation target, ModLocation from, string action)
+    private Task ChangeAsync(ModLocation target, ModLocation from, string action, bool notifyOnSuccess = true)
     {
         var selected = Selection.Where(item => item.Location == from).ToArray();
-        return MutateAsync(selected, action, item => ModLibrary.ChangeState(_workspace.RequireAddons(), item, target));
+        return MutateAsync(selected, action, item => ModLibrary.ChangeState(_workspace.RequireAddons(), item, target), notifyOnSuccess);
     }
 
-    private Task MutateAsync(ModItem[] selection, string action, Action<ModItem> modify) =>
+    private Task MutateAsync(ModItem[] selection, string action, Action<ModItem> modify, bool notifyOnSuccess = true) =>
         _workspace.RunAsync($"正在{action} Mod…", async token =>
         {
             var errors = new List<string>();
@@ -256,14 +257,17 @@ internal sealed partial class ModViewModel : ObservableObject
             {
                 await ScanAsync(CancellationToken.None);
             }
-            await ShowResultAsync(new(changed, errors), action);
+            await ShowResultAsync(new(changed, errors), action, notifyOnSuccess);
         });
 
-    private async Task ShowResultAsync(BatchResult result, string action)
+    private async Task ShowResultAsync(BatchResult result, string action, bool notifyOnSuccess = true)
     {
-        _workspace.SetStatus(result.Summary(action));
+        var summary = result.Summary(action);
+        _workspace.SetStatus(summary);
         if (result.Errors.Count > 0)
-            await _workspace.Desktop.ShowAsync("操作结果", result.Summary(action));
+            await _workspace.Desktop.ShowAsync("操作结果", summary);
+        else if (notifyOnSuccess && result.Count > 0)
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "Mod 操作完成", summary);
     }
 
     [RelayCommand]
@@ -284,10 +288,11 @@ internal sealed partial class ModViewModel : ObservableObject
             {
                 await Task.Run(() => ModLibrary.ExportZip(selected, target, token), token);
                 _workspace.SetStatus($"已导出到 {target}");
+                _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "Mod 已导出", Path.GetFileName(target));
             }
             else
                 _workspace.SetStatus("已取消导出。");
-        });
+        }, errorNotificationTitle: "导出失败");
     }
 
     [RelayCommand]

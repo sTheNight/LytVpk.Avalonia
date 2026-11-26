@@ -21,7 +21,7 @@ internal sealed record ModItem(
     public bool IsDisabled => Location == ModLocation.Disabled;
     public bool IsEnabled => !IsDisabled && !Hidden;
     public bool HasWarning => Warning is not null;
-    public string StatusLabel => IsDisabled ? "−  已禁用" : Hidden ? "○  已隐藏" : "✓  已启用";
+    public string StatusLabel => IsDisabled ? "已禁用" : Hidden ? "已隐藏" : "已启用";
     public string Source => Location switch
     {
         ModLocation.Workshop => "创意工坊",

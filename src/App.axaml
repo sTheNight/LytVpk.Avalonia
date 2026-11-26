@@ -72,23 +72,17 @@
             <Setter Property="Background" Value="{DynamicResource ShellBrush}" />
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="Padding" Value="6,3" />
-        </Style>
-        <Style Selector="Border.statusBadge > TextBlock">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="(TextElement.FontSize)" Value="12" />
+            <Setter Property="(TextElement.FontWeight)" Value="SemiBold" />
+            <Setter Property="(TextElement.Foreground)" Value="{DynamicResource MutedBrush}" />
         </Style>
         <Style Selector="Border.statusBadge.positive">
             <Setter Property="Background" Value="{DynamicResource EnabledFill}" />
-        </Style>
-        <Style Selector="Border.statusBadge.positive > TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource EnabledText}" />
+            <Setter Property="(TextElement.Foreground)" Value="{DynamicResource EnabledText}" />
         </Style>
         <Style Selector="Border.statusBadge.negative">
             <Setter Property="Background" Value="{DynamicResource DisabledFill}" />
-        </Style>
-        <Style Selector="Border.statusBadge.negative > TextBlock">
-            <Setter Property="Foreground" Value="{DynamicResource DisabledText}" />
+            <Setter Property="(TextElement.Foreground)" Value="{DynamicResource DisabledText}" />
         </Style>
         <Style Selector="ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />

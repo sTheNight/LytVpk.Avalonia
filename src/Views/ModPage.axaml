@@ -13,7 +13,26 @@
                             Foreground="{DynamicResource WarningText}" AutomationProperties.Name="待检查" ToolTip.Tip="{Binding Warning}" />
             </StackPanel>
         </DataTemplate>
+        <ContextMenu x:Key="ModContextMenu" x:DataType="vm:ModViewModel">
+            <MenuItem Header="启用" Command="{Binding EnableCommand}" IsEnabled="{Binding CanEnable}" />
+            <MenuItem Header="禁用" Command="{Binding DisableCommand}" IsEnabled="{Binding CanDisable}" />
+            <MenuItem Header="移到本地" Command="{Binding MoveWorkshopCommand}" IsVisible="{Binding ShowMove}" />
+            <Separator />
+            <MenuItem Header="重命名" Command="{Binding RenameCommand}" IsEnabled="{Binding CanRename}" />
+            <MenuItem Header="修改标签" Command="{Binding TagCommand}" IsEnabled="{Binding CanEdit}" />
+            <MenuItem Header="切换隐藏状态" Command="{Binding ToggleHiddenCommand}" IsEnabled="{Binding CanEdit}" />
+            <MenuItem Header="移到回收站" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
+            <Separator />
+            <MenuItem Header="导出 ZIP" Command="{Binding ExportCommand}" />
+            <MenuItem Header="打开所在目录" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding HasDetail}" />
+            <MenuItem Header="在 Steam 工坊查看" Command="{Binding ViewWorkshopCommand}" IsVisible="{Binding ShowWorkshop}" />
+        </ContextMenu>
     </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="ListBox.modItems ListBoxItem">
+            <Setter Property="ContextMenu" Value="{StaticResource ModContextMenu}" />
+        </Style>
+    </UserControl.Styles>
     <Grid Margin="28,24" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="17" DragDrop.AllowDrop="True">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <StackPanel Spacing="3">
@@ -97,7 +116,7 @@
                             <TextBlock Grid.Column="3" Text="大小" Classes="secondary" FontWeight="SemiBold" />
                         </Grid>
                     </Border>
-                    <ListBox Grid.Row="1" IsVisible="{Binding List}" Background="Transparent" BorderThickness="0" Padding="4,3"
+                    <ListBox Grid.Row="1" Classes="modItems" IsVisible="{Binding List}" Background="Transparent" BorderThickness="0" Padding="4,3"
                              ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
                              SelectionMode="Multiple" AutomationProperties.Name="Mod 列表">
                         <ListBox.ItemTemplate>
@@ -120,7 +139,7 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <ListBox Grid.Row="1" IsVisible="{Binding Cards}" Background="Transparent" BorderThickness="0" Padding="7"
+                    <ListBox Grid.Row="1" Classes="modItems" IsVisible="{Binding Cards}" Background="Transparent" BorderThickness="0" Padding="7"
                              ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
                              SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片">
                         <ListBox.ItemsPanel>

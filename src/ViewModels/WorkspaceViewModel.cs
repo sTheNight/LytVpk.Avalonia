@@ -5,6 +5,8 @@ using LytVpk.Avalonia.Services;
 
 namespace LytVpk.Avalonia.ViewModels;
 
+internal enum DesktopNotificationType { Information, Success, Warning, Error }
+
 internal interface IDesktopDialogs
 {
     Task<string?> FolderAsync(string title);
@@ -16,6 +18,7 @@ internal interface IDesktopDialogs
     Task<ServerInput?> EditServerAsync(SavedServer? existing, bool direct);
     Task<string?> ReadClipboardAsync();
     Task WriteClipboardAsync(string text);
+    void ShowNotification(DesktopNotificationType type, string title, string message);
     void OpenExternal(string target);
 }
 
@@ -66,6 +69,26 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
     {
         if (value >= 0 && value < _pages.Length)
             CurrentPage = _pages[value];
+    }
+
+    partial void OnCurrentPageChanged(ObservableObject value)
+    {
+        if (ReferenceEquals(value, Workshop))
+            _ = EnsureWorkshopLoadedAsync();
+    }
+
+    partial void OnBusyChanged(bool value)
+    {
+        if (!value && ReferenceEquals(CurrentPage, Workshop))
+            _ = EnsureWorkshopLoadedAsync();
+    }
+
+    private async Task EnsureWorkshopLoadedAsync()
+    {
+        // Let direct navigation open its item and the current operation finish releasing its slot first.
+        await Task.Yield();
+        if (ReferenceEquals(CurrentPage, Workshop))
+            await Workshop.EnsureInitialResultsAsync();
     }
 
     internal async Task InitializeAsync(string[] args)
@@ -132,7 +155,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
         SetStatus(message);
     }
 
-    internal async Task RunAsync(string message, Func<CancellationToken, Task> operation)
+    internal async Task RunAsync(string message, Func<CancellationToken, Task> operation, string? errorNotificationTitle = null)
     {
         if (_operation is not null)
         {
@@ -151,6 +174,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
             SetStatus("任务已取消。");
+            Desktop.ShowNotification(DesktopNotificationType.Information, "任务已取消", "当前任务已停止。");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or HttpRequestException or
             InvalidDataException or FormatException or InvalidOperationException or System.Text.Json.JsonException or
@@ -159,7 +183,10 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
         {
             var details = exception is OperationCanceledException ? "请求超时，请稍后重试。" : exception.Message;
             SetStatus(details);
-            await Desktop.ShowAsync("操作未完成", details);
+            if (errorNotificationTitle is not null)
+                Desktop.ShowNotification(DesktopNotificationType.Error, errorNotificationTitle, details);
+            else
+                await Desktop.ShowAsync("操作未完成", details);
         }
         finally
         {

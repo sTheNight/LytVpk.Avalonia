@@ -188,9 +188,11 @@ internal sealed partial class ServerViewModel : ObservableObject
     [RelayCommand]
     private Task CopyAsync() => _workspace.RunAsync("正在复制收藏…", async _ =>
     {
-        await _workspace.Desktop.WriteClipboardAsync(JsonSerializer.Serialize(_workspace.State.ServerData.Servers ?? [], StateStore.Json));
+        var servers = _workspace.State.ServerData.Servers ?? [];
+        await _workspace.Desktop.WriteClipboardAsync(JsonSerializer.Serialize(servers, StateStore.Json));
         _workspace.SetStatus("已复制服务器收藏。");
-    });
+        _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已复制服务器收藏", $"共 {servers.Count:N0} 个服务器。");
+    }, errorNotificationTitle: "复制服务器收藏失败");
 
     [RelayCommand]
     private Task ImportAsync() => _workspace.RunAsync("正在导入服务器…", async token =>

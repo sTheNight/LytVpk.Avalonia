@@ -26,7 +26,12 @@
         </ResourceDictionary>
     </Window.Resources>
     <Window.WindowDecorationsTheme>
-        <StaticResource ResourceKey="MainWindowChrome" />
+        <ControlTheme TargetType="WindowDrawnDecorations" BasedOn="{StaticResource MainWindowChrome}">
+            <Style Selector="^ /template/ Button#LaunchGameButton">
+                <Setter Property="Command" Value="{Binding #ShellWindow.((vm:WorkspaceViewModel)DataContext).LaunchGameCommand}" />
+                <Setter Property="IsEnabled" Value="{Binding #WorkspaceSurface.IsEnabled}" />
+            </Style>
+        </ControlTheme>
     </Window.WindowDecorationsTheme>
     <Window.Styles>
         <Style Selector="ListBoxItem.nav">
@@ -36,8 +41,8 @@
         </Style>
     </Window.Styles>
     <Grid Margin="{Binding #ShellWindow.WindowDecorationMargin}">
-        <Grid x:Name="WorkspaceSurface" ColumnDefinitions="190,*" RowDefinitions="*,Auto">
-            <Grid Margin="12,10,12,16" RowDefinitions="*,Auto,Auto">
+        <Grid x:Name="WorkspaceSurface" ColumnDefinitions="190,*">
+            <Grid Margin="12,10,12,10" RowDefinitions="*,Auto" RowSpacing="8">
                 <ListBox SelectedIndex="{Binding SelectedPage, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0" AutoScrollToSelectedItem="False"
                          AutomationProperties.Name="应用导航">
@@ -78,16 +83,22 @@
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>
-                <Button Grid.Row="1" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
-                        Padding="12,9" Command="{Binding LaunchGameCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="9">
-                        <LucideIcon Kind="Play" Foreground="{DynamicResource AccentTextBrush}" />
-                        <TextBlock Text="启动游戏" />
-                    </StackPanel>
-                </Button>
-                <TextBlock Grid.Row="2" Text="Left 4 Dead 2" Classes="secondary" Margin="12,10,0,0" />
+                <Grid Grid.Row="1" RowDefinitions="32,38" RowSpacing="6">
+                    <Grid IsVisible="{Binding Busy}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <ProgressBar IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding Progress}"
+                                     MinWidth="0" ClipToBounds="True" VerticalAlignment="Center"
+                                     AutomationProperties.Name="任务进度" />
+                        <Button Grid.Column="1" Content="取消任务" Command="{Binding CancelCommand}"
+                                FontSize="12" Padding="8,4" VerticalAlignment="Center" />
+                    </Grid>
+                    <Border Grid.Row="1" Padding="2,5,2,0" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0">
+                        <TextBlock Text="{Binding Status}" ToolTip.Tip="{Binding Message}" Classes="secondary"
+                                   LineHeight="16" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                   AutomationProperties.LiveSetting="Polite" />
+                    </Border>
+                </Grid>
             </Grid>
-            <Border Grid.Column="1" Margin="0,10,10,0" Background="{DynamicResource SurfaceBrush}"
+            <Border Grid.Column="1" Margin="0,10,10,10" Background="{DynamicResource SurfaceBrush}"
                     BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" CornerRadius="12"
                     ClipToBounds="True">
                 <TransitioningContentControl Content="{Binding CurrentPage}">
@@ -96,18 +107,9 @@
                     </TransitioningContentControl.PageTransition>
                 </TransitioningContentControl>
             </Border>
-            <Grid Grid.Row="1" Grid.ColumnSpan="2" Margin="22,8,16,10" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <TextBlock AutomationProperties.LiveSetting="Polite" Text="{Binding Status}" ToolTip.Tip="{Binding Message}" Classes="secondary"
-                           VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" IsVisible="{Binding Busy}">
-                    <Border Width="200" ClipToBounds="True" VerticalAlignment="Center">
-                        <ProgressBar IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding Progress}" MinWidth="0"
-                                     AutomationProperties.Name="任务进度" />
-                    </Border>
-                    <Button Content="取消任务" Command="{Binding CancelCommand}" VerticalAlignment="Center" />
-                </StackPanel>
-            </Grid>
         </Grid>
+        <WindowNotificationManager x:Name="Notifications" Position="TopRight" MaxItems="1"
+                                   HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,12,12,0" />
         <Border x:Name="DialogLayer" IsVisible="False" Background="#80000000" Padding="24"
                 KeyboardNavigation.TabNavigation="Cycle">
             <Border.BackdropEffect>

@@ -36,6 +36,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private static readonly string?[] Tags = [null, "Survivors", "Infected", "Campaigns", "Weapons", "Sounds"];
     private int _page = 1;
     private bool _watch;
+    private bool _hasRequestedResults;
     private (string Query, string Sort, string Type, string? Tag) _search;
     private CancellationTokenSource? _previewRequest;
     private CancellationTokenSource? _coverRequest;
@@ -75,6 +76,9 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private string Line => workspace.State.Settings.ApiLine;
     private string CurrentQuery => Query?.Trim() ?? "";
 
+    internal Task EnsureInitialResultsAsync() => _hasRequestedResults || _watch || HasDetail || workspace.Busy
+        ? Task.CompletedTask : SearchResultsAsync();
+
     [RelayCommand]
     private async Task DirectAsync()
     {
@@ -110,6 +114,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private Task LoadPageAsync(int page, (string Query, string Sort, string Type, string? Tag)? request = null) =>
         workspace.RunAsync("正在读取创意工坊…", async token =>
         {
+            _hasRequestedResults = true;
             var search = request ?? _search;
             var result = await WorkshopService.SearchAsync(Line, page, search.Query, search.Sort, search.Type, search.Tag, token);
             _search = search;
@@ -238,12 +243,13 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     }
 
     [RelayCommand]
-    private void Back()
+    private Task BackAsync()
     {
         Detail = null;
         _previewRequest?.Cancel();
         ReplacePreview(null);
         workspace.SetStatus("已返回工坊结果。");
+        return EnsureInitialResultsAsync();
     }
 
     private void ReplacePreview(Bitmap? bitmap)
@@ -303,14 +309,17 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         ? workspace.OpenAsync(WorkshopService.BrowserUrl(item.Id)) : Task.CompletedTask;
 
     [RelayCommand] private Task CopyItemIdAsync() => Detail is { } item
-        ? CopyAsync(item.Id, "工坊 ID") : Task.CompletedTask;
+        ? CopyAsync(item.Id, "工坊 ID", item.Label) : Task.CompletedTask;
 
     [RelayCommand] private Task CopyItemLinkAsync() => Detail is { } item
-        ? CopyAsync(WorkshopService.BrowserUrl(item.Id), "Steam 链接") : Task.CompletedTask;
+        ? CopyAsync(WorkshopService.BrowserUrl(item.Id), "Steam 链接", item.Label) : Task.CompletedTask;
 
-    private Task CopyAsync(string text, string label) => workspace.RunAsync($"正在复制{label}…", async _ =>
-    {
-        await workspace.Desktop.WriteClipboardAsync(text);
-        workspace.SetStatus($"已复制{label}。");
-    });
+    private Task CopyAsync(string text, string label, string itemLabel) =>
+        workspace.RunAsync($"正在复制 {label}…", async _ =>
+        {
+            await workspace.Desktop.WriteClipboardAsync(text);
+            var title = $"已复制 {label}";
+            workspace.SetStatus(title + "。");
+            workspace.Desktop.ShowNotification(DesktopNotificationType.Success, title, itemLabel);
+        }, errorNotificationTitle: "复制失败");
 }
