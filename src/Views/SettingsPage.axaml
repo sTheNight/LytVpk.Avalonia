@@ -1,0 +1,73 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             x:Class="LytVpk.Avalonia.Views.SettingsPage" x:DataType="vm:SettingsViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="28,24" Spacing="18">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="设置" Classes="pageTitle" />
+                <Button Grid.Column="1" Content="保存设置" Classes="accent" Command="{Binding SaveCommand}" VerticalAlignment="Center" />
+            </Grid>
+            <TextBlock Text="应用与工坊" Classes="sectionTitle" />
+            <Border Classes="card" Padding="16">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="*,158" ColumnSpacing="10">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="应用主题" FontWeight="SemiBold" />
+                            <TextBlock Text="选择统一的外观，或跟随系统外观。" Classes="secondary" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}" AutomationProperties.Name="应用主题">
+                            <ComboBoxItem Content="跟随系统" /><ComboBoxItem Content="浅色" /><ComboBoxItem Content="深色" />
+                        </ComboBox>
+                    </Grid>
+                    <Separator />
+                    <Grid ColumnDefinitions="*,158" ColumnSpacing="10">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="创意工坊 API" FontWeight="SemiBold" />
+                            <TextBlock Text="选择用于工坊查询和链接解析的线路。" Classes="secondary" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" SelectedIndex="{Binding ApiLineIndex, Mode=TwoWay}" AutomationProperties.Name="创意工坊 API 线路">
+                            <ComboBoxItem Content="主线路" /><ComboBoxItem Content="备用线路" />
+                        </ComboBox>
+                    </Grid>
+                    <Separator />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="工坊信息存储" FontWeight="SemiBold" />
+                            <TextBlock Text="在下载的 VPK 旁记录物品标题和来源。" Classes="secondary" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding KeepWorkshopMetadata, Mode=TwoWay}"
+                                      OffContent="关" OnContent="开" AutomationProperties.Name="工坊信息存储" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="存储" Classes="sectionTitle" />
+            <Border Classes="card" Padding="16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="快照保存目录" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SnapshotFolder}" Classes="secondary" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding SnapshotFolder}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
+                        <Button Content="更改" Command="{Binding PickSnapshotCommand}" />
+                        <Button Content="恢复默认" Command="{Binding ResetSnapshotCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <TextBlock Text="关于 LytVPK" Classes="sectionTitle" />
+            <Border Classes="card" Padding="16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <StackPanel Spacing="3">
+                        <TextBlock Text="LytVPK 求生工具箱" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Version}" Classes="secondary" />
+                        <TextBlock Text="原项目由 LaoYutang 开发 · GPL-3.0-only" Classes="secondary" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
+                        <Button Content="原项目" Command="{Binding SourceCommand}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

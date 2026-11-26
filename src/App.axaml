@@ -1,0 +1,72 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="LytVpk.Avalonia.App"
+             RequestedThemeVariant="Default">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="ShellBrush" Color="#F3F3F3" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#FAFAFA" />
+                    <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="StrokeBrush" Color="#E4E4E4" />
+                    <SolidColorBrush x:Key="MutedBrush" Color="#5F5F5F" />
+                    <SolidColorBrush x:Key="TintBrush" Color="#E7F1FA" />
+                    <SolidColorBrush x:Key="AccentTextBrush" Color="#005CA2" />
+                    <SolidColorBrush x:Key="EnabledFill" Color="#DFF6DD" />
+                    <SolidColorBrush x:Key="EnabledText" Color="#0E5920" />
+                    <SolidColorBrush x:Key="DisabledFill" Color="#FDE7E9" />
+                    <SolidColorBrush x:Key="DisabledText" Color="#8B111C" />
+                    <SolidColorBrush x:Key="WarningText" Color="#8A4900" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="ShellBrush" Color="#202020" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#272727" />
+                    <SolidColorBrush x:Key="CardBrush" Color="#303030" />
+                    <SolidColorBrush x:Key="StrokeBrush" Color="#414141" />
+                    <SolidColorBrush x:Key="MutedBrush" Color="#C5C5C5" />
+                    <SolidColorBrush x:Key="TintBrush" Color="#23384A" />
+                    <SolidColorBrush x:Key="AccentTextBrush" Color="#9CD3FF" />
+                    <SolidColorBrush x:Key="EnabledFill" Color="#183A26" />
+                    <SolidColorBrush x:Key="EnabledText" Color="#9EE5AE" />
+                    <SolidColorBrush x:Key="DisabledFill" Color="#4D242A" />
+                    <SolidColorBrush x:Key="DisabledText" Color="#FFB3BA" />
+                    <SolidColorBrush x:Key="WarningText" Color="#FFD48A" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
+    <Application.Styles>
+        <Fluent2Theme />
+        <Style Selector="TextBlock.pageTitle">
+            <Setter Property="FontSize" Value="32" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.sectionTitle">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.secondary">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="TextBlock.eyebrow">
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="PathIcon">
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+        </Style>
+        <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+    </Application.Styles>
+</Application>
