@@ -79,6 +79,7 @@ public partial class WorkshopCover : UserControl
     {
         var previous = CoverImage.Source as Bitmap;
         CoverImage.Source = bitmap;
+        CoverImage.Opacity = bitmap is null ? 0 : 1;
         previous?.Dispose();
     }
 }

@@ -120,13 +120,21 @@ internal sealed class Dialogs
         var card = new Border
         {
             Width = 520,
-            Padding = new Thickness(24),
+            ClipToBounds = true,
+            RenderTransform = new TranslateTransform(),
             BoxShadow = BoxShadows.Parse("0 12 42 0 #50000000"),
-            Classes = { "card" },
+            Classes = { "card", "dialogCard" },
             Child = new StackPanel
             {
-                Spacing = 18,
-                Children = { new TextBlock { Text = title, Classes = { "sectionTitle" } }, body, buttons }
+                Children =
+                {
+                    new StackPanel
+                    {
+                        Margin = new Thickness(24), Spacing = 16,
+                        Children = { new TextBlock { Text = title, Classes = { "sectionTitle" } }, body }
+                    },
+                    new Border { Classes = { "dialogFooter" }, Child = buttons }
+                }
             }
         };
         AutomationProperties.SetName(card, title);

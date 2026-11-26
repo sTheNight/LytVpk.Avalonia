@@ -2,6 +2,19 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              x:Class="LytVpk.Avalonia.Views.ToolsPage" x:DataType="vm:ToolsViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.toolIcon">
+            <Setter Property="Width" Value="34" />
+            <Setter Property="Height" Value="34" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{DynamicResource TintBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
+        <Style Selector="Border.toolIcon LucideIcon">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+            <Setter Property="Size" Value="18" />
+        </Style>
+    </UserControl.Styles>
     <ScrollViewer>
         <StackPanel Margin="28,24" Spacing="19">
             <StackPanel Spacing="3">
@@ -11,55 +24,61 @@
             <TextBlock Text="诊断与管理" Classes="sectionTitle" />
             <Border Classes="card" Padding="16">
                 <StackPanel Spacing="14">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Classes="toolIcon"><LucideIcon Kind="Layers" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="3">
                             <TextBlock Text="资源冲突" FontWeight="SemiBold" />
                             <TextBlock Text="查找已启用 Mod 中路径相同的资源。" Classes="secondary" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="检查冲突" Command="{Binding ConflictsCommand}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Content="检查冲突" Command="{Binding ConflictsCommand}" VerticalAlignment="Center" />
                     </Grid>
                     <Separator />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Classes="toolIcon"><LucideIcon Kind="ShieldCheck" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="3">
                             <TextBlock Text="VPK 完整性检查" FontWeight="SemiBold" />
                             <TextBlock Text="读取全部资源并校验 CRC，找出损坏或缺失的条目。" Classes="secondary" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="校验文件" Command="{Binding CheckCommand}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Content="校验文件" Command="{Binding CheckCommand}" VerticalAlignment="Center" />
                     </Grid>
                     <Separator />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Classes="toolIcon"><LucideIcon Kind="Box" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="3">
                             <TextBlock Text="模型面数统计" FontWeight="SemiBold" />
                             <TextBlock Text="对启用的 Mod 统计 LOD0 顶点数和三角形数。" Classes="secondary" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="统计模型" Command="{Binding ModelsCommand}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Content="统计模型" Command="{Binding ModelsCommand}" VerticalAlignment="Center" />
                     </Grid>
                     <Separator />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Classes="toolIcon"><LucideIcon Kind="Bug" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="3">
                             <TextBlock Text="崩溃转储查看器" FontWeight="SemiBold" />
                             <TextBlock Text="查看 .mdmp / .dmp 中的异常、线程、模块、内存范围和流目录。" Classes="secondary" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="打开转储" Command="{Binding DumpCommand}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Content="打开转储" Command="{Binding DumpCommand}" VerticalAlignment="Center" />
                     </Grid>
                     <Separator />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                        <StackPanel Spacing="3">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                        <Border Classes="toolIcon"><LucideIcon Kind="ListOrdered" /></Border>
+                        <StackPanel Grid.Column="1" Spacing="3">
                             <TextBlock Text="加载顺序" FontWeight="SemiBold" />
                             <TextBlock Text="编辑 addonlist.txt 中的 VPK 顺序。" Classes="secondary" TextWrapping="Wrap" />
                         </StackPanel>
-                        <Button Grid.Column="1" Content="编辑顺序" Command="{Binding LoadOrderCommand}" VerticalAlignment="Center" />
+                        <Button Grid.Column="2" Content="编辑顺序" Command="{Binding LoadOrderCommand}" VerticalAlignment="Center" />
                     </Grid>
                 </StackPanel>
             </Border>
             <TextBlock Text="备份与恢复" Classes="sectionTitle" />
             <Border Classes="card" Padding="16">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                    <StackPanel Spacing="3">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Classes="toolIcon"><LucideIcon Kind="Archive" /></Border>
+                    <StackPanel Grid.Column="1" Spacing="3">
                         <TextBlock Text="Mod 快照" FontWeight="SemiBold" />
                         <TextBlock Text="备份当前 addons 与加载顺序，或将快照恢复到新目录。" Classes="secondary" TextWrapping="Wrap" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
                         <Button Content="创建快照" Command="{Binding SnapshotCommand}" />
                         <Button Content="恢复快照" Command="{Binding RestoreCommand}" />
                     </StackPanel>

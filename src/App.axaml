@@ -7,10 +7,10 @@
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="ShellBrush" Color="#F3F3F3" />
-                    <SolidColorBrush x:Key="SurfaceBrush" Color="#FAFAFA" />
+                    <SolidColorBrush x:Key="ShellBrush" Color="#EDF1F5" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#F8FAFC" />
                     <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="StrokeBrush" Color="#E4E4E4" />
+                    <SolidColorBrush x:Key="StrokeBrush" Color="#DCE2E8" />
                     <SolidColorBrush x:Key="MutedBrush" Color="#5F5F5F" />
                     <SolidColorBrush x:Key="TintBrush" Color="#E7F1FA" />
                     <SolidColorBrush x:Key="AccentTextBrush" Color="#005CA2" />
@@ -21,10 +21,10 @@
                     <SolidColorBrush x:Key="WarningText" Color="#8A4900" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="ShellBrush" Color="#202020" />
-                    <SolidColorBrush x:Key="SurfaceBrush" Color="#272727" />
-                    <SolidColorBrush x:Key="CardBrush" Color="#303030" />
-                    <SolidColorBrush x:Key="StrokeBrush" Color="#414141" />
+                    <SolidColorBrush x:Key="ShellBrush" Color="#1B1E22" />
+                    <SolidColorBrush x:Key="SurfaceBrush" Color="#23272B" />
+                    <SolidColorBrush x:Key="CardBrush" Color="#2C3136" />
+                    <SolidColorBrush x:Key="StrokeBrush" Color="#40474E" />
                     <SolidColorBrush x:Key="MutedBrush" Color="#C5C5C5" />
                     <SolidColorBrush x:Key="TintBrush" Color="#23384A" />
                     <SolidColorBrush x:Key="AccentTextBrush" Color="#9CD3FF" />
