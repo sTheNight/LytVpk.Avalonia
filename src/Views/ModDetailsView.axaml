@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:views="using:LytVpk.Avalonia.Views"
              x:Class="LytVpk.Avalonia.Views.ModDetailsView"
              x:DataType="vm:ModDetailsViewModel">
     <UserControl.Styles>
@@ -203,10 +204,14 @@
 
                 <!-- Description Group -->
                 <StackPanel IsVisible="{Binding HasDescription}" Spacing="8">
-                    <TextBlock Text="简介" Classes="bodyStrong" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="简介" Classes="bodyStrong" VerticalAlignment="Center" />
+                        <ToggleButton x:Name="ShowRawDescription" Grid.Column="1" Content="原文"
+                                      Classes="descriptionAction" ToolTip.Tip="切换简介原文" />
+                    </Grid>
                     <Border Classes="fluentGroup" Padding="16,12">
-                        <SelectableTextBlock Text="{Binding Item.Description}" FontSize="14"
-                                             LineHeight="22" TextWrapping="Wrap" />
+                        <views:RichDescription Markup="{Binding Item.Description}"
+                                               IsRaw="{Binding #ShowRawDescription.IsChecked}" />
                     </Border>
                 </StackPanel>
             </StackPanel>

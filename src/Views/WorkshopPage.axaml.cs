@@ -3,6 +3,7 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -13,7 +14,24 @@ namespace LytVpk.Avalonia.Views;
 
 public partial class WorkshopPage : UserControl
 {
+    private const double MinTileWidth = 211;
+    private const double TileSpacing = 12;
+
     public WorkshopPage() => InitializeComponent();
+
+    private void OnResultsLoaded(object? sender, RoutedEventArgs args) => UpdateColumns(WorkshopResults.Bounds.Width);
+
+    private void OnResultsSizeChanged(object? sender, SizeChangedEventArgs args) => UpdateColumns(args.NewSize.Width);
+
+    private void UpdateColumns(double width)
+    {
+        if (WorkshopResults.ItemsPanelRoot is not UniformGrid grid || width <= 0)
+            return;
+
+        var columns = Math.Max(1, (int)Math.Floor((width + TileSpacing) / (MinTileWidth + TileSpacing)));
+        if (grid.Columns != columns)
+            grid.Columns = columns;
+    }
 
     private async void OnTileLoaded(object? sender, RoutedEventArgs args)
     {

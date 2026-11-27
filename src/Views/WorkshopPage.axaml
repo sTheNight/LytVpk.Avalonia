@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:svc="using:LytVpk.Avalonia.Services"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:views="using:LytVpk.Avalonia.Views"
              x:Class="LytVpk.Avalonia.Views.WorkshopPage" x:DataType="vm:WorkshopViewModel" x:Name="WorkshopView">
     <UserControl.Styles>
         <Style Selector="Button.workshopTile">
@@ -94,10 +95,11 @@
                 <TextBlock Text="{Binding ListTitle}" Classes="sectionTitle" />
                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
                               VerticalScrollBarVisibility="Auto" AutomationProperties.Name="工坊物品宫格">
-                    <ItemsControl x:Name="WorkshopResults" ItemsSource="{Binding Results}" Margin="0,0,4,2">
+                    <ItemsControl x:Name="WorkshopResults" ItemsSource="{Binding Results}" Margin="0,0,4,2"
+                                  Loaded="OnResultsLoaded" SizeChanged="OnResultsSizeChanged">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <WrapPanel ItemWidth="211" ItemSpacing="12" LineSpacing="12" ItemsAlignment="Stretch" />
+                                <UniformGrid Columns="4" ColumnSpacing="12" RowSpacing="12" VerticalAlignment="Top" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
@@ -180,7 +182,7 @@
                 </Button>
             </Grid>
             <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                <StackPanel Spacing="14">
+                <StackPanel Spacing="14" MaxWidth="640" HorizontalAlignment="Stretch">
                     <Border Classes="card" ClipToBounds="True">
                         <Grid ColumnDefinitions="2*,3*">
                             <Border Background="{DynamicResource TintBrush}" Height="164" ClipToBounds="True">
@@ -203,8 +205,13 @@
                     </Border>
                     <Border Classes="card" Padding="20">
                         <StackPanel Spacing="12">
-                            <TextBlock Text="简介" Classes="sectionTitle" />
-                            <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBlock Text="简介" Classes="sectionTitle" VerticalAlignment="Center" />
+                                <ToggleButton x:Name="ShowRawDescription" Grid.Column="1" Content="原文"
+                                              Classes="descriptionAction" ToolTip.Tip="切换简介原文" />
+                            </Grid>
+                            <views:RichDescription Markup="{Binding Description}"
+                                                   IsRaw="{Binding #ShowRawDescription.IsChecked}" />
                             <TextBlock IsVisible="{Binding HasChildren}" Text="合集物品" Classes="sectionTitle" Margin="0,6,0,0" />
                             <ItemsControl ItemsSource="{Binding Children}" IsVisible="{Binding HasChildren}">
                                 <ItemsControl.ItemTemplate>

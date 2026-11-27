@@ -1,4 +1,3 @@
-using System.Net;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -65,7 +64,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     public bool Empty => Results.Count == 0;
     public bool HasDetail => Detail is not null;
     public bool HasPreview => Preview is not null;
-    public string Description => WebUtility.HtmlDecode(Detail?.Description)
+    public string Description => Detail?.Description
         ?? (IsLoadingDetail ? "正在加载简介…" : "暂无简介");
     public IReadOnlyList<WorkshopItem> Children => Detail?.ChildItems ?? [];
     public IReadOnlyList<WorkshopItem> Requirements => Detail?.RequiredItems ?? [];

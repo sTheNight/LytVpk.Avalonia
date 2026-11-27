@@ -294,7 +294,7 @@ internal static class WorkshopService
             if (bytes is null || request.IsCancellationRequested)
                 return null;
             using var input = new MemoryStream(bytes);
-            return Bitmap.DecodeToWidth(input, width);
+            return width > 0 ? Bitmap.DecodeToWidth(input, width) : new Bitmap(input);
         }
         catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or
                                            IOException or InvalidOperationException or ArgumentException)
@@ -325,7 +325,7 @@ internal static class WorkshopService
         return buffer.ToArray();
     }
 
-    private static bool TryHttps(string? value, out Uri uri)
+    internal static bool TryHttps(string? value, out Uri uri)
     {
         if (Uri.TryCreate(value, UriKind.Absolute, out var parsed) && parsed.Scheme == "https" && parsed.UserInfo.Length == 0)
         {
