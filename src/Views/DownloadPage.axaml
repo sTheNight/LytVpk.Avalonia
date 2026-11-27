@@ -77,16 +77,32 @@
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>
                                 </ListBox>
-                                <StackPanel Grid.Row="1" IsVisible="{Binding Empty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="7">
+                                <StackPanel Grid.Row="1" IsVisible="{Binding Empty}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            Spacing="7" Margin="16" MaxWidth="310">
+                                    <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
+                                            HorizontalAlignment="Center" Margin="0,0,0,6">
+                                        <LucideIcon Kind="Download" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
+                                    </Border>
                                     <TextBlock Text="暂无下载记录" Classes="sectionTitle" TextAlignment="Center" />
-                                    <TextBlock Text="从创意工坊下载的物品会显示在这里。" Classes="secondary" TextAlignment="Center" />
+                                    <TextBlock Text="从创意工坊下载的物品会显示在这里。" Classes="secondary"
+                                               TextAlignment="Center" TextWrapping="Wrap" />
                                 </StackPanel>
                             </Grid>
                         </Border>
                     </Grid>
-                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6">
-                        <Button Content="打开所在文件夹" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding CanOpenFolder}" />
-                        <Button Content="查看工坊物品" Command="{Binding OpenWorkshopCommand}" IsEnabled="{Binding CanOpenWorkshop}" />
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+                        <Button Command="{Binding OpenFolderCommand}" IsEnabled="{Binding CanOpenFolder}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon Kind="FolderOpen" Size="15" />
+                                <TextBlock Text="打开所在文件夹" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding OpenWorkshopCommand}" IsEnabled="{Binding CanOpenWorkshop}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon Kind="ExternalLink" Size="15" />
+                                <TextBlock Text="查看工坊物品" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </TabItem>

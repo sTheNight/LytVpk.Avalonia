@@ -20,6 +20,18 @@
             </StackPanel>
         </Border>
 
+        <Border Grid.Row="1" Classes="card" IsVisible="{Binding !HasParsedGroups}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="7" Margin="20" MaxWidth="340">
+                <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
+                        HorizontalAlignment="Center" Margin="0,0,0,6">
+                    <LucideIcon Kind="Link" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
+                </Border>
+                <TextBlock Text="粘贴链接开始解析" Classes="sectionTitle" TextAlignment="Center" />
+                <TextBlock Text="支持 Steam 创意工坊单品链接、合集链接或纯数字 ID，多条内容可按行批量输入。"
+                           Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
         <Grid Grid.Row="1" Classes="reveal" Classes.shown="{Binding HasParsedGroups}" IsVisible="{Binding HasParsedGroups}" RowDefinitions="Auto,Auto,*" RowSpacing="8">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <TextBlock Text="{Binding ParseSummary}" Classes="secondary" VerticalAlignment="Center" />

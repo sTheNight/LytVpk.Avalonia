@@ -34,6 +34,11 @@
         <Style Selector="ListBox.modItems ListBoxItem">
             <Setter Property="ContextMenu" Value="{StaticResource ModContextMenu}" />
         </Style>
+        <Style Selector="ListBox.modCards ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="CornerRadius" Value="8" />
+        </Style>
     </UserControl.Styles>
     <Grid Margin="28,24" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="17" DragDrop.AllowDrop="True">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
@@ -119,7 +124,7 @@
             <Grid RowDefinitions="Auto,*">
                 <Border IsVisible="{Binding List}" Background="{DynamicResource ShellBrush}" Padding="16,10"
                         BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="*,64,88,68" ColumnSpacing="7">
+                    <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10">
                         <TextBlock Text="名称" Classes="secondary" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="1" Text="类型" Classes="secondary" FontWeight="SemiBold" />
                         <TextBlock Grid.Column="2" Text="状态" Classes="secondary" FontWeight="SemiBold" />
@@ -131,7 +136,7 @@
                          SelectionMode="Multiple" AutomationProperties.Name="Mod 列表">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="svc:ModItem">
-                            <Grid ColumnDefinitions="*,64,88,68" ColumnSpacing="7" Margin="3,4">
+                            <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10" Margin="3,4">
                                 <Grid ColumnDefinitions="34,*" ColumnSpacing="9">
                                     <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="34" Height="34">
                                         <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" />
@@ -141,7 +146,8 @@
                                         <TextBlock Text="{Binding Name}" Classes="secondary" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Grid>
-                                <TextBlock Grid.Column="1" Text="{Binding Category}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="{Binding Category}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Category}" />
                                 <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}"
                                                 VerticalAlignment="Center" />
                                 <TextBlock Grid.Column="3" Text="{Binding SizeText}" VerticalAlignment="Center" Classes="secondary" />
@@ -149,24 +155,40 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <ListBox Grid.Row="1" Classes="modItems reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}" Background="Transparent" BorderThickness="0" Padding="7"
+                <ListBox Grid.Row="1" Classes="modItems modCards reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}" Background="Transparent" BorderThickness="0" Padding="12"
                          ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
                          SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片">
                     <ListBox.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <WrapPanel />
+                            <WrapPanel ItemSpacing="10" LineSpacing="10" />
                         </ItemsPanelTemplate>
                     </ListBox.ItemsPanel>
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="svc:ModItem">
-                            <Border Width="150" MinHeight="116" Classes="card" Padding="10">
-                                <StackPanel Spacing="6">
-                                    <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}"
-                                                HorizontalAlignment="Left" Size="25" />
-                                    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" />
-                                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}" />
-                                    <TextBlock Text="{Binding Category}" Classes="secondary" TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
+                            <Border Width="216" Classes="card" Background="Transparent" Padding="12">
+                                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                        <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="32" Height="32">
+                                            <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" Size="16" />
+                                        </Border>
+                                        <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}"
+                                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <StackPanel Grid.Row="1" Spacing="3">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" MaxLines="2" MinHeight="38"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                        <TextBlock Text="{Binding Name}" Classes="secondary" FontSize="12"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2" Spacing="8">
+                                        <Separator Margin="0" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <TextBlock Text="{Binding Category}" Classes="secondary" FontSize="12"
+                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Category}" />
+                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" Classes="secondary" FontSize="12" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Grid>
                             </Border>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -186,7 +208,12 @@
         <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <TextBlock Text="{Binding Status}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <Button Content="详情" Command="{Binding ShowDetailCommand}" ToolTip.Tip="查看单个 Mod 的详情" />
+                <Button Command="{Binding ShowDetailCommand}" ToolTip.Tip="查看单个 Mod 的详情">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="Info" Size="15" />
+                        <TextBlock Text="详情" />
+                    </StackPanel>
+                </Button>
                 <Button Content="启用" Command="{Binding EnableCommand}" IsEnabled="{Binding CanEnable}" />
                 <Button Content="禁用" Command="{Binding DisableCommand}" IsEnabled="{Binding CanDisable}" />
                 <Button IsEnabled="{Binding HasSelection}">

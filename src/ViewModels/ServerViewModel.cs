@@ -12,6 +12,8 @@ internal sealed record ServerRow(SavedServer Server, ServerOnline? Info = null, 
     public string Address => Server.Address;
     public string Map => Info?.Map ?? "—";
     public string Status => Error is not null ? "查询失败" : Info?.PlayerCount ?? "待查询";
+    public bool IsOnline => Info is not null && Error is null;
+    public bool HasError => Error is not null;
     public string Hint => Error ?? Info?.Name ?? Address;
 }
 
@@ -20,10 +22,12 @@ internal sealed partial class ServerViewModel : ObservableObject
     private readonly WorkspaceViewModel _workspace;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty))]
     public partial IReadOnlyList<ServerRow> Servers { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<RecentlyConnected> Recent { get; private set; } = [];
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRecent))]
+    public partial IReadOnlyList<RecentlyConnected> Recent { get; private set; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))]
     public partial ServerRow? Selected { get; set; }
     public bool Empty => Servers.Count == 0;
+    public bool HasRecent => Recent.Count > 0;
     public bool HasSelection => Selected is not null;
 
     internal ServerViewModel(WorkspaceViewModel workspace)

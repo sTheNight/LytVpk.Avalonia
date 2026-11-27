@@ -205,24 +205,32 @@
                         <StackPanel Spacing="12">
                             <TextBlock Text="简介" Classes="sectionTitle" />
                             <SelectableTextBlock Text="{Binding Description}" TextWrapping="Wrap" />
-                            <TextBlock IsVisible="{Binding HasChildren}" Text="合集物品" Classes="sectionTitle" />
-                            <ItemsControl ItemsSource="{Binding Children}">
+                            <TextBlock IsVisible="{Binding HasChildren}" Text="合集物品" Classes="sectionTitle" Margin="0,6,0,0" />
+                            <ItemsControl ItemsSource="{Binding Children}" IsVisible="{Binding HasChildren}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="svc:WorkshopItem">
-                                        <Button CommandParameter="{Binding}" HorizontalAlignment="Stretch" Margin="0,0,0,4"
+                                        <Button CommandParameter="{Binding}" HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch" Padding="12,9" Margin="0,0,0,6"
                                                 Command="{Binding #WorkshopView.((vm:WorkshopViewModel)DataContext).OpenDetailCommand}">
-                                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                <LucideIcon Grid.Column="1" Kind="ArrowRight" Size="15" Foreground="{DynamicResource MutedBrush}" />
+                                            </Grid>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <TextBlock IsVisible="{Binding HasRequirements}" Text="必需物品" Classes="sectionTitle" />
-                            <ItemsControl ItemsSource="{Binding Requirements}">
+                            <TextBlock IsVisible="{Binding HasRequirements}" Text="必需物品" Classes="sectionTitle" Margin="0,6,0,0" />
+                            <ItemsControl ItemsSource="{Binding Requirements}" IsVisible="{Binding HasRequirements}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="svc:WorkshopItem">
-                                        <Button CommandParameter="{Binding}" HorizontalAlignment="Stretch" Margin="0,0,0,4"
+                                        <Button CommandParameter="{Binding}" HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch" Padding="12,9" Margin="0,0,0,6"
                                                 Command="{Binding #WorkshopView.((vm:WorkshopViewModel)DataContext).OpenDetailCommand}">
-                                            <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                <LucideIcon Grid.Column="1" Kind="ArrowRight" Size="15" Foreground="{DynamicResource MutedBrush}" />
+                                            </Grid>
                                         </Button>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
