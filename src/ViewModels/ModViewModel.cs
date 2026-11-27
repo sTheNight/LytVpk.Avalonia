@@ -144,7 +144,7 @@ internal sealed partial class ModViewModel : ObservableObject
         if (Detail is not { } item)
             return;
 
-        using var details = new ModDetailsViewModel(item);
+        using var details = new ModDetailsViewModel(item, _workspace);
         _ = details.LoadPreviewAsync();
         await _workspace.Desktop.ShowModDetailsAsync(details);
     }

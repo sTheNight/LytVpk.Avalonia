@@ -18,6 +18,24 @@ public partial class ModPage : UserControl
         AddHandler(DragDrop.DropEvent, OnDrop);
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(ContextRequestedEvent, PrepareModContextMenu, RoutingStrategies.Tunnel);
+        AddHandler(DoubleTappedEvent, OnModDoubleTapped);
+    }
+
+    private void OnModDoubleTapped(object? sender, TappedEventArgs args)
+    {
+        if (args.Source is not Visual source ||
+            source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { DataContext: ModItem item } container ||
+            container.FindAncestorOfType<ListBox>() is not { } list ||
+            DataContext is not ModViewModel { CanOpenContextMenu: true } viewModel)
+            return;
+
+        list.SelectedItems?.Clear();
+        list.SelectedItem = item;
+        if (viewModel.ShowDetailCommand.CanExecute(null))
+        {
+            viewModel.ShowDetailCommand.Execute(null);
+            args.Handled = true;
+        }
     }
 
     private void PrepareModContextMenu(object? sender, ContextRequestedEventArgs args)

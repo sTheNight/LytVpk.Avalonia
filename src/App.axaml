@@ -19,6 +19,8 @@
                     <SolidColorBrush x:Key="DisabledFill" Color="#FDE7E9" />
                     <SolidColorBrush x:Key="DisabledText" Color="#8B111C" />
                     <SolidColorBrush x:Key="WarningText" Color="#8A4900" />
+                    <SolidColorBrush x:Key="WarningFill" Color="#FFF4E5" />
+                    <SolidColorBrush x:Key="WarningBorder" Color="#EBC48A" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="ShellBrush" Color="#1B1E22" />
@@ -33,6 +35,8 @@
                     <SolidColorBrush x:Key="DisabledFill" Color="#4D242A" />
                     <SolidColorBrush x:Key="DisabledText" Color="#FFB3BA" />
                     <SolidColorBrush x:Key="WarningText" Color="#FFD48A" />
+                    <SolidColorBrush x:Key="WarningFill" Color="#3A2D1A" />
+                    <SolidColorBrush x:Key="WarningBorder" Color="#6B5028" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

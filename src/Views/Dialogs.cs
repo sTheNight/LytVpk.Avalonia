@@ -10,6 +10,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using LytVpk.Avalonia.Services;
 using LytVpk.Avalonia.ViewModels;
 using KeyFrameAnimation = Avalonia.Animation.Animation;
@@ -27,6 +28,7 @@ internal sealed class Dialogs
     private readonly ContentControl _host;
     private readonly SemaphoreSlim _gate = new(1);
     private Action? _dismiss;
+    private bool _dismissOnBackdrop;
 
     internal bool IsOpen => _dismiss is not null;
 
@@ -38,6 +40,7 @@ internal sealed class Dialogs
         _backdrop = backdrop;
         _host = host;
         _layer.AddHandler(InputElement.KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
+        _layer.AddHandler(InputElement.PointerPressedEvent, OnBackdropPointerPressed, RoutingStrategies.Bubble);
     }
 
     internal bool TryDismiss()
@@ -51,6 +54,17 @@ internal sealed class Dialogs
     private void OnKeyDown(object? sender, KeyEventArgs args)
     {
         if (args.Key == Key.Escape && TryDismiss())
+            args.Handled = true;
+    }
+
+    private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs args)
+    {
+        if (!_dismissOnBackdrop || !IsOpen)
+            return;
+        if (_host.Content is Visual card && args.Source is Visual source &&
+            (ReferenceEquals(card, source) || card.IsVisualAncestorOf(source)))
+            return;
+        if (TryDismiss())
             args.Handled = true;
     }
 
@@ -96,8 +110,13 @@ internal sealed class Dialogs
     internal Task ShowAsync(string title, string message) =>
         OpenAsync(title, Detail(message), "关闭", () => true, null, false);
 
-    internal Task ShowModDetailsAsync(ModDetailsViewModel details) =>
-        OpenAsync("Mod 详情", new ModDetailsView { DataContext = details }, "关闭", () => true, null, false);
+    internal Task ShowModDetailsAsync(ModDetailsViewModel details)
+    {
+        var view = new ModDetailsView { DataContext = details };
+        return OpenCustomAsync("Mod 详情", view, width: 640, focus: view.PrimaryFocusTarget,
+            dismissOnBackdrop: true, bindClose: close => view.CloseRequested += close,
+            unbindClose: close => view.CloseRequested -= close);
+    }
 
     internal Task<bool> ConfirmAsync(string title, string message, string action) =>
         OpenAsync(title, Detail(message), action, () => true, null, true);
@@ -121,11 +140,26 @@ internal sealed class Dialogs
         Content = new SelectableTextBlock { Text = message, TextWrapping = TextWrapping.Wrap }
     };
 
-    private async Task<T> OpenAsync<T>(string title, Control body, string action,
+    private async Task OpenCustomAsync(string accessibleTitle, Control content, double width, Control? focus,
+        bool dismissOnBackdrop, Action<Action> bindClose, Action<Action> unbindClose)
+    {
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Close() => completion.TrySetResult(true);
+        bindClose(Close);
+        try
+        {
+            await ShowCardAsync(accessibleTitle, content, width, cornerRadius: 8, focus,
+                dismissOnBackdrop, completion, Close);
+        }
+        finally
+        {
+            unbindClose(Close);
+        }
+    }
+
+    private Task<T> OpenAsync<T>(string title, Control body, string action,
         Func<T> result, Control? focus, bool cancel, bool useDefault = true)
     {
-        await _gate.WaitAsync();
-        var previousFocus = _owner.FocusManager?.GetFocusedElement();
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var primary = new Button { Content = action, IsDefault = useDefault, Classes = { "accent", "dialogAction" } };
         var buttons = new UniformGrid
@@ -134,31 +168,6 @@ internal sealed class Dialogs
             ColumnSpacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right
         };
-        var scale = new ScaleTransform(ExpandedScale, ExpandedScale);
-        var card = new Border
-        {
-            Width = 520,
-            ClipToBounds = true,
-            Opacity = 0,
-            RenderTransform = scale,
-            RenderTransformOrigin = RelativePoint.Center,
-            BoxShadow = BoxShadows.Parse("0 12 42 0 #50000000"),
-            Classes = { "card" },
-            Child = new StackPanel
-            {
-                Children =
-                {
-                    new StackPanel
-                    {
-                        Margin = new Thickness(24), Spacing = 16,
-                        Children = { new TextBlock { Text = title, Classes = { "sectionTitle" } }, body }
-                    },
-                    new Border { Classes = { "dialogFooter" }, Child = buttons }
-                }
-            }
-        };
-        AutomationProperties.SetName(card, title);
-        _dismiss = () => completion.TrySetResult(default!);
         if (cancel)
         {
             var close = new Button { Content = "取消", Classes = { "dialogAction" } };
@@ -171,9 +180,46 @@ internal sealed class Dialogs
             if (!completion.Task.IsCompleted)
                 completion.TrySetResult(result());
         };
+        var content = new StackPanel
+        {
+            Children =
+            {
+                new StackPanel
+                {
+                    Margin = new Thickness(24), Spacing = 16,
+                    Children = { new TextBlock { Text = title, Classes = { "sectionTitle" } }, body }
+                },
+                new Border { Classes = { "dialogFooter" }, Child = buttons }
+            }
+        };
+        return ShowCardAsync(title, content, width: 520, cornerRadius: 8, focus ?? primary,
+            dismissOnBackdrop: false, completion, () => completion.TrySetResult(default!));
+    }
+
+    private async Task<T> ShowCardAsync<T>(string accessibleTitle, Control content, double width, double cornerRadius,
+        Control? focus, bool dismissOnBackdrop, TaskCompletionSource<T> completion, Action dismiss)
+    {
+        await _gate.WaitAsync();
+        var previousFocus = _owner.FocusManager?.GetFocusedElement();
+        var scale = new ScaleTransform(ExpandedScale, ExpandedScale);
+        var card = new Border
+        {
+            Width = width,
+            CornerRadius = new CornerRadius(cornerRadius),
+            ClipToBounds = true,
+            Opacity = 0,
+            RenderTransform = scale,
+            RenderTransformOrigin = RelativePoint.Center,
+            BoxShadow = BoxShadows.Parse("0 12 42 0 #50000000"),
+            Classes = { "card" },
+            Child = content
+        };
+        AutomationProperties.SetName(card, accessibleTitle);
+        _dismiss = dismiss;
+        _dismissOnBackdrop = dismissOnBackdrop;
         card.Loaded += (_, _) =>
         {
-            (focus ?? primary).Focus();
+            focus?.Focus();
             if (focus is TextBox input)
                 input.SelectAll();
         };
@@ -207,6 +253,7 @@ internal sealed class Dialogs
         finally
         {
             _dismiss = null;
+            _dismissOnBackdrop = false;
             _layer.IsVisible = false;
             _host.Content = null;
             _host.IsHitTestVisible = true;
