@@ -37,7 +37,7 @@ public sealed class BuildInfoGenerator : IIncrementalGenerator {
                     public const string DisplayVersion = "{{Escape(displayVersion)}}";
                     public const string TargetFramework = "{{Escape(info.TargetFramework)}}";
                     public const string LangVersion = "{{Escape(info.LangVersion)}}";
-                    public const string DotNetVersion = "{{Escape(info.TargetFramework)}}"
+                    public const string DotNetVersion = "{{Escape(info.TargetFramework)}}";
                     public const string AvaloniaVersion = "{{Escape(info.AvaloniaVersion)}}";
                 }
                 """;
