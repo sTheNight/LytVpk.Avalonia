@@ -1,15 +1,13 @@
-using System.Buffers;
+﻿using System.Buffers;
 using System.Text;
 
 namespace LytVpk.Avalonia.Services;
 
-internal sealed record VpkEntry(string Name, uint Checksum, ushort ArchiveIndex, uint Offset, uint Length, byte[] Preload)
-{
+internal sealed record VpkEntry(string Name, uint Checksum, ushort ArchiveIndex, uint Offset, uint Length, byte[] Preload) {
     public long Size => (long)Length + Preload.Length;
 }
 
-internal sealed class VpkArchive
-{
+internal sealed class VpkArchive {
     private const uint Signature = 0x55AA1234;
     private const ushort EmbeddedIndex = 0x7FFF;
     private const int MaxTreeSize = 64 * 1024 * 1024;
@@ -18,8 +16,7 @@ internal sealed class VpkArchive
     private readonly long _dataStart;
     private readonly long _dataSize;
 
-    private VpkArchive(string path, long dataStart, long dataSize, List<VpkEntry> entries)
-    {
+    private VpkArchive(string path, long dataStart, long dataSize, List<VpkEntry> entries) {
         _path = path;
         _dataStart = dataStart;
         _dataSize = dataSize;
@@ -28,8 +25,7 @@ internal sealed class VpkArchive
 
     public IReadOnlyList<VpkEntry> Entries { get; }
 
-    public static VpkArchive Open(string path)
-    {
+    public static VpkArchive Open(string path) {
         using var stream = File.OpenRead(path);
         using var header = new BinaryReader(stream);
         if (header.ReadUInt32() != Signature)
@@ -40,8 +36,7 @@ internal sealed class VpkArchive
             throw new InvalidDataException($"不支持 VPK 版本 {version}。");
 
         long? inlineSize = null;
-        if (version == 2)
-        {
+        if (version == 2) {
             inlineSize = header.ReadUInt32();
             var trailingSize = (long)header.ReadUInt32() + header.ReadUInt32() + header.ReadUInt32();
             if (stream.Position + treeSize + inlineSize + trailingSize > stream.Length)
@@ -55,14 +50,11 @@ internal sealed class VpkArchive
         using var tree = new BinaryReader(new MemoryStream(header.ReadBytes((int)treeSize)));
         List<VpkEntry> entries = [];
         string extension;
-        while ((extension = ReadName(tree)).Length > 0)
-        {
+        while ((extension = ReadName(tree)).Length > 0) {
             string folder;
-            while ((folder = ReadName(tree)).Length > 0)
-            {
+            while ((folder = ReadName(tree)).Length > 0) {
                 string name;
-                while ((name = ReadName(tree)).Length > 0)
-                {
+                while ((name = ReadName(tree)).Length > 0) {
                     var checksum = tree.ReadUInt32();
                     var preloadSize = tree.ReadUInt16();
                     var index = tree.ReadUInt16();
@@ -85,8 +77,7 @@ internal sealed class VpkArchive
         return new(path, dataStart, inlineSize ?? stream.Length - dataStart, entries);
     }
 
-    public byte[] ReadSmall(VpkEntry entry, int limit)
-    {
+    public byte[] ReadSmall(VpkEntry entry, int limit) {
         if (entry.Size > limit)
             throw new InvalidDataException($"VPK 条目超过 {Files.FormatSize(limit)}：{entry.Name}");
         using var buffer = new MemoryStream((int)entry.Size);
@@ -94,22 +85,17 @@ internal sealed class VpkArchive
         return buffer.ToArray();
     }
 
-    public void CopyTo(VpkEntry entry, Stream output, CancellationToken token)
-    {
+    public void CopyTo(VpkEntry entry, Stream output, CancellationToken token) {
         var crc = UpdateCrc(uint.MaxValue, entry.Preload);
         output.Write(entry.Preload);
-        if (entry.Length > 0)
-        {
+        if (entry.Length > 0) {
             var dataPath = _path;
             long offset = entry.Offset;
-            if (entry.ArchiveIndex == EmbeddedIndex)
-            {
+            if (entry.ArchiveIndex == EmbeddedIndex) {
                 if (offset + entry.Length > _dataSize)
                     throw new InvalidDataException($"VPK 条目超出数据区：{entry.Name}");
                 offset += _dataStart;
-            }
-            else
-            {
+            } else {
                 dataPath = SegmentPath(entry.ArchiveIndex);
             }
 
@@ -124,43 +110,34 @@ internal sealed class VpkArchive
             throw new InvalidDataException($"VPK 条目 CRC 校验失败：{entry.Name}");
     }
 
-    internal string SegmentPath(ushort index)
-    {
+    internal string SegmentPath(ushort index) {
         var stem = Path.GetFileNameWithoutExtension(_path);
         if (!stem.EndsWith("_dir", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("分卷 VPK 必须从 _dir.vpk 打开。");
         return Path.Combine(Path.GetDirectoryName(_path)!, $"{stem[..^3]}{index:000}.vpk");
     }
 
-    private static string ReadName(BinaryReader reader)
-    {
+    private static string ReadName(BinaryReader reader) {
         var bytes = new ArrayBufferWriter<byte>();
         byte value;
-        while ((value = reader.ReadByte()) != 0)
-        {
+        while ((value = reader.ReadByte()) != 0) {
             if (bytes.WrittenCount >= 4096)
                 throw new InvalidDataException("VPK 条目路径过长。");
             bytes.GetSpan(1)[0] = value;
             bytes.Advance(1);
         }
 
-        try
-        {
+        try {
             return StrictUtf8.GetString(bytes.WrittenSpan);
-        }
-        catch (DecoderFallbackException)
-        {
+        } catch (DecoderFallbackException) {
             return Encoding.Latin1.GetString(bytes.WrittenSpan);
         }
     }
 
-    private static uint Transfer(Stream source, Stream output, long remaining, uint crc, CancellationToken token)
-    {
+    private static uint Transfer(Stream source, Stream output, long remaining, uint crc, CancellationToken token) {
         var buffer = ArrayPool<byte>.Shared.Rent(65536);
-        try
-        {
-            while (remaining > 0)
-            {
+        try {
+            while (remaining > 0) {
                 token.ThrowIfCancellationRequested();
                 var count = (int)Math.Min(remaining, buffer.Length);
                 var chunk = buffer.AsSpan(0, count);
@@ -170,22 +147,18 @@ internal sealed class VpkArchive
                 remaining -= count;
             }
             return crc;
-        }
-        finally
-        {
+        } finally {
             ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 
-    private static uint UpdateCrc(uint crc, ReadOnlySpan<byte> bytes)
-    {
+    private static uint UpdateCrc(uint crc, ReadOnlySpan<byte> bytes) {
         foreach (var value in bytes)
             crc = CrcTable[(byte)(crc ^ value)] ^ (crc >> 8);
         return crc;
     }
 
-    private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(index =>
-    {
+    private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(index => {
         var value = (uint)index;
         for (var bit = 0; bit < 8; bit++)
             value = (value >> 1) ^ ((value & 1) != 0 ? 0xEDB88320u : 0u);

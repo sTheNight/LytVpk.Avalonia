@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Styling;
@@ -7,14 +7,11 @@ using LytVpk.Avalonia.Views;
 
 namespace LytVpk.Avalonia;
 
-public sealed partial class App : Application
-{
+public sealed partial class App : Application {
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
-    public override void OnFrameworkInitializationCompleted()
-    {
-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-        {
+    public override void OnFrameworkInitializationCompleted() {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
             var state = new StateStore();
             ApplyTheme(state.Settings.Theme);
             var window = new MainWindow();
@@ -25,15 +22,12 @@ public sealed partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    internal static void ApplyTheme(string theme)
-    {
-        if (Current is { } app)
-        {
-            app.RequestedThemeVariant = theme switch
-            {
-                "light" => ThemeVariant.Light,
-                "dark" => ThemeVariant.Dark,
-                _ => ThemeVariant.Default
+    internal static void ApplyTheme(AppTheme theme) {
+        if (Current is { } app) {
+            app.RequestedThemeVariant = theme switch {
+                LightTheme => ThemeVariant.Light,
+                DarkTheme => ThemeVariant.Dark,
+                SystemTheme => ThemeVariant.Default
             };
         }
     }

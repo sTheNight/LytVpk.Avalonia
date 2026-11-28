@@ -1,21 +1,17 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
 namespace LytVpk.Avalonia.Services;
 
-internal static partial class LibraryTools
-{
-    public static string Conflicts(IReadOnlyList<ModItem> mods, CancellationToken token)
-    {
+internal static partial class LibraryTools {
+    public static string Conflicts(IReadOnlyList<ModItem> mods, CancellationToken token) {
         var entries = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var enabled = mods.Where(item => item.Location != ModLocation.Disabled && !item.Hidden && item.Warning is null).ToArray();
-        foreach (var mod in enabled)
-        {
+        foreach (var mod in enabled) {
             token.ThrowIfCancellationRequested();
             var paths = VpkArchive.Open(mod.Path).Entries.Select(entry => entry.Name).Distinct(StringComparer.OrdinalIgnoreCase);
-            foreach (var path in paths)
-            {
+            foreach (var path in paths) {
                 if (path.Equals("addoninfo.txt", StringComparison.OrdinalIgnoreCase) ||
                     path.Equals("addonimage.jpg", StringComparison.OrdinalIgnoreCase))
                     continue;
@@ -36,22 +32,17 @@ internal static partial class LibraryTools
         return details.ToString();
     }
 
-    public static string CheckMods(string root, IReadOnlyList<ModItem> mods, CancellationToken token)
-    {
+    public static string CheckMods(string root, IReadOnlyList<ModItem> mods, CancellationToken token) {
         var report = new StringBuilder();
         var checkedCount = 0;
-        foreach (var mod in mods)
-        {
+        foreach (var mod in mods) {
             token.ThrowIfCancellationRequested();
             checkedCount++;
-            try
-            {
+            try {
                 var archive = VpkArchive.Open(mod.Path);
                 foreach (var entry in archive.Entries)
                     archive.CopyTo(entry, Stream.Null, token);
-            }
-            catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException)
-            {
+            } catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException) {
                 report.AppendLine($"{Path.GetRelativePath(root, mod.Path)}\n  {exception.Message}\n");
             }
         }
@@ -60,18 +51,15 @@ internal static partial class LibraryTools
             : $"已校验 {checkedCount} 个 Mod。\n\n{report}";
     }
 
-    public static string Snapshot(string root, string folder, CancellationToken token)
-    {
+    public static string Snapshot(string root, string folder, CancellationToken token) {
         Files.CheckDirectory(root);
         if (IsWithin(root, folder))
             throw new IOException("快照目录必须位于 addons 目录之外。");
         var output = Path.Combine(folder, $"LytVPK-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}"[..34] + ".zip");
-        Files.AtomicWrite(output, temporary =>
-        {
+        Files.AtomicWrite(output, temporary => {
             using var stream = File.Open(temporary, FileMode.CreateNew, FileAccess.Write);
             using var zip = new ZipArchive(stream, ZipArchiveMode.Create);
-            foreach (var source in Directory.EnumerateFiles(root, "*", Files.Recursive))
-            {
+            foreach (var source in Directory.EnumerateFiles(root, "*", Files.Recursive)) {
                 token.ThrowIfCancellationRequested();
                 var path = Path.GetRelativePath(root, source).Replace('\\', '/');
                 if (path.StartsWith(".lytvpk-", StringComparison.Ordinal))
@@ -86,16 +74,13 @@ internal static partial class LibraryTools
         return output;
     }
 
-    public static string RestoreSnapshot(string snapshot, string parent, CancellationToken token)
-    {
+    public static string RestoreSnapshot(string snapshot, string parent, CancellationToken token) {
         using var zip = ZipFile.OpenRead(snapshot);
         if (zip.GetEntry("addons/") is null)
             throw new InvalidDataException("此 ZIP 缺少 LytVPK 快照的 addons 目录。");
-        return ExtractNew(parent, Path.GetFileNameWithoutExtension(snapshot), staging =>
-        {
+        return ExtractNew(parent, Path.GetFileNameWithoutExtension(snapshot), staging => {
             Directory.CreateDirectory(Path.Combine(staging, "addons"));
-            foreach (var entry in zip.Entries)
-            {
+            foreach (var entry in zip.Entries) {
                 token.ThrowIfCancellationRequested();
                 var name = entry.FullName;
                 if (name.EndsWith('/'))
@@ -111,8 +96,7 @@ internal static partial class LibraryTools
         });
     }
 
-    public static string GetOrder(string root)
-    {
+    public static string GetOrder(string root) {
         var path = AddonOrderPath(root);
         if (!File.Exists(path))
             return "";
@@ -120,8 +104,7 @@ internal static partial class LibraryTools
         return string.Join('\n', OrderEntry().Matches(ModLibrary.Decode(bytes)).Select(match => match.Groups[1].Value));
     }
 
-    public static void SaveOrder(string root, string text)
-    {
+    public static void SaveOrder(string root, string text) {
         Files.CheckDirectory(root);
         var names = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -141,8 +124,7 @@ internal static partial class LibraryTools
         output.AppendLine("}");
 
         var encoding = ChooseOrderEncoding(existing);
-        Files.AtomicWrite(path, temporary =>
-        {
+        Files.AtomicWrite(path, temporary => {
             File.WriteAllText(temporary, output.ToString(), encoding);
             if (File.Exists(path) && (existing is null || !File.ReadAllBytes(path).AsSpan().SequenceEqual(existing)))
                 throw new IOException("addonlist.txt 已被其他程序修改，请重新读取后保存。");
@@ -154,19 +136,15 @@ internal static partial class LibraryTools
     private static string AddonOrderPath(string root) => Path.Combine(
         Path.GetDirectoryName(root) ?? throw new IOException("请先选择 addons 文件夹。"), "addonlist.txt");
 
-    private static Encoding ChooseOrderEncoding(byte[]? data)
-    {
+    private static Encoding ChooseOrderEncoding(byte[]? data) {
         var encoding = new UTF8Encoding(false, true);
-        if (data is not null)
-        {
+        if (data is not null) {
             if (data.AsSpan().StartsWith(new byte[] { 0xef, 0xbb, 0xbf }))
                 return new UTF8Encoding(true, true);
-            try
-            {
+            try {
                 encoding.GetCharCount(data);
                 return encoding;
-            }
-            catch (DecoderFallbackException) { }
+            } catch (DecoderFallbackException) { }
         }
         if (data is null && !OperatingSystem.IsWindows())
             return encoding;
@@ -175,39 +153,32 @@ internal static partial class LibraryTools
         return Encoding.GetEncoding(codePage, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
     }
 
-    private static void AddFile(ZipArchive zip, string source, string name, CancellationToken token)
-    {
+    private static void AddFile(ZipArchive zip, string source, string name, CancellationToken token) {
         using var input = File.OpenRead(source);
         using var output = zip.CreateEntry(name, CompressionLevel.Fastest).Open();
         ModLibrary.Copy(input, output, token);
     }
 
-    private static string ExtractNew(string parent, string name, Action<string> write)
-    {
+    private static string ExtractNew(string parent, string name, Action<string> write) {
         Files.CheckDirectory(parent);
         var target = OutputPath(parent, name);
         if (Directory.Exists(target) || File.Exists(target))
             throw new IOException($"目标已存在：{target}");
         var staging = Path.Combine(parent, $".lytvpk-{Guid.NewGuid():N}");
         Directory.CreateDirectory(staging);
-        try
-        {
+        try {
             write(staging);
             Directory.Move(staging, target);
             return target;
-        }
-        finally
-        {
+        } finally {
             if (Directory.Exists(staging))
                 Directory.Delete(staging, recursive: true);
         }
     }
 
-    private static string OutputPath(string root, string relative)
-    {
+    private static string OutputPath(string root, string relative) {
         var segments = relative.Replace('\\', '/').Split('/');
-        foreach (var part in segments)
-        {
+        foreach (var part in segments) {
             if (part.Length == 0 || part is "." or ".." || part.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
                 part.EndsWith('.') || part.EndsWith(' ') || part.Contains(':') ||
                 OperatingSystem.IsWindows() && ReservedName().IsMatch(part))
@@ -216,8 +187,7 @@ internal static partial class LibraryTools
         return Path.Combine([root, .. segments]);
     }
 
-    private static bool IsWithin(string root, string possibleChild)
-    {
+    private static bool IsWithin(string root, string possibleChild) {
         var relative = Path.GetRelativePath(root, possibleChild);
         return !Path.IsPathRooted(relative) && relative != ".." &&
             !relative.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);

@@ -1,12 +1,11 @@
-using Avalonia.Media.Imaging;
+﻿using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
 
 namespace LytVpk.Avalonia.ViewModels;
 
-internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposable
-{
+internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposable {
     private readonly CancellationTokenSource _lifetime = new();
     private readonly WorkspaceViewModel _workspace;
 
@@ -22,8 +21,7 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
     public partial Bitmap? Preview { get; private set; }
     public bool HasPreview => Preview is not null;
 
-    internal ModDetailsViewModel(ModItem item, WorkspaceViewModel workspace)
-    {
+    internal ModDetailsViewModel(ModItem item, WorkspaceViewModel workspace) {
         Item = item;
         _workspace = workspace;
         Author = string.IsNullOrWhiteSpace(item.Author) ? "未知作者" : item.Author.Trim();
@@ -31,13 +29,10 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
         WorkshopId = WorkshopService.TryParseId(item.WorkshopId);
     }
 
-    internal async Task LoadPreviewAsync()
-    {
+    internal async Task LoadPreviewAsync() {
         var token = _lifetime.Token;
-        try
-        {
-            var preview = await Task.Run(() =>
-            {
+        try {
+            var preview = await Task.Run(() => {
                 var bytes = ModLibrary.ReadPreview(Item);
                 if (bytes is null || token.IsCancellationRequested)
                     return null;
@@ -50,10 +45,8 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
                 preview?.Dispose();
             else
                 Preview = preview;
-        }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
-                                           or ArgumentException or InvalidOperationException) { }
+        } catch (OperationCanceledException) when (token.IsCancellationRequested) { } catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
+                                                                                                                         or ArgumentException or InvalidOperationException) { }
     }
 
     [RelayCommand]
@@ -75,21 +68,16 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
         ? CopyTextAsync("工坊 ID", id)
         : Task.CompletedTask;
 
-    private async Task CopyTextAsync(string label, string text)
-    {
-        try
-        {
+    private async Task CopyTextAsync(string label, string text) {
+        try {
             await _workspace.Desktop.WriteClipboardAsync(text);
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, $"已复制{label}", text);
-        }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException)
-        {
+        } catch (Exception exception) when (exception is InvalidOperationException or IOException) {
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning, $"无法复制{label}", exception.Message);
         }
     }
 
-    public void Dispose()
-    {
+    public void Dispose() {
         _lifetime.Cancel();
         _lifetime.Dispose();
         Preview?.Dispose();

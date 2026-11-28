@@ -1,20 +1,18 @@
-using System.Diagnostics;
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Controls.Notifications;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using LytVpk.Avalonia.Services;
 using LytVpk.Avalonia.ViewModels;
+using System.Diagnostics;
 
 namespace LytVpk.Avalonia.Views;
 
-public sealed partial class MainWindow : Window, IDesktopDialogs
-{
+public sealed partial class MainWindow : Window, IDesktopDialogs {
     private readonly Dialogs _dialogs;
 
-    public MainWindow()
-    {
+    public MainWindow() {
         InitializeComponent();
         _dialogs = new(this, WorkspaceSurface, DialogLayer, DialogBackdrop, DialogContent);
         DragDrop.SetAllowDrop(this, true);
@@ -22,15 +20,12 @@ public sealed partial class MainWindow : Window, IDesktopDialogs
         AddHandler(DragDrop.DropEvent, OnDrop);
     }
 
-    internal void InitializeWorkspace(StateStore state, string[] args)
-    {
+    internal void InitializeWorkspace(StateStore state, string[] args) {
         var viewModel = new WorkspaceViewModel(state, this);
         DataContext = viewModel;
         Opened += async (_, _) => await viewModel.InitializeAsync(args);
-        Closing += (_, eventArgs) =>
-        {
-            if (_dialogs.TryDismiss())
-            {
+        Closing += (_, eventArgs) => {
+            if (_dialogs.TryDismiss()) {
                 eventArgs.Cancel = true;
                 return;
             }
@@ -41,25 +36,20 @@ public sealed partial class MainWindow : Window, IDesktopDialogs
         };
     }
 
-    private void OnDragOver(object? sender, DragEventArgs args)
-    {
-        if (_dialogs.IsOpen)
-        {
+    private void OnDragOver(object? sender, DragEventArgs args) {
+        if (_dialogs.IsOpen) {
             args.DragEffects = DragDropEffects.None;
             args.Handled = true;
             return;
         }
-        if (DataContext is WorkspaceViewModel { Busy: false } && GetDumpPath(args) is not null)
-        {
+        if (DataContext is WorkspaceViewModel { Busy: false } && GetDumpPath(args) is not null) {
             args.DragEffects = DragDropEffects.Copy;
             args.Handled = true;
         }
     }
 
-    private async void OnDrop(object? sender, DragEventArgs args)
-    {
-        if (_dialogs.IsOpen)
-        {
+    private async void OnDrop(object? sender, DragEventArgs args) {
+        if (_dialogs.IsOpen) {
             args.Handled = true;
             return;
         }
@@ -74,16 +64,13 @@ public sealed partial class MainWindow : Window, IDesktopDialogs
         (args.DataTransfer.TryGetFiles() ?? []).Select(file => file.TryGetLocalPath())
             .OfType<string>().FirstOrDefault(path => Path.GetExtension(path).ToLowerInvariant() is ".mdmp" or ".dmp");
 
-    async Task<string?> IDesktopDialogs.FolderAsync(string title)
-    {
+    async Task<string?> IDesktopDialogs.FolderAsync(string title) {
         var selected = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
         return selected.FirstOrDefault()?.TryGetLocalPath();
     }
 
-    async Task<string[]> IDesktopDialogs.OpenAsync(string title, string[] patterns, bool multiple)
-    {
-        var selected = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
+    async Task<string[]> IDesktopDialogs.OpenAsync(string title, string[] patterns, bool multiple) {
+        var selected = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
             Title = title,
             AllowMultiple = multiple,
             FileTypeFilter = [new FilePickerFileType("支持的文件") { Patterns = patterns }]
@@ -91,10 +78,8 @@ public sealed partial class MainWindow : Window, IDesktopDialogs
         return selected.Select(item => item.TryGetLocalPath()).OfType<string>().ToArray();
     }
 
-    async Task<string?> IDesktopDialogs.SaveAsync(string title, string name, string extension)
-    {
-        var result = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
+    async Task<string?> IDesktopDialogs.SaveAsync(string title, string name, string extension) {
+        var result = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions {
             Title = title,
             SuggestedFileName = name,
             DefaultExtension = extension,
@@ -120,16 +105,13 @@ public sealed partial class MainWindow : Window, IDesktopDialogs
     async Task<string?> IDesktopDialogs.ReadClipboardAsync() =>
         Clipboard is { } clipboard ? await clipboard.TryGetTextAsync() : null;
 
-    async Task IDesktopDialogs.WriteClipboardAsync(string text)
-    {
+    async Task IDesktopDialogs.WriteClipboardAsync(string text) {
         var clipboard = Clipboard ?? throw new InvalidOperationException("无法访问系统剪贴板。");
         await clipboard.SetTextAsync(text);
     }
 
-    void IDesktopDialogs.ShowNotification(DesktopNotificationType type, string title, string message)
-    {
-        var (severity, seconds) = type switch
-        {
+    void IDesktopDialogs.ShowNotification(DesktopNotificationType type, string title, string message) {
+        var (severity, seconds) = type switch {
             DesktopNotificationType.Success => (NotificationType.Success, 3),
             DesktopNotificationType.Warning => (NotificationType.Warning, 5),
             DesktopNotificationType.Error => (NotificationType.Error, 6),

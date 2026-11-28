@@ -1,14 +1,13 @@
-using System.ComponentModel;
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
+using System.ComponentModel;
 
 namespace LytVpk.Avalonia.ViewModels;
 
 internal enum DesktopNotificationType { Information, Success, Warning, Error }
 
-internal interface IDesktopDialogs
-{
+internal interface IDesktopDialogs {
     Task<string?> FolderAsync(string title);
     Task<string[]> OpenAsync(string title, string[] patterns, bool multiple = false);
     Task<string?> SaveAsync(string title, string name, string extension);
@@ -25,8 +24,7 @@ internal interface IDesktopDialogs
 
 internal sealed record ServerInput(string Name, string Address, int Weight);
 
-internal sealed partial class WorkspaceViewModel : ObservableObject
-{
+internal sealed partial class WorkspaceViewModel : ObservableObject {
     private CancellationTokenSource? _operation;
 
     internal StateStore State { get; }
@@ -49,8 +47,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
 
     private readonly ObservableObject[] _pages;
 
-    internal WorkspaceViewModel(StateStore state, IDesktopDialogs desktop)
-    {
+    internal WorkspaceViewModel(StateStore state, IDesktopDialogs desktop) {
         State = state;
         Desktop = desktop;
         Status = Message = state.ReadWarning ?? "就绪";
@@ -66,53 +63,43 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
         CurrentPage = Mods;
     }
 
-    partial void OnSelectedPageChanged(int value)
-    {
+    partial void OnSelectedPageChanged(int value) {
         if (value >= 0 && value < _pages.Length)
             CurrentPage = _pages[value];
     }
 
-    partial void OnCurrentPageChanged(ObservableObject value)
-    {
+    partial void OnCurrentPageChanged(ObservableObject value) {
         if (ReferenceEquals(value, Workshop))
             _ = EnsureWorkshopLoadedAsync();
     }
 
-    partial void OnBusyChanged(bool value)
-    {
+    partial void OnBusyChanged(bool value) {
         if (!value && ReferenceEquals(CurrentPage, Workshop))
             _ = EnsureWorkshopLoadedAsync();
     }
 
-    private async Task EnsureWorkshopLoadedAsync()
-    {
+    private async Task EnsureWorkshopLoadedAsync() {
         // Let direct navigation open its item and the current operation finish releasing its slot first.
         await Task.Yield();
         if (ReferenceEquals(CurrentPage, Workshop))
             await Workshop.EnsureInitialResultsAsync();
     }
 
-    internal async Task InitializeAsync(string[] args)
-    {
+    internal async Task InitializeAsync(string[] args) {
         if (Addons is not null)
             await RunAsync("正在扫描 Mod…", Mods.ScanAsync);
         if (State.ReadWarning is { } warning)
             SetStatus(warning);
 
-        foreach (var argument in args)
-        {
+        foreach (var argument in args) {
             if (!Uri.TryCreate(argument, UriKind.Absolute, out var uri) || uri.Scheme != "lytvpk")
                 continue;
-            if (uri.Host.Equals("workshop", StringComparison.OrdinalIgnoreCase) && WorkshopService.TryParseId(argument) is { } id)
-            {
+            if (uri.Host.Equals("workshop", StringComparison.OrdinalIgnoreCase) && WorkshopService.TryParseId(argument) is { } id) {
                 SelectedPage = 1;
                 await Workshop.OpenIdAsync(id);
-            }
-            else if (uri.Host.Equals("favoriteServer", StringComparison.OrdinalIgnoreCase))
-            {
+            } else if (uri.Host.Equals("favoriteServer", StringComparison.OrdinalIgnoreCase)) {
                 var parts = uri.AbsolutePath.Trim('/').Split('/');
-                if (parts is [var name, var address])
-                {
+                if (parts is [var name, var address]) {
                     SelectedPage = 3;
                     await Servers.AddProtocolAsync(Uri.UnescapeDataString(name), Uri.UnescapeDataString(address));
                 }
@@ -122,8 +109,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
 
     internal string RequireAddons() => Addons ?? throw new InvalidOperationException("请先在 Mod 管理中选择 addons 文件夹。");
 
-    internal async Task SetAddonsAsync(string path, CancellationToken token)
-    {
+    internal async Task SetAddonsAsync(string path, CancellationToken token) {
         var normalized = ModLibrary.NormalizeFolder(path) ?? throw new DirectoryNotFoundException("无法访问 addons 文件夹。");
         Files.CheckDirectory(normalized);
         var saved = (State.Settings.SavedDirectories ?? []).Where(entry => !Files.PathComparer.Equals(entry.Path, normalized)).ToList();
@@ -134,14 +120,12 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
         await Mods.ScanAsync(token);
     }
 
-    internal void SetStatus(string message)
-    {
+    internal void SetStatus(string message) {
         Status = message.Replace('\n', ' ');
         Message = message;
     }
 
-    internal void ReportTransfer(TransferProgress transfer)
-    {
+    internal void ReportTransfer(TransferProgress transfer) {
         if (_operation is null)
             return;
         IsIndeterminate = transfer.Total is not > 0;
@@ -149,17 +133,14 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
         SetStatus(transfer.Text);
     }
 
-    internal void BeginProgress(string message)
-    {
+    internal void BeginProgress(string message) {
         IsIndeterminate = true;
         Progress = 0;
         SetStatus(message);
     }
 
-    internal async Task RunAsync(string message, Func<CancellationToken, Task> operation, string? errorNotificationTitle = null)
-    {
-        if (_operation is not null)
-        {
+    internal async Task RunAsync(string message, Func<CancellationToken, Task> operation, string? errorNotificationTitle = null) {
+        if (_operation is not null) {
             SetStatus("当前任务仍在运行。");
             return;
         }
@@ -168,29 +149,22 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
         _operation = cancel;
         Busy = true;
         BeginProgress(message);
-        try
-        {
+        try {
             await operation(cancel.Token);
-        }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
-        {
+        } catch (OperationCanceledException) when (cancel.IsCancellationRequested) {
             SetStatus("任务已取消。");
             Desktop.ShowNotification(DesktopNotificationType.Information, "任务已取消", "当前任务已停止。");
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or HttpRequestException or
-            InvalidDataException or FormatException or InvalidOperationException or System.Text.Json.JsonException or
-            TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException or Win32Exception or
-            ArgumentException or System.Security.SecurityException)
-        {
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or HttpRequestException or
+              InvalidDataException or FormatException or InvalidOperationException or System.Text.Json.JsonException or
+              TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException or Win32Exception or
+              ArgumentException or System.Security.SecurityException) {
             var details = exception is OperationCanceledException ? "请求超时，请稍后重试。" : exception.Message;
             SetStatus(details);
             if (errorNotificationTitle is not null)
                 Desktop.ShowNotification(DesktopNotificationType.Error, errorNotificationTitle, details);
             else
                 await Desktop.ShowAsync("操作未完成", details);
-        }
-        finally
-        {
+        } finally {
             Busy = false;
             _operation = null;
         }
@@ -202,8 +176,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
     [RelayCommand]
     private Task LaunchGameAsync() => OpenAsync("steam://run/550");
 
-    internal Task OpenAsync(string target) => RunAsync("正在打开…", _ =>
-    {
+    internal Task OpenAsync(string target) => RunAsync("正在打开…", _ => {
         Desktop.OpenExternal(target);
         SetStatus("已发送打开请求。");
         return Task.CompletedTask;

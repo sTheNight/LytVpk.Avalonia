@@ -1,10 +1,9 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Interactivity;
 
 namespace LytVpk.Avalonia.Views;
 
-public partial class ModDetailsView : UserControl
-{
+public partial class ModDetailsView : UserControl {
     public event Action? CloseRequested;
 
     public ModDetailsView() => InitializeComponent();

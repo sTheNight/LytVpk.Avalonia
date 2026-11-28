@@ -1,7 +1,4 @@
-using System.Diagnostics;
-using System.Net;
-using System.Text.RegularExpressions;
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
@@ -10,17 +7,18 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using LytVpk.Avalonia.Services;
+using System.Diagnostics;
+using System.Net;
+using System.Text.RegularExpressions;
 
 namespace LytVpk.Avalonia.Controls;
 
-public sealed partial class RichDescription : UserControl
-{
+public sealed partial class RichDescription : UserControl {
     private static readonly FontFamily CodeFont = new("Consolas, Cascadia Mono, Menlo, DejaVu Sans Mono");
     private const int MaxDepth = 16;
     private const SpoilerVisualMode DefaultSpoilerMode = SpoilerVisualMode.Blur;
 
-    private enum SpoilerVisualMode
-    {
+    private enum SpoilerVisualMode {
         Blur,
         SolidMask
     }
@@ -31,27 +29,22 @@ public sealed partial class RichDescription : UserControl
     [GeneratedStyledProperty]
     public partial bool IsRaw { get; set; }
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
         if (change.Property == MarkupProperty || change.Property == IsRawProperty)
             Rebuild();
     }
 
-    private void Rebuild()
-    {
+    private void Rebuild() {
         var raw = Markup ?? "";
-        if (IsRaw)
-        {
-            Content = new Border
-            {
+        if (IsRaw) {
+            Content = new Border {
                 CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(12, 10),
                 BorderThickness = new Thickness(1),
                 [!Border.BackgroundProperty] = this.GetResourceObservable("ShellBrush").ToBinding(),
                 [!Border.BorderBrushProperty] = this.GetResourceObservable("StrokeBrush").ToBinding(),
-                Child = new SelectableTextBlock
-                {
+                Child = new SelectableTextBlock {
                     Text = raw,
                     FontFamily = CodeFont,
                     FontSize = 13,
@@ -66,20 +59,16 @@ public sealed partial class RichDescription : UserControl
         Content = RenderBlocks(decoded, depth: 0);
     }
 
-    private Control RenderBlocks(string text, int depth)
-    {
+    private Control RenderBlocks(string text, int depth) {
         var panel = new StackPanel { Spacing = 10 };
-        if (depth >= MaxDepth)
-        {
+        if (depth >= MaxDepth) {
             panel.Children.Add(CreateInlineBlock(text, fontSize: 14, lineHeight: 22));
             return panel;
         }
 
         var blocks = ParseBlocks(text);
-        foreach (var block in blocks)
-        {
-            switch (block)
-            {
+        foreach (var block in blocks) {
+            switch (block) {
                 case HeadingBlock heading:
                     panel.Children.Add(BuildHeading(heading, panel.Children.Count == 0));
                     break;
@@ -112,20 +101,16 @@ public sealed partial class RichDescription : UserControl
         return panel;
     }
 
-    private Control BuildHeading(HeadingBlock heading, bool isFirst)
-    {
-        var (fontSize, lineHeight, topMargin) = heading.Level switch
-        {
+    private Control BuildHeading(HeadingBlock heading, bool isFirst) {
+        var (fontSize, lineHeight, topMargin) = heading.Level switch {
             1 => (18d, 26d, isFirst ? 0d : 8d),
             2 => (16d, 24d, isFirst ? 0d : 6d),
             _ => (14.5d, 22d, isFirst ? 0d : 4d)
         };
 
         var textBlock = CreateInlineBlock(heading.Content.Trim(), fontSize, lineHeight, FontWeight.SemiBold);
-        if (heading.Level == 1)
-        {
-            return new StackPanel
-            {
+        if (heading.Level == 1) {
+            return new StackPanel {
                 Margin = new Thickness(0, topMargin, 0, 2),
                 Spacing = 6,
                 Children = { textBlock, new Separator { Margin = new Thickness(0) } }
@@ -136,13 +121,10 @@ public sealed partial class RichDescription : UserControl
         return textBlock;
     }
 
-    private Control BuildQuote(QuoteBlock quote, int depth)
-    {
+    private Control BuildQuote(QuoteBlock quote, int depth) {
         var body = new StackPanel { Spacing = 6 };
-        if (!string.IsNullOrWhiteSpace(quote.Author))
-        {
-            var author = new TextBlock
-            {
+        if (!string.IsNullOrWhiteSpace(quote.Author)) {
+            var author = new TextBlock {
                 Text = $"{quote.Author} 写道：",
                 FontSize = 12,
                 FontWeight = FontWeight.SemiBold
@@ -153,15 +135,13 @@ public sealed partial class RichDescription : UserControl
 
         body.Children.Add(RenderBlocks(quote.Content.Trim(), depth));
 
-        var accentBar = new Border
-        {
+        var accentBar = new Border {
             Width = 3,
             CornerRadius = new CornerRadius(2)
         };
         accentBar[!Border.BackgroundProperty] = this.GetResourceObservable("AccentTextBrush").ToBinding();
 
-        var grid = new Grid
-        {
+        var grid = new Grid {
             ColumnDefinitions = new ColumnDefinitions("Auto,*"),
             ColumnSpacing = 12
         };
@@ -169,8 +149,7 @@ public sealed partial class RichDescription : UserControl
         Grid.SetColumn(body, 1);
         grid.Children.Add(body);
 
-        var card = new Border
-        {
+        var card = new Border {
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(12, 10),
             BorderThickness = new Thickness(1),
@@ -181,16 +160,13 @@ public sealed partial class RichDescription : UserControl
         return card;
     }
 
-    private Control BuildCodeBlock(string code)
-    {
+    private Control BuildCodeBlock(string code) {
         var trimmed = code.Trim('\n');
-        var border = new Border
-        {
+        var border = new Border {
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(12, 10),
             BorderThickness = new Thickness(1),
-            Child = new SelectableTextBlock
-            {
+            Child = new SelectableTextBlock {
                 Text = trimmed,
                 FontFamily = CodeFont,
                 FontSize = 13,
@@ -203,13 +179,10 @@ public sealed partial class RichDescription : UserControl
         return border;
     }
 
-    private Control BuildList(ListBlock list, int depth)
-    {
+    private Control BuildList(ListBlock list, int depth) {
         var stack = new StackPanel { Spacing = 6, Margin = new Thickness(4, 0, 0, 0) };
-        for (var i = 0; i < list.Items.Count; i++)
-        {
-            var marker = new TextBlock
-            {
+        for (var i = 0; i < list.Items.Count; i++) {
+            var marker = new TextBlock {
                 Text = list.Ordered ? $"{i + 1}." : "•",
                 FontSize = 14,
                 LineHeight = 22,
@@ -220,8 +193,7 @@ public sealed partial class RichDescription : UserControl
             marker[!TextBlock.ForegroundProperty] = this.GetResourceObservable("MutedBrush").ToBinding();
 
             var content = RenderBlocks(list.Items[i].Trim(), depth);
-            var row = new Grid
-            {
+            var row = new Grid {
                 ColumnDefinitions = new ColumnDefinitions("20,*"),
                 ColumnSpacing = 8
             };
@@ -234,16 +206,13 @@ public sealed partial class RichDescription : UserControl
         return stack;
     }
 
-    private Control BuildSpoiler(string innerMarkup, int depth)
-    {
+    private Control BuildSpoiler(string innerMarkup, int depth) {
         var content = RenderBlocks(innerMarkup.Trim(), depth);
         return new SpoilerReveal(content, DefaultSpoilerMode, inline: false);
     }
 
-    private static Control BuildImageGroup(ImageGroupBlock gallery)
-    {
-        if (gallery.Images.Count == 1)
-        {
+    private static Control BuildImageGroup(ImageGroupBlock gallery) {
+        if (gallery.Images.Count == 1) {
             var (uri, link) = gallery.Images[0];
             return new DescriptionImage(uri, link);
         }
@@ -255,10 +224,8 @@ public sealed partial class RichDescription : UserControl
     }
 
     private InteractiveTextBlock CreateInlineBlock(string markup, double fontSize, double lineHeight,
-        FontWeight fontWeight = FontWeight.Normal)
-    {
-        var block = new InteractiveTextBlock
-        {
+        FontWeight fontWeight = FontWeight.Normal) {
+        var block = new InteractiveTextBlock {
             FontSize = fontSize,
             LineHeight = lineHeight,
             FontWeight = fontWeight,
@@ -271,17 +238,14 @@ public sealed partial class RichDescription : UserControl
     private static string NormalizeLineEndings(string text) =>
         text.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
 
-    private static List<DescriptionBlock> ParseBlocks(string text)
-    {
+    private static List<DescriptionBlock> ParseBlocks(string text) {
         var blocks = new List<DescriptionBlock>();
         var position = 0;
         var length = text.Length;
 
-        while (position < length)
-        {
+        while (position < length) {
             var match = BlockOpenTag().Match(text, position);
-            if (!match.Success)
-            {
+            if (!match.Success) {
                 AddParagraphs(blocks, text[position..]);
                 break;
             }
@@ -290,17 +254,13 @@ public sealed partial class RichDescription : UserControl
                 AddParagraphs(blocks, text[position..match.Index]);
 
             // Linked image: [url=...][img]...[/img][/url]
-            if (match.Groups["linkedImg"].Success)
-            {
+            if (match.Groups["linkedImg"].Success) {
                 var imgAddress = NormalizeAddress(match.Groups["linkedImgUrl"].Value);
                 var linkAddress = NormalizeAddress(match.Groups["linkTarget"].Value);
-                if (WorkshopService.TryHttps(imgAddress, out var imgUri))
-                {
+                if (WorkshopService.TryHttps(imgAddress, out var imgUri)) {
                     TryWebAddress(linkAddress, out var linkUri);
                     AppendImage(blocks, imgUri, linkUri);
-                }
-                else
-                {
+                } else {
                     AddParagraphs(blocks, match.Value);
                 }
                 position = match.Index + match.Length;
@@ -308,8 +268,7 @@ public sealed partial class RichDescription : UserControl
             }
 
             // Standalone [img]...[/img]
-            if (match.Groups["img"].Success)
-            {
+            if (match.Groups["img"].Success) {
                 var imgAddress = NormalizeAddress(match.Groups["imgUrl"].Value);
                 if (WorkshopService.TryHttps(imgAddress, out var imgUri))
                     AppendImage(blocks, imgUri, null);
@@ -320,8 +279,7 @@ public sealed partial class RichDescription : UserControl
             }
 
             // Divider [hr] or [hr][/hr]
-            if (match.Groups["hr"].Success)
-            {
+            if (match.Groups["hr"].Success) {
                 blocks.Add(new DividerBlock());
                 position = match.Index + match.Length;
                 continue;
@@ -331,19 +289,15 @@ public sealed partial class RichDescription : UserControl
             var argument = match.Groups["argument"].Value.Trim();
             var contentStart = match.Index + match.Length;
 
-            if (tagName is "h1" or "h2" or "h3")
-            {
+            if (tagName is "h1" or "h2" or "h3") {
                 var level = tagName[1] - '0';
                 var closing = $"[/{tagName}]";
                 var closeIndex = text.IndexOf(closing, contentStart, StringComparison.OrdinalIgnoreCase);
                 var lineEnd = text.IndexOf('\n', contentStart);
-                if (closeIndex >= 0 && (lineEnd < 0 || closeIndex <= lineEnd + 200))
-                {
+                if (closeIndex >= 0 && (lineEnd < 0 || closeIndex <= lineEnd + 200)) {
                     blocks.Add(new HeadingBlock(level, text[contentStart..closeIndex]));
                     position = closeIndex + closing.Length;
-                }
-                else
-                {
+                } else {
                     var end = lineEnd >= 0 ? lineEnd : length;
                     blocks.Add(new HeadingBlock(level, text[contentStart..end]));
                     position = end;
@@ -351,11 +305,9 @@ public sealed partial class RichDescription : UserControl
                 continue;
             }
 
-            if (tagName == "code")
-            {
+            if (tagName == "code") {
                 var closeIndex = text.IndexOf("[/code]", contentStart, StringComparison.OrdinalIgnoreCase);
-                if (closeIndex < 0)
-                {
+                if (closeIndex < 0) {
                     AddParagraphs(blocks, text[match.Index..]);
                     break;
                 }
@@ -363,42 +315,32 @@ public sealed partial class RichDescription : UserControl
                 var codeText = text[contentStart..closeIndex];
                 // Keep short single-line [code] inline inside surrounding paragraph if not on its own line.
                 var isStandalone = codeText.Contains('\n') || IsLineStart(text, match.Index);
-                if (isStandalone)
-                {
+                if (isStandalone) {
                     blocks.Add(new CodeBlock(codeText));
-                }
-                else
-                {
+                } else {
                     AppendToParagraph(blocks, match.Value + codeText + "[/code]");
                 }
                 position = closeIndex + "[/code]".Length;
                 continue;
             }
 
-            if (tagName is "quote" or "list" or "olist" or "spoiler")
-            {
+            if (tagName is "quote" or "list" or "olist" or "spoiler") {
                 var closeIndex = FindMatchingClose(text, tagName, contentStart);
-                if (closeIndex < 0)
-                {
+                if (closeIndex < 0) {
                     AddParagraphs(blocks, text[match.Index..]);
                     break;
                 }
 
                 var inner = text[contentStart..closeIndex];
-                if (tagName == "quote")
-                {
+                if (tagName == "quote") {
                     blocks.Add(new QuoteBlock(string.IsNullOrEmpty(argument) ? null : argument, inner));
-                }
-                else if (tagName == "spoiler")
-                {
+                } else if (tagName == "spoiler") {
                     var isStandalone = inner.Contains('\n') || IsLineStart(text, match.Index);
                     if (isStandalone)
                         blocks.Add(new SpoilerBlock(inner));
                     else
                         AppendToParagraph(blocks, match.Value + inner + "[/spoiler]");
-                }
-                else
-                {
+                } else {
                     var items = SplitListItems(inner);
                     if (items.Count > 0)
                         blocks.Add(new ListBlock(tagName == "olist", items));
@@ -417,10 +359,8 @@ public sealed partial class RichDescription : UserControl
         return blocks;
     }
 
-    private static bool IsLineStart(string text, int index)
-    {
-        for (var i = index - 1; i >= 0; i--)
-        {
+    private static bool IsLineStart(string text, int index) {
+        for (var i = index - 1; i >= 0; i--) {
             if (text[i] == '\n')
                 return true;
             if (!char.IsWhiteSpace(text[i]))
@@ -429,21 +369,18 @@ public sealed partial class RichDescription : UserControl
         return true;
     }
 
-    private static int FindMatchingClose(string text, string tagName, int startIndex)
-    {
+    private static int FindMatchingClose(string text, string tagName, int startIndex) {
         var depth = 1;
         var openPrefix = $"[{tagName}";
         var closeTag = $"[/{tagName}]";
         var i = startIndex;
 
-        while (i < text.Length)
-        {
+        while (i < text.Length) {
             var nextBracket = text.IndexOf('[', i);
             if (nextBracket < 0)
                 return -1;
 
-            if (text.AsSpan(nextBracket).StartsWith(closeTag, StringComparison.OrdinalIgnoreCase))
-            {
+            if (text.AsSpan(nextBracket).StartsWith(closeTag, StringComparison.OrdinalIgnoreCase)) {
                 depth--;
                 if (depth == 0)
                     return nextBracket;
@@ -451,14 +388,11 @@ public sealed partial class RichDescription : UserControl
                 continue;
             }
 
-            if (text.AsSpan(nextBracket).StartsWith(openPrefix, StringComparison.OrdinalIgnoreCase))
-            {
+            if (text.AsSpan(nextBracket).StartsWith(openPrefix, StringComparison.OrdinalIgnoreCase)) {
                 var after = nextBracket + openPrefix.Length;
-                if (after < text.Length && text[after] is ']' or '=')
-                {
+                if (after < text.Length && text[after] is ']' or '=') {
                     var closeBracket = text.IndexOf(']', after);
-                    if (closeBracket >= 0)
-                    {
+                    if (closeBracket >= 0) {
                         depth++;
                         i = closeBracket + 1;
                         continue;
@@ -472,15 +406,13 @@ public sealed partial class RichDescription : UserControl
         return -1;
     }
 
-    private static List<string> SplitListItems(string inner)
-    {
+    private static List<string> SplitListItems(string inner) {
         var items = new List<string>();
         var matches = ListItemTag().Matches(inner);
         if (matches.Count == 0)
             return items;
 
-        for (var i = 0; i < matches.Count; i++)
-        {
+        for (var i = 0; i < matches.Count; i++) {
             var start = matches[i].Index + matches[i].Length;
             var end = i + 1 < matches.Count ? matches[i + 1].Index : inner.Length;
             var item = inner[start..end].Trim();
@@ -491,31 +423,27 @@ public sealed partial class RichDescription : UserControl
         return items;
     }
 
-    private static void AppendImage(List<DescriptionBlock> blocks, Uri imageUri, Uri? linkUri)
-    {
+    private static void AppendImage(List<DescriptionBlock> blocks, Uri imageUri, Uri? linkUri) {
         if (blocks.Count > 0 && blocks[^1] is ImageGroupBlock existing)
             existing.Images.Add((imageUri, linkUri));
         else
             blocks.Add(new ImageGroupBlock([(imageUri, linkUri)]));
     }
 
-    private static void AppendToParagraph(List<DescriptionBlock> blocks, string chunk)
-    {
+    private static void AppendToParagraph(List<DescriptionBlock> blocks, string chunk) {
         if (blocks.Count > 0 && blocks[^1] is ParagraphBlock existing)
             blocks[^1] = new ParagraphBlock(existing.Content + chunk);
         else
             blocks.Add(new ParagraphBlock(chunk));
     }
 
-    private static void AddParagraphs(List<DescriptionBlock> blocks, string segment)
-    {
+    private static void AddParagraphs(List<DescriptionBlock> blocks, string segment) {
         if (string.IsNullOrWhiteSpace(segment))
             return;
 
         // Split by blank lines (two or more newlines) so paragraphs breathe cleanly.
         var parts = BlankLineSplit().Split(segment);
-        foreach (var part in parts)
-        {
+        foreach (var part in parts) {
             var trimmed = part.Trim('\n');
             if (!string.IsNullOrWhiteSpace(trimmed))
                 blocks.Add(new ParagraphBlock(trimmed));
@@ -530,16 +458,14 @@ public sealed partial class RichDescription : UserControl
         uri.Scheme is "https" or "http" &&
         uri.UserInfo.Length == 0;
 
-    private sealed class InteractiveTextBlock : SelectableTextBlock
-    {
+    private sealed class InteractiveTextBlock : SelectableTextBlock {
         private readonly List<LinkRange> _links = [];
         private Point? _pressPoint;
         private Uri? _hoveredUri;
 
         protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
 
-        internal void SetFormattedInlines(string markup)
-        {
+        internal void SetFormattedInlines(string markup) {
             _links.Clear();
             ClearSelection();
             var collection = new InlineCollection();
@@ -548,11 +474,9 @@ public sealed partial class RichDescription : UserControl
             Inlines = collection;
         }
 
-        private void BuildInlines(string text, InlineCollection target, ref int offset, InlineStyle style, bool autoLink)
-        {
+        private void BuildInlines(string text, InlineCollection target, ref int offset, InlineStyle style, bool autoLink) {
             var position = 0;
-            foreach (Match match in InlineTag().Matches(text))
-            {
+            foreach (Match match in InlineTag().Matches(text)) {
                 if (match.Index < position)
                     continue;
 
@@ -563,12 +487,10 @@ public sealed partial class RichDescription : UserControl
                 var argument = match.Groups["argument"].Value.Trim();
                 var contentStart = match.Index + match.Length;
 
-                if (tagName is "noparse" or "code")
-                {
+                if (tagName is "noparse" or "code") {
                     var closeTag = $"[/{tagName}]";
                     var closeIndex = text.IndexOf(closeTag, contentStart, StringComparison.OrdinalIgnoreCase);
-                    if (closeIndex < 0)
-                    {
+                    if (closeIndex < 0) {
                         AppendPlainText(match.Value, target, ref offset, style, autoLink);
                         position = contentStart;
                         continue;
@@ -582,8 +504,7 @@ public sealed partial class RichDescription : UserControl
                 }
 
                 var closePos = FindMatchingClose(text, tagName, contentStart);
-                if (closePos < 0)
-                {
+                if (closePos < 0) {
                     AppendPlainText(match.Value, target, ref offset, style, autoLink);
                     position = contentStart;
                     continue;
@@ -592,10 +513,8 @@ public sealed partial class RichDescription : UserControl
                 var inner = text[contentStart..closePos];
                 position = closePos + tagName.Length + 3;
 
-                if (tagName == "spoiler")
-                {
-                    var innerBlock = new InteractiveTextBlock
-                    {
+                if (tagName == "spoiler") {
+                    var innerBlock = new InteractiveTextBlock {
                         FontSize = FontSize,
                         LineHeight = LineHeight,
                         FontWeight = style.Bold ? FontWeight.SemiBold : FontWeight,
@@ -610,26 +529,21 @@ public sealed partial class RichDescription : UserControl
                     continue;
                 }
 
-                if (tagName == "url")
-                {
+                if (tagName == "url") {
                     var targetAddress = argument.Length > 0 ? argument : StripTags(inner);
-                    if (TryWebAddress(targetAddress, out var uri) && uri is not null)
-                    {
+                    if (TryWebAddress(targetAddress, out var uri) && uri is not null) {
                         var linkStyle = style with { LinkUri = uri };
                         if (string.IsNullOrWhiteSpace(inner))
                             AppendRun(uri.AbsoluteUri, target, ref offset, linkStyle, uri);
                         else
                             BuildInlines(inner, target, ref offset, linkStyle, autoLink: false);
-                    }
-                    else
-                    {
+                    } else {
                         BuildInlines(inner, target, ref offset, style, autoLink: false);
                     }
                     continue;
                 }
 
-                var nextStyle = tagName switch
-                {
+                var nextStyle = tagName switch {
                     "b" => style with { Bold = true },
                     "i" => style with { Italic = true },
                     "u" => style with { Underline = true },
@@ -643,17 +557,14 @@ public sealed partial class RichDescription : UserControl
                 AppendPlainText(text[position..], target, ref offset, style, autoLink);
         }
 
-        private void AppendPlainText(string text, InlineCollection target, ref int offset, InlineStyle style, bool autoLink)
-        {
-            if (!autoLink || style.LinkUri is not null)
-            {
+        private void AppendPlainText(string text, InlineCollection target, ref int offset, InlineStyle style, bool autoLink) {
+            if (!autoLink || style.LinkUri is not null) {
                 AppendRun(text, target, ref offset, style, style.LinkUri);
                 return;
             }
 
             var position = 0;
-            foreach (Match match in BareUrl().Matches(text))
-            {
+            foreach (Match match in BareUrl().Matches(text)) {
                 var address = match.Value.TrimEnd('.', ',', ';', '!', '?');
                 if (!TryWebAddress(address, out var uri) || uri is null)
                     continue;
@@ -667,8 +578,7 @@ public sealed partial class RichDescription : UserControl
                 AppendRun(text[position..], target, ref offset, style, linkUri: null);
         }
 
-        private void AppendRun(string text, InlineCollection target, ref int offset, InlineStyle style, Uri? linkUri)
-        {
+        private void AppendRun(string text, InlineCollection target, ref int offset, InlineStyle style, Uri? linkUri) {
             if (text.Length == 0)
                 return;
 
@@ -688,8 +598,7 @@ public sealed partial class RichDescription : UserControl
             if (decorations.Count > 0)
                 run.TextDecorations = decorations;
 
-            if (linkUri is not null)
-            {
+            if (linkUri is not null) {
                 run[!TextElement.ForegroundProperty] = this.GetResourceObservable("AccentTextBrush").ToBinding();
                 _links.Add(new LinkRange(offset, offset + text.Length, linkUri));
             }
@@ -698,38 +607,32 @@ public sealed partial class RichDescription : UserControl
             offset += text.Length;
         }
 
-        protected override void OnPointerMoved(PointerEventArgs e)
-        {
+        protected override void OnPointerMoved(PointerEventArgs e) {
             base.OnPointerMoved(e);
             var uri = HitTestLink(e.GetPosition(this));
-            if (!Equals(uri, _hoveredUri))
-            {
+            if (!Equals(uri, _hoveredUri)) {
                 _hoveredUri = uri;
                 Cursor = uri is not null ? new Cursor(StandardCursorType.Hand) : Cursor.Default;
                 ToolTip.SetTip(this, uri?.AbsoluteUri);
             }
         }
 
-        protected override void OnPointerExited(PointerEventArgs e)
-        {
+        protected override void OnPointerExited(PointerEventArgs e) {
             base.OnPointerExited(e);
-            if (_hoveredUri is not null)
-            {
+            if (_hoveredUri is not null) {
                 _hoveredUri = null;
                 Cursor = Cursor.Default;
                 ToolTip.SetTip(this, null);
             }
         }
 
-        protected override void OnPointerPressed(PointerPressedEventArgs e)
-        {
+        protected override void OnPointerPressed(PointerPressedEventArgs e) {
             base.OnPointerPressed(e);
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
                 _pressPoint = e.GetPosition(this);
         }
 
-        protected override void OnPointerReleased(PointerReleasedEventArgs e)
-        {
+        protected override void OnPointerReleased(PointerReleasedEventArgs e) {
             base.OnPointerReleased(e);
             if (e.InitialPressMouseButton != MouseButton.Left || _pressPoint is not { } start)
                 return;
@@ -742,19 +645,15 @@ public sealed partial class RichDescription : UserControl
             if (!string.IsNullOrEmpty(SelectedText))
                 return;
 
-            if (HitTestLink(end) is { } uri)
-            {
-                try
-                {
+            if (HitTestLink(end) is { } uri) {
+                try {
                     Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
                     e.Handled = true;
-                }
-                catch (Exception) { }
+                } catch (Exception) { }
             }
         }
 
-        private Uri? HitTestLink(Point pointer)
-        {
+        private Uri? HitTestLink(Point pointer) {
             if (_links.Count == 0)
                 return null;
 
@@ -764,8 +663,7 @@ public sealed partial class RichDescription : UserControl
                 return null;
 
             var index = hit.TextPosition;
-            foreach (var link in _links)
-            {
+            foreach (var link in _links) {
                 if (index >= link.Start && index < link.End)
                     return link.Uri;
             }
@@ -774,8 +672,7 @@ public sealed partial class RichDescription : UserControl
         }
     }
 
-    private sealed class SpoilerReveal : Border
-    {
+    private sealed class SpoilerReveal : Border {
         private const double HiddenBlurRadius = 10;
         private static readonly TimeSpan TransitionDuration = TimeSpan.FromMilliseconds(220);
 
@@ -783,8 +680,7 @@ public sealed partial class RichDescription : UserControl
         private readonly Control _inner;
         private readonly BlurEffect? _blur;
 
-        internal SpoilerReveal(Control content, SpoilerVisualMode mode, bool inline)
-        {
+        internal SpoilerReveal(Control content, SpoilerVisualMode mode, bool inline) {
             _mode = mode;
             _inner = content;
 
@@ -793,14 +689,12 @@ public sealed partial class RichDescription : UserControl
             Cursor = new Cursor(StandardCursorType.Hand);
             ToolTip.SetTip(this, "悬停查看剧透内容");
 
-            if (mode == SpoilerVisualMode.Blur)
-            {
+            if (mode == SpoilerVisualMode.Blur) {
                 Background = Brushes.Transparent;
                 Padding = inline ? new Thickness(2, 0) : new Thickness(0);
                 ClipToBounds = false;
 
-                _blur = new BlurEffect
-                {
+                _blur = new BlurEffect {
                     Radius = HiddenBlurRadius,
                     Transitions = new Transitions
                     {
@@ -813,9 +707,7 @@ public sealed partial class RichDescription : UserControl
                     }
                 };
                 _inner.Effect = _blur;
-            }
-            else
-            {
+            } else {
                 Padding = inline ? new Thickness(6, 1) : new Thickness(12, 8);
                 ClipToBounds = true;
                 Background = new SolidColorBrush(Color.Parse("#141414"));
@@ -835,20 +727,17 @@ public sealed partial class RichDescription : UserControl
             Child = _inner;
         }
 
-        protected override void OnPointerEntered(PointerEventArgs e)
-        {
+        protected override void OnPointerEntered(PointerEventArgs e) {
             base.OnPointerEntered(e);
             SetRevealed(true);
         }
 
-        protected override void OnPointerExited(PointerEventArgs e)
-        {
+        protected override void OnPointerExited(PointerEventArgs e) {
             base.OnPointerExited(e);
             SetRevealed(false);
         }
 
-        private void SetRevealed(bool revealed)
-        {
+        private void SetRevealed(bool revealed) {
             if (_mode == SpoilerVisualMode.Blur && _blur is not null)
                 _blur.Radius = revealed ? 0 : HiddenBlurRadius;
             else

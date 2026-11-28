@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Data;
@@ -9,13 +9,11 @@ using AvaloniaAnimation = Avalonia.Animation.Animation;
 
 namespace LytVpk.Avalonia.Animation;
 
-public sealed class MyPageTransition : IPageTransition
-{
+public sealed class MyPageTransition : IPageTransition {
     // Forward page navigation values from WinUI's EntranceNavigationTransitionInfo.
     private const double EnterOffset = 140;
 
-    private readonly AvaloniaAnimation _fadeOut = new()
-    {
+    private readonly AvaloniaAnimation _fadeOut = new() {
         Duration = TimeSpan.FromMilliseconds(150),
         Easing = new SplineEasing(0.7, 0, 1, 0.5),
         Children =
@@ -35,19 +33,15 @@ public sealed class MyPageTransition : IPageTransition
 
     public TimeSpan Duration { get; set; } = TimeSpan.FromMilliseconds(300);
 
-    public async Task Start(Visual? from, Visual? to, bool forward, CancellationToken cancellationToken)
-    {
+    public async Task Start(Visual? from, Visual? to, bool forward, CancellationToken cancellationToken) {
         if (cancellationToken.IsCancellationRequested)
             return;
 
         var pendingReveal = to?.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Template);
         TranslateTransform? translation = null;
-        try
-        {
-            using (to?.SetValue(InputElement.IsHitTestVisibleProperty, false, BindingPriority.Animation))
-            {
-                if (from is not null)
-                {
+        try {
+            using (to?.SetValue(InputElement.IsHitTestVisibleProperty, false, BindingPriority.Animation)) {
+                if (from is not null) {
                     using var outgoingInput = from.SetValue(InputElement.IsHitTestVisibleProperty, false, BindingPriority.Animation);
                     // Keep the outgoing page transparent between the last animation frame and hiding its presenter.
                     using var outgoingOpacity = from.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Template);
@@ -67,8 +61,7 @@ public sealed class MyPageTransition : IPageTransition
             translation = new TranslateTransform();
             translation.PropertyChanged += OnEntranceOffsetApplied;
             using var entranceTransform = to.SetValue(Visual.RenderTransformProperty, translation, BindingPriority.Animation);
-            await new AvaloniaAnimation
-            {
+            await new AvaloniaAnimation {
                 Duration = Duration,
                 Easing = new SplineEasing(0.1, 0.9, 0.2, 1),
                 Children =
@@ -85,17 +78,14 @@ public sealed class MyPageTransition : IPageTransition
                     }
                 }
             }.RunAsync(to, cancellationToken);
-        }
-        finally
-        {
+        } finally {
             if (translation is not null)
                 translation.PropertyChanged -= OnEntranceOffsetApplied;
 
             pendingReveal?.Dispose();
         }
 
-        void OnEntranceOffsetApplied(object? sender, AvaloniaPropertyChangedEventArgs args)
-        {
+        void OnEntranceOffsetApplied(object? sender, AvaloniaPropertyChangedEventArgs args) {
             if (pendingReveal is null || args.Property != TranslateTransform.YProperty || args.GetNewValue<double>() <= 0)
                 return;
 

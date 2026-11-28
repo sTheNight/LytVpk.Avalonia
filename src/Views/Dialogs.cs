@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Automation;
@@ -17,8 +17,7 @@ using KeyFrameAnimation = Avalonia.Animation.Animation;
 
 namespace LytVpk.Avalonia.Views;
 
-internal sealed class Dialogs
-{
+internal sealed class Dialogs {
     private const double ExpandedScale = 1.05;
 
     private readonly Window _owner;
@@ -32,8 +31,7 @@ internal sealed class Dialogs
 
     internal bool IsOpen => _dismiss is not null;
 
-    internal Dialogs(Window owner, Panel workspace, Panel layer, Border backdrop, ContentControl host)
-    {
+    internal Dialogs(Window owner, Panel workspace, Panel layer, Border backdrop, ContentControl host) {
         _owner = owner;
         _workspace = workspace;
         _layer = layer;
@@ -43,22 +41,19 @@ internal sealed class Dialogs
         _layer.AddHandler(InputElement.PointerPressedEvent, OnBackdropPointerPressed, RoutingStrategies.Bubble);
     }
 
-    internal bool TryDismiss()
-    {
+    internal bool TryDismiss() {
         if (_dismiss is not { } dismiss)
             return false;
         dismiss();
         return true;
     }
 
-    private void OnKeyDown(object? sender, KeyEventArgs args)
-    {
+    private void OnKeyDown(object? sender, KeyEventArgs args) {
         if (args.Key == Key.Escape && TryDismiss())
             args.Handled = true;
     }
 
-    private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs args)
-    {
+    private void OnBackdropPointerPressed(object? sender, PointerPressedEventArgs args) {
         if (!_dismissOnBackdrop || !IsOpen)
             return;
         if (_host.Content is Visual card && args.Source is Visual source &&
@@ -68,35 +63,28 @@ internal sealed class Dialogs
             args.Handled = true;
     }
 
-    internal async Task<ServerInput?> ServerAsync(SavedServer? existing, bool direct)
-    {
+    internal async Task<ServerInput?> ServerAsync(SavedServer? existing, bool direct) {
         var address = new TextBox { Text = existing?.Address, PlaceholderText = "例如 127.0.0.1:27015" };
         var name = new TextBox { Text = existing?.Name, PlaceholderText = "服务器名称" };
-        var weight = new NumericUpDown
-        {
+        var weight = new NumericUpDown {
             Minimum = int.MinValue, Maximum = int.MaxValue, Value = existing?.Weight ?? 0,
             FormatString = "0", Width = 120, HorizontalAlignment = HorizontalAlignment.Left
         };
-        if (direct && _owner.Clipboard is { } clipboard)
-        {
+        if (direct && _owner.Clipboard is { } clipboard) {
             var text = (await clipboard.TryGetTextAsync())?.Trim();
             if (!string.IsNullOrEmpty(text) && (text.Contains('.') || text.Contains(':') ||
-                text.Equals("localhost", StringComparison.OrdinalIgnoreCase)))
-            {
-                try { address.Text = ServerAddress.Parse(text).Value; }
-                catch (FormatException) { }
+                text.Equals("localhost", StringComparison.OrdinalIgnoreCase))) {
+                try { address.Text = ServerAddress.Parse(text).Value; } catch (FormatException) { }
             }
         }
         var fields = new StackPanel { Spacing = 8 };
-        if (!direct)
-        {
+        if (!direct) {
             fields.Children.Add(new TextBlock { Text = "名称" });
             fields.Children.Add(name);
         }
         fields.Children.Add(new TextBlock { Text = "服务器地址" });
         fields.Children.Add(address);
-        if (!direct)
-        {
+        if (!direct) {
             fields.Children.Add(new TextBlock { Text = "排序权重" });
             fields.Children.Add(weight);
         }
@@ -110,8 +98,7 @@ internal sealed class Dialogs
     internal Task ShowAsync(string title, string message) =>
         OpenAsync(title, Detail(message), "关闭", () => true, null, false);
 
-    internal Task ShowModDetailsAsync(ModDetailsViewModel details)
-    {
+    internal Task ShowModDetailsAsync(ModDetailsViewModel details) {
         var view = new ModDetailsView { DataContext = details };
         return OpenCustomAsync("Mod 详情", view, width: 640, focus: view.PrimaryFocusTarget,
             dismissOnBackdrop: true, bindClose: close => view.CloseRequested += close,
@@ -122,10 +109,8 @@ internal sealed class Dialogs
         OpenAsync(title, Detail(message), action, () => true, null, true);
 
     internal Task<string?> EditAsync(string title, string label, string value, string action,
-        bool multiline = false)
-    {
-        var input = new TextBox
-        {
+        bool multiline = false) {
+        var input = new TextBox {
             Text = value, PlaceholderText = label, AcceptsReturn = multiline,
             TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap,
             MinHeight = multiline ? 220 : 36, MaxHeight = multiline ? 360 : double.PositiveInfinity
@@ -134,54 +119,44 @@ internal sealed class Dialogs
         return OpenAsync<string?>(title, fields, action, () => input.Text ?? "", input, true, !multiline);
     }
 
-    private static Control Detail(string message) => new ScrollViewer
-    {
+    private static Control Detail(string message) => new ScrollViewer {
         MaxHeight = 385,
         Content = new SelectableTextBlock { Text = message, TextWrapping = TextWrapping.Wrap }
     };
 
     private async Task OpenCustomAsync(string accessibleTitle, Control content, double width, Control? focus,
-        bool dismissOnBackdrop, Action<Action> bindClose, Action<Action> unbindClose)
-    {
+        bool dismissOnBackdrop, Action<Action> bindClose, Action<Action> unbindClose) {
         var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         void Close() => completion.TrySetResult(true);
         bindClose(Close);
-        try
-        {
+        try {
             await ShowCardAsync(accessibleTitle, content, width, cornerRadius: 8, focus,
                 dismissOnBackdrop, completion, Close);
-        }
-        finally
-        {
+        } finally {
             unbindClose(Close);
         }
     }
 
     private Task<T> OpenAsync<T>(string title, Control body, string action,
-        Func<T> result, Control? focus, bool cancel, bool useDefault = true)
-    {
+        Func<T> result, Control? focus, bool cancel, bool useDefault = true) {
         var completion = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var primary = new Button { Content = action, IsDefault = useDefault, Classes = { "accent", "dialogAction" } };
-        var buttons = new UniformGrid
-        {
+        var buttons = new UniformGrid {
             Columns = cancel ? 2 : 1,
             ColumnSpacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right
         };
-        if (cancel)
-        {
+        if (cancel) {
             var close = new Button { Content = "取消", Classes = { "dialogAction" } };
             close.Click += (_, _) => TryDismiss();
             buttons.Children.Add(close);
         }
         buttons.Children.Add(primary);
-        primary.Click += (_, _) =>
-        {
+        primary.Click += (_, _) => {
             if (!completion.Task.IsCompleted)
                 completion.TrySetResult(result());
         };
-        var content = new StackPanel
-        {
+        var content = new StackPanel {
             Children =
             {
                 new StackPanel
@@ -197,13 +172,11 @@ internal sealed class Dialogs
     }
 
     private async Task<T> ShowCardAsync<T>(string accessibleTitle, Control content, double width, double cornerRadius,
-        Control? focus, bool dismissOnBackdrop, TaskCompletionSource<T> completion, Action dismiss)
-    {
+        Control? focus, bool dismissOnBackdrop, TaskCompletionSource<T> completion, Action dismiss) {
         await _gate.WaitAsync();
         var previousFocus = _owner.FocusManager?.GetFocusedElement();
         var scale = new ScaleTransform(ExpandedScale, ExpandedScale);
-        var card = new Border
-        {
+        var card = new Border {
             Width = width,
             CornerRadius = new CornerRadius(cornerRadius),
             ClipToBounds = true,
@@ -217,16 +190,14 @@ internal sealed class Dialogs
         AutomationProperties.SetName(card, accessibleTitle);
         _dismiss = dismiss;
         _dismissOnBackdrop = dismissOnBackdrop;
-        card.Loaded += (_, _) =>
-        {
+        card.Loaded += (_, _) => {
             focus?.Focus();
             if (focus is TextBox input)
                 input.SelectAll();
         };
 
         using var entranceCancellation = new CancellationTokenSource();
-        try
-        {
+        try {
             _workspace.IsEnabled = false;
             _host.Content = card;
             _layer.IsVisible = true;
@@ -241,17 +212,13 @@ internal sealed class Dialogs
             scale.ScaleX = frame.ScaleX;
             scale.ScaleY = frame.ScaleY;
             _backdrop.Opacity = frame.BackdropOpacity;
-            try
-            {
+            try {
                 await entrance;
-            }
-            catch (OperationCanceledException) when (entranceCancellation.IsCancellationRequested) { }
+            } catch (OperationCanceledException) when (entranceCancellation.IsCancellationRequested) { }
 
             await AnimateAsync(card, scale, opening: false, CancellationToken.None);
             return value;
-        }
-        finally
-        {
+        } finally {
             _dismiss = null;
             _dismissOnBackdrop = false;
             _layer.IsVisible = false;
@@ -264,8 +231,7 @@ internal sealed class Dialogs
         }
     }
 
-    private Task AnimateAsync(Border card, ScaleTransform scale, bool opening, CancellationToken token)
-    {
+    private Task AnimateAsync(Border card, ScaleTransform scale, bool opening, CancellationToken token) {
         var duration = TimeSpan.FromMilliseconds(opening ? 250 : 167);
         var opacity = opening ? 1d : 0d;
         var targetScale = opening ? 1d : ExpandedScale;
@@ -280,18 +246,15 @@ internal sealed class Dialogs
     }
 
     private static Task AnimatePropertiesAsync(Visual target, TimeSpan duration, Easing easing,
-        CancellationToken token, params (StyledProperty<double> Property, double Start, double End)[] values)
-    {
+        CancellationToken token, params (StyledProperty<double> Property, double Start, double End)[] values) {
         var first = new KeyFrame { Cue = new Cue(0) };
         var last = new KeyFrame { Cue = new Cue(1) };
-        foreach (var (property, start, end) in values)
-        {
+        foreach (var (property, start, end) in values) {
             first.Setters.Add(new Setter(property, start));
             last.Setters.Add(new Setter(property, end));
         }
 
-        return new KeyFrameAnimation
-        {
+        return new KeyFrameAnimation {
             Duration = duration,
             Easing = easing,
             FillMode = FillMode.Forward,

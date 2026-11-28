@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
@@ -12,8 +12,7 @@ using KeyFrameAnimation = Avalonia.Animation.Animation;
 
 namespace LytVpk.Avalonia.Views;
 
-public partial class WorkshopPage : UserControl
-{
+public partial class WorkshopPage : UserControl {
     private const double MinTileWidth = 211;
     private const double TileSpacing = 12;
 
@@ -23,8 +22,7 @@ public partial class WorkshopPage : UserControl
 
     private void OnResultsSizeChanged(object? sender, SizeChangedEventArgs args) => UpdateColumns(args.NewSize.Width);
 
-    private void UpdateColumns(double width)
-    {
+    private void UpdateColumns(double width) {
         if (WorkshopResults.ItemsPanelRoot is not UniformGrid grid || width <= 0)
             return;
 
@@ -33,8 +31,7 @@ public partial class WorkshopPage : UserControl
             grid.Columns = columns;
     }
 
-    private async void OnTileLoaded(object? sender, RoutedEventArgs args)
-    {
+    private async void OnTileLoaded(object? sender, RoutedEventArgs args) {
         if (sender is not Button tile || tile.FindAncestorOfType<ContentPresenter>() is not { } container)
             return;
 
@@ -46,10 +43,8 @@ public partial class WorkshopPage : UserControl
         void OnUnloaded(object? _, RoutedEventArgs e) => lifetime.Cancel();
 
         tile.Unloaded += OnUnloaded;
-        try
-        {
-            var entrance = new KeyFrameAnimation
-            {
+        try {
+            var entrance = new KeyFrameAnimation {
                 Duration = TimeSpan.FromMilliseconds(220),
                 Delay = TimeSpan.FromMilliseconds(Math.Min(index, 5) * 22),
                 FillMode = FillMode.Backward,
@@ -69,10 +64,7 @@ public partial class WorkshopPage : UserControl
                 }
             };
             await entrance.RunAsync(container, lifetime.Token);
-        }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
-        finally
-        {
+        } catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { } finally {
             tile.Unloaded -= OnUnloaded;
         }
     }

@@ -1,13 +1,12 @@
-using System.Collections.ObjectModel;
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
 using Microsoft.VisualBasic.FileIO;
+using System.Collections.ObjectModel;
 
 namespace LytVpk.Avalonia.ViewModels;
 
-internal sealed partial class ModsViewModel : ObservableObject
-{
+internal sealed partial class ModsViewModel : ObservableObject {
     private readonly WorkspaceViewModel _workspace;
     private string? _folder;
     private ModItem[] _items = [];
@@ -47,27 +46,23 @@ internal sealed partial class ModsViewModel : ObservableObject
     public bool Cards => ViewIndex == 1;
     public bool List => !Cards;
 
-    internal ModsViewModel(WorkspaceViewModel workspace)
-    {
+    internal ModsViewModel(WorkspaceViewModel workspace) {
         _workspace = workspace;
         Selection.CollectionChanged += (_, _) => RefreshSelection();
         UpdateDirectory();
         Filter();
     }
 
-    internal void UpdateDirectory()
-    {
+    internal void UpdateDirectory() {
         Folder = _workspace.Addons ?? "尚未选择游戏目录";
         HasFolder = _workspace.Addons is not null;
         Recent = (_workspace.State.Settings.SavedDirectories ?? []).Where(entry => Directory.Exists(entry.Path)).ToArray();
     }
 
-    internal async Task ScanAsync(CancellationToken token)
-    {
+    internal async Task ScanAsync(CancellationToken token) {
         var path = _workspace.Addons;
         var same = Files.PathComparer.Equals(path, _folder);
-        if (!same)
-        {
+        if (!same) {
             _folder = path;
             _items = [];
             Filter([]);
@@ -86,8 +81,7 @@ internal sealed partial class ModsViewModel : ObservableObject
         _workspace.SetStatus($"扫描完成 · {_items.Length} 个 Mod" + (errors > 0 ? $" · {errors} 个待检查" : ""));
     }
 
-    partial void OnRecentChoiceChanged(DirectoryEntry? value)
-    {
+    partial void OnRecentChoiceChanged(DirectoryEntry? value) {
         if (value is null)
             return;
         RecentChoice = null;
@@ -99,8 +93,7 @@ internal sealed partial class ModsViewModel : ObservableObject
     partial void OnCategoryIndexChanged(int value) => Filter();
     partial void OnSortIndexChanged(int value) => Filter();
 
-    private void Filter(string[]? preserve = null)
-    {
+    private void Filter(string[]? preserve = null) {
         var preserved = (preserve ?? Selection.Select(item => item.Path).ToArray()).ToHashSet(Files.PathComparer);
         var query = Search?.Trim() ?? "";
         var category = CategoryIndex > 0 && CategoryIndex < Categories.Count ? Categories[CategoryIndex] : null;
@@ -109,8 +102,7 @@ internal sealed partial class ModsViewModel : ObservableObject
             (query.Length == 0 || item.Title.Contains(query, StringComparison.OrdinalIgnoreCase) ||
              item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) || item.TagsText.Contains(query, StringComparison.OrdinalIgnoreCase)));
         Selection.Clear();
-        Results = SortIndex switch
-        {
+        Results = SortIndex switch {
             1 => filtered.OrderByDescending(item => item.Modified).ThenBy(item => item.Name).ToArray(),
             2 => filtered.OrderByDescending(item => item.Size).ThenBy(item => item.Name).ToArray(),
             _ => filtered.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ToArray()
@@ -125,8 +117,7 @@ internal sealed partial class ModsViewModel : ObservableObject
         RefreshSelection();
     }
 
-    private void RefreshSelection()
-    {
+    private void RefreshSelection() {
         CanEnable = Selection.Any(mod => mod.Location == ModLocation.Disabled);
         CanDisable = Selection.Any(mod => mod.Location == ModLocation.Addons);
         HasSelection = Selection.Count > 0;
@@ -139,8 +130,7 @@ internal sealed partial class ModsViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(HasDetail))]
-    private async Task ShowDetailAsync()
-    {
+    private async Task ShowDetailAsync() {
         if (Detail is not { } item)
             return;
 
@@ -150,8 +140,7 @@ internal sealed partial class ModsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task PickFolderAsync() => _workspace.RunAsync("正在选择游戏目录…", async token =>
-    {
+    private Task PickFolderAsync() => _workspace.RunAsync("正在选择游戏目录…", async token => {
         if (await _workspace.Desktop.FolderAsync("选择 Left 4 Dead 2 安装目录或 addons 文件夹") is { } path)
             await _workspace.SetAddonsAsync(path, token);
         else
@@ -159,8 +148,7 @@ internal sealed partial class ModsViewModel : ObservableObject
     });
 
     [RelayCommand]
-    private Task DetectAsync() => _workspace.RunAsync("正在查找 Steam 游戏目录…", async token =>
-    {
+    private Task DetectAsync() => _workspace.RunAsync("正在查找 Steam 游戏目录…", async token => {
         var path = await Task.Run(ModLibrary.DetectSteamFolder, token)
             ?? throw new DirectoryNotFoundException("Steam 库中未找到 Left 4 Dead 2，请手动选择目录。");
         await _workspace.SetAddonsAsync(path, token);
@@ -170,8 +158,7 @@ internal sealed partial class ModsViewModel : ObservableObject
     private Task RefreshAsync() => _workspace.RunAsync("正在扫描 Mod…", ScanAsync);
 
     [RelayCommand]
-    private Task ImportAsync() => _workspace.RunAsync("正在选择文件…", async token =>
-    {
+    private Task ImportAsync() => _workspace.RunAsync("正在选择文件…", async token => {
         var files = await _workspace.Desktop.OpenAsync("导入 VPK 或压缩包", Patterns, multiple: true);
         if (files.Length > 0)
             await ImportPathsAsync(files, token);
@@ -184,12 +171,10 @@ internal sealed partial class ModsViewModel : ObservableObject
     internal Task DropAsync(string[] paths) =>
         _workspace.RunAsync("正在导入 Mod…", token => ImportPathsAsync(paths, token));
 
-    private async Task ImportPathsAsync(string[] paths, CancellationToken token)
-    {
+    private async Task ImportPathsAsync(string[] paths, CancellationToken token) {
         var root = _workspace.RequireAddons();
         BatchResult result;
-        try { result = await Task.Run(() => ModLibrary.Import(root, paths, token), token); }
-        finally { await ScanAsync(CancellationToken.None); }
+        try { result = await Task.Run(() => ModLibrary.Import(root, paths, token), token); } finally { await ScanAsync(CancellationToken.None); }
         await ShowResultAsync(result, "导入");
     }
 
@@ -202,41 +187,31 @@ internal sealed partial class ModsViewModel : ObservableObject
     [RelayCommand]
     private Task MoveWorkshopAsync() => ChangeAsync(ModLocation.Addons, ModLocation.Workshop, "转移");
 
-    private Task ChangeAsync(ModLocation target, ModLocation from, string action, bool notifyOnSuccess = true)
-    {
+    private Task ChangeAsync(ModLocation target, ModLocation from, string action, bool notifyOnSuccess = true) {
         var selected = Selection.Where(item => item.Location == from).ToArray();
         return MutateAsync(selected, action, item => ModLibrary.ChangeState(_workspace.RequireAddons(), item, target), notifyOnSuccess);
     }
 
     private Task MutateAsync(ModItem[] selection, string action, Action<ModItem> modify, bool notifyOnSuccess = true) =>
-        _workspace.RunAsync($"正在{action} Mod…", async token =>
-        {
+        _workspace.RunAsync($"正在{action} Mod…", async token => {
             var errors = new List<string>();
             var changed = 0;
-            try
-            {
-                await Task.Run(() =>
-                {
-                    foreach (var item in selection)
-                    {
+            try {
+                await Task.Run(() => {
+                    foreach (var item in selection) {
                         token.ThrowIfCancellationRequested();
-                        try { modify(item); changed++; }
-                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
-                        {
+                        try { modify(item); changed++; } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) {
                             errors.Add($"{item.Name} · {exception.Message}");
                         }
                     }
                 }, token);
-            }
-            finally
-            {
+            } finally {
                 await ScanAsync(CancellationToken.None);
             }
             await ShowResultAsync(new(changed, errors), action, notifyOnSuccess);
         });
 
-    private async Task ShowResultAsync(BatchResult result, string action, bool notifyOnSuccess = true)
-    {
+    private async Task ShowResultAsync(BatchResult result, string action, bool notifyOnSuccess = true) {
         var summary = result.Summary(action);
         _workspace.SetStatus(summary);
         if (result.Errors.Count > 0)
@@ -254,25 +229,20 @@ internal sealed partial class ModsViewModel : ObservableObject
         ? _workspace.OpenAsync(Path.GetDirectoryName(item.Path)!) : Task.CompletedTask;
 
     [RelayCommand]
-    private Task ExportAsync()
-    {
+    private Task ExportAsync() {
         var selected = Selection.ToArray();
-        return _workspace.RunAsync("正在导出…", async token =>
-        {
-            if (await _workspace.Desktop.SaveAsync("导出所选 Mod", "LytVPK-Mods.zip", "zip") is { } target)
-            {
+        return _workspace.RunAsync("正在导出…", async token => {
+            if (await _workspace.Desktop.SaveAsync("导出所选 Mod", "LytVPK-Mods.zip", "zip") is { } target) {
                 await Task.Run(() => ModLibrary.ExportZip(selected, target, token), token);
                 _workspace.SetStatus($"已导出到 {target}");
                 _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "Mod 已导出", Path.GetFileName(target));
-            }
-            else
+            } else
                 _workspace.SetStatus("已取消导出。");
         }, errorNotificationTitle: "导出失败");
     }
 
     [RelayCommand]
-    private async Task TagAsync()
-    {
+    private async Task TagAsync() {
         var selected = Selection.ToArray();
         if (selected.Length == 0)
             return;
@@ -288,21 +258,18 @@ internal sealed partial class ModsViewModel : ObservableObject
         ModLibrary.Rename(item, item.Hidden ? item.Name[1..] : "_" + item.Name), notifyOnSuccess: false);
 
     [RelayCommand]
-    private async Task RenameAsync()
-    {
+    private async Task RenameAsync() {
         if (Detail is { } item && await _workspace.Desktop.EditAsync("重命名 Mod", "文件名", item.Name, "保存") is { } name)
             await MutateAsync([item], "重命名", item => ModLibrary.Rename(item, name));
     }
 
     [RelayCommand]
-    private async Task RecycleAsync()
-    {
+    private async Task RecycleAsync() {
         var items = Selection.ToArray();
         if (!OperatingSystem.IsWindows() ||
             !await _workspace.Desktop.ConfirmAsync("移到回收站", $"将 {items.Length} 个 Mod 及其同名伴随文件移到回收站？", "移到回收站"))
             return;
-        await MutateAsync(items, "移到回收站", item =>
-        {
+        await MutateAsync(items, "移到回收站", item => {
             if (!OperatingSystem.IsWindows())
                 return;
             foreach (var path in ModLibrary.Bundle(item.Path))

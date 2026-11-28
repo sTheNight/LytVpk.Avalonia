@@ -1,14 +1,13 @@
-using Avalonia.Threading;
+﻿using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
 
 namespace LytVpk.Avalonia.ViewModels;
 
-internal sealed partial class SettingsViewModel : ObservableObject
-{
+internal sealed partial class SettingsViewModel : ObservableObject {
     private readonly WorkspaceViewModel _workspace;
-    private static readonly string[] Themes = ["system", "light", "dark"];
+    private static readonly AppTheme[] Themes = [new SystemTheme(), new LightTheme(), new DarkTheme()];
     private bool _loading;
 
     [ObservableProperty] public partial int ThemeIndex { get; set; }
@@ -18,37 +17,37 @@ internal sealed partial class SettingsViewModel : ObservableObject
     public WorkspaceViewModel Workspace => _workspace;
     public string Version => ".NET 11 · C# 15 · Avalonia 12.2.0";
 
-    internal SettingsViewModel(WorkspaceViewModel workspace)
-    {
+    internal SettingsViewModel(WorkspaceViewModel workspace) {
         _workspace = workspace;
         SnapshotFolder = workspace.State.SnapshotDirectory;
         Reload();
     }
 
-    private void Reload()
-    {
+    private void Reload() {
         _loading = true;
         var settings = _workspace.State.Settings;
-        ThemeIndex = Math.Max(0, Array.IndexOf(Themes, settings.Theme));
+        ThemeIndex = settings.Theme switch {
+            LightTheme => 1,
+            DarkTheme => 2,
+            SystemTheme => 0
+        };
         ApiLineIndex = settings.ApiLine == "backup" ? 1 : 0;
         KeepWorkshopMetadata = settings.WorkshopMetaEnabled != false;
         SnapshotFolder = _workspace.State.SnapshotDirectory;
         _loading = false;
     }
 
-    partial void OnThemeIndexChanged(int value)
-    {
+    partial void OnThemeIndexChanged(int value) {
         if (_loading || value < 0 || value >= Themes.Length)
             return;
 
         var settings = _workspace.State.Settings;
         var theme = Themes[value];
-        if (theme != settings.Theme && TrySave(settings with { Theme = theme }))
+        if (!Equals(theme.Value, settings.Theme.Value) && TrySave(settings with { Theme = theme }))
             App.ApplyTheme(theme);
     }
 
-    partial void OnApiLineIndexChanged(int value)
-    {
+    partial void OnApiLineIndexChanged(int value) {
         if (_loading || value is not (0 or 1))
             return;
 
@@ -58,8 +57,7 @@ internal sealed partial class SettingsViewModel : ObservableObject
             TrySave(settings with { ApiLine = line });
     }
 
-    partial void OnKeepWorkshopMetadataChanged(bool value)
-    {
+    partial void OnKeepWorkshopMetadataChanged(bool value) {
         var settings = _workspace.State.Settings;
         if (_loading || value == (settings.WorkshopMetaEnabled != false))
             return;
@@ -69,14 +67,10 @@ internal sealed partial class SettingsViewModel : ObservableObject
                 "设置已保存，但 Mod 列表刷新失败");
     }
 
-    private bool TrySave(AppSettings settings)
-    {
-        try
-        {
+    private bool TrySave(AppSettings settings) {
+        try {
             _workspace.State.SaveSettings(settings);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-        {
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) {
             // Restore the controls after the two-way binding finishes writing the rejected value.
             Dispatcher.UIThread.Post(Reload);
             if (!_workspace.Busy)
@@ -91,21 +85,17 @@ internal sealed partial class SettingsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task PickSnapshotAsync() => _workspace.RunAsync("正在选择快照目录…", async _ =>
-    {
-        if (await _workspace.Desktop.FolderAsync("选择快照的保存目录") is { } path)
-        {
+    private Task PickSnapshotAsync() => _workspace.RunAsync("正在选择快照目录…", async _ => {
+        if (await _workspace.Desktop.FolderAsync("选择快照的保存目录") is { } path) {
             _workspace.State.SaveSettings(_workspace.State.Settings with { SnapshotDirectory = path });
             SnapshotFolder = _workspace.State.SnapshotDirectory;
             _workspace.SetStatus("已保存快照目录。");
-        }
-        else
+        } else
             _workspace.SetStatus("已取消选择目录。");
     });
 
     [RelayCommand]
-    private Task ResetSnapshotAsync() => _workspace.RunAsync("正在恢复默认快照目录…", _ =>
-    {
+    private Task ResetSnapshotAsync() => _workspace.RunAsync("正在恢复默认快照目录…", _ => {
         _workspace.State.SaveSettings(_workspace.State.Settings with { SnapshotDirectory = null });
         SnapshotFolder = _workspace.State.SnapshotDirectory;
         _workspace.SetStatus("已恢复默认快照目录。");

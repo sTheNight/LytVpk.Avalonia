@@ -1,13 +1,12 @@
+﻿using Avalonia.Media.Imaging;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Avalonia.Media.Imaging;
 
 namespace LytVpk.Avalonia.Services;
 
-internal sealed record WorkshopItem
-{
+internal sealed record WorkshopItem {
     [JsonPropertyName("publishedfileid")] public string Id { get; init; } = "";
     public string Title { get; init; } = "";
     [JsonPropertyName("description")] public string? DetailDescription { get; init; }
@@ -24,7 +23,8 @@ internal sealed record WorkshopItem
     [JsonPropertyName("child_items")] public WorkshopItem[]? ChildItems { get; init; }
     [JsonPropertyName("required_items")] public WorkshopItem[]? RequiredItems { get; init; }
     public WorkshopChild[]? Children { get; init; }
-    [JsonIgnore] public string? Description => !string.IsNullOrWhiteSpace(DetailDescription) ? DetailDescription
+    [JsonIgnore]
+    public string? Description => !string.IsNullOrWhiteSpace(DetailDescription) ? DetailDescription
         : !string.IsNullOrWhiteSpace(FileDescription) ? FileDescription : null;
     [JsonIgnore] public string Caption => $"{(FileType == 2 ? "合集" : "工坊物品")}  ·  {Id}";
     [JsonIgnore] public string Label => string.IsNullOrWhiteSpace(Title) ? Id : Title;
@@ -33,28 +33,24 @@ internal sealed record WorkshopItem
 }
 
 internal sealed record WorkshopChild([property: JsonPropertyName("publishedfileid")] string Id);
-internal sealed record DownloadRecord(string Id, string Title, string Status, string? Path, DateTimeOffset Time)
-{
+internal sealed record DownloadRecord(string Id, string Title, string Status, string? Path, DateTimeOffset Time) {
     public string? PreviewUrl { get; init; }
     [JsonIgnore] public bool IsCompleted => Status == "已完成";
     [JsonIgnore] public bool IsFailed => Status == "失败";
     public string DateText => Time.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
 }
-internal sealed record WorkshopDownloadGroup(WorkshopItem Source, WorkshopItem[] Files)
-{
+internal sealed record WorkshopDownloadGroup(WorkshopItem Source, WorkshopItem[] Files) {
     public string Label => $"{Source.Label}  ·  #{Source.Id}";
 }
 internal sealed record WorkshopSearch(WorkshopItem[] Items, int Total);
-internal sealed record TransferProgress(long Bytes, long? Total, string Title)
-{
+internal sealed record TransferProgress(long Bytes, long? Total, string Title) {
     public double Percent => Total is > 0 ? Math.Clamp(100d * Bytes / Total.Value, 0, 100) : 0;
     public string SizeText => Files.FormatSize(Bytes) +
         (Total is > 0 ? $" / {Files.FormatSize(Total.Value)}" : "");
     public string Text => $"{Title} · {SizeText}";
 }
 
-internal static class WorkshopService
-{
+internal static class WorkshopService {
     private sealed record Envelope(WorkshopResponse? Response);
     private sealed record WorkshopResponse([property: JsonPropertyName("publishedfiledetails")] WorkshopItem[]? Items, int Total);
     private const int GameId = 550;
@@ -66,8 +62,7 @@ internal static class WorkshopService
     public static string BrowserUrl(string id) => $"https://steamcommunity.com/sharedfiles/filedetails/?id={id}";
     public static string BrowserHome => $"https://steamcommunity.com/app/{GameId}/workshop/";
 
-    public static string? TryParseId(string? input)
-    {
+    public static string? TryParseId(string? input) {
         var value = input?.Trim();
         if (string.IsNullOrEmpty(value))
             return null;
@@ -85,8 +80,7 @@ internal static class WorkshopService
 
         if ((IsHost(uri, "steamcommunity.com") || IsHost(uri, "steampowered.com") || IsHost(uri, "l4d2ws.com")) &&
             (path.Equals("/sharedfiles/filedetails", StringComparison.OrdinalIgnoreCase) ||
-             path.Equals("/workshop/filedetails", StringComparison.OrdinalIgnoreCase)))
-        {
+             path.Equals("/workshop/filedetails", StringComparison.OrdinalIgnoreCase))) {
             var ids = uri.Query.TrimStart('?').Split('&').Where(part => part.StartsWith("id=", StringComparison.OrdinalIgnoreCase)).ToArray();
             return ids is [var id] ? CanonicalId(Uri.UnescapeDataString(id[3..])) : null;
         }
@@ -105,8 +99,7 @@ internal static class WorkshopService
             ? id.ToString(CultureInfo.InvariantCulture) : null;
 
     public static async Task<WorkshopSearch> SearchAsync(string line, int page, string search, string sort, string fileType,
-        string? tag, CancellationToken token)
-    {
+        string? tag, CancellationToken token) {
         var url = $"{BaseUrl(line)}/list?page={page}&q={Uri.EscapeDataString(search)}&sort={sort}&filetype={fileType}";
         if (!string.IsNullOrEmpty(tag))
             url += "&tags=" + Uri.EscapeDataString(tag);
@@ -115,29 +108,24 @@ internal static class WorkshopService
         return new(result?.Response?.Items ?? [], result?.Response?.Total ?? 0);
     }
 
-    public static async Task<WorkshopItem> DetailAsync(string line, string id, CancellationToken token)
-    {
+    public static async Task<WorkshopItem> DetailAsync(string line, string id, CancellationToken token) {
         var result = await Client.GetFromJsonAsync<Envelope>($"{BaseUrl(line)}/detail?id={id}&with_previews=1", StateStore.Json, token)
             .ConfigureAwait(false);
         return result?.Response?.Items?.FirstOrDefault(item => item.Id == id)
             ?? throw new InvalidDataException("找不到这个工坊物品。");
     }
 
-    public static async Task<WorkshopItem[]> GetDownloadsAsync(string line, WorkshopItem item, CancellationToken token)
-    {
+    public static async Task<WorkshopItem[]> GetDownloadsAsync(string line, WorkshopItem item, CancellationToken token) {
         var groups = await ResolveDownloadsAsync(line, [item], token).ConfigureAwait(false);
         return groups[0].Files.Length > 0 ? groups[0].Files
             : throw new InvalidDataException("服务没有返回可下载的 VPK，可在 Steam 工坊订阅此物品。");
     }
 
     public static async Task<WorkshopDownloadGroup[]> ResolveDownloadsAsync(string line, IReadOnlyList<WorkshopItem> sources,
-        CancellationToken token)
-    {
+        CancellationToken token) {
         var known = new Dictionary<string, WorkshopItem>(StringComparer.Ordinal);
-        foreach (var source in sources)
-        {
-            foreach (var item in (source.ChildItems ?? []).Concat(source.RequiredItems ?? []).Prepend(source))
-            {
+        foreach (var source in sources) {
+            foreach (var item in (source.ChildItems ?? []).Concat(source.RequiredItems ?? []).Prepend(source)) {
                 if (TryParseId(item.Id) is { } canonical && canonical == item.Id && (!known.TryGetValue(item.Id, out var other) ||
                     string.IsNullOrWhiteSpace(other.PreviewUrl)))
                     known[item.Id] = item;
@@ -148,27 +136,23 @@ internal static class WorkshopService
             .Where(id => TryParseId(id) is { } canonical && canonical == id).Distinct(StringComparer.Ordinal).ToArray();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
-        while (pending.Length > 0)
-        {
+        while (pending.Length > 0) {
             if (seen.Count + pending.Length > 1000)
                 throw new InvalidDataException("解析范围包含超过 1000 个工坊物品，请分批解析。");
 
             List<string> children = [];
-            foreach (var batch in pending.Chunk(100))
-            {
+            foreach (var batch in pending.Chunk(100)) {
                 foreach (var id in batch)
                     seen.Add(id);
                 using var response = await Client.PostAsJsonAsync($"{BaseUrl(line)}/parse", batch, StateStore.Json, token)
                     .ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
                 var details = await response.Content.ReadFromJsonAsync<WorkshopItem[]>(StateStore.Json, token).ConfigureAwait(false) ?? [];
-                foreach (var detail in details)
-                {
+                foreach (var detail in details) {
                     if (!batch.Contains(detail.Id, StringComparer.Ordinal))
                         continue;
                     known.TryGetValue(detail.Id, out var fallback);
-                    allItems[detail.Id] = detail with
-                    {
+                    allItems[detail.Id] = detail with {
                         Title = string.IsNullOrWhiteSpace(detail.Title) ? fallback?.Title ?? "" : detail.Title,
                         PreviewUrl = TryHttps(detail.PreviewUrl, out _) ? detail.PreviewUrl : fallback?.PreviewUrl,
                         FileName = string.IsNullOrWhiteSpace(detail.FileName) ? fallback?.FileName : detail.FileName,
@@ -183,13 +167,11 @@ internal static class WorkshopService
                 .Distinct(StringComparer.Ordinal).ToArray();
         }
 
-        return sources.Select(source =>
-        {
+        return sources.Select(source => {
             var items = new List<WorkshopItem>();
             var queued = new Queue<string>(RelatedIds(source).Prepend(source.Id));
             var visited = new HashSet<string>(StringComparer.Ordinal);
-            while (queued.TryDequeue(out var id))
-            {
+            while (queued.TryDequeue(out var id)) {
                 if (!visited.Add(id) || !allItems.TryGetValue(id, out var detail))
                     continue;
                 if (detail.Result == 1 && TryHttps(detail.FileUrl, out _))
@@ -207,8 +189,7 @@ internal static class WorkshopService
             .Concat((item.RequiredItems ?? []).Select(child => child.Id));
 
     public static async Task<string> DownloadAsync(string root, WorkshopItem item, bool writeMetadata,
-        IProgress<TransferProgress> progress, CancellationToken token)
-    {
+        IProgress<TransferProgress> progress, CancellationToken token) {
         if (TryParseId(item.Id) != item.Id || !TryHttps(item.FileUrl, out var url))
             throw new InvalidDataException("无效的工坊下载地址。");
 
@@ -226,17 +207,14 @@ internal static class WorkshopService
         progress.Report(new(0, length, item.Label));
         var temporary = Path.Combine(root, $".lytvpk-{Guid.NewGuid():N}.tmp");
         var metaTemporary = temporary + ".meta";
-        try
-        {
+        try {
             long received = 0;
             await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
-            await using (var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false))
-            {
+            await using (var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false)) {
                 var buffer = new byte[81920];
                 var last = 0L;
                 int read;
-                while ((read = await input.ReadAsync(buffer, token).AsTask().WaitAsync(TimeSpan.FromSeconds(45), token).ConfigureAwait(false)) > 0)
-                {
+                while ((read = await input.ReadAsync(buffer, token).AsTask().WaitAsync(TimeSpan.FromSeconds(45), token).ConfigureAwait(false)) > 0) {
                     await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
                     received += read;
                     if (Environment.TickCount64 - last < 200)
@@ -248,10 +226,8 @@ internal static class WorkshopService
             if (length.HasValue && received != length.Value)
                 throw new EndOfStreamException("工坊下载未完成。");
             VpkArchive.Open(temporary);
-            if (writeMetadata)
-            {
-                var metadata = new
-                {
+            if (writeMetadata) {
+                var metadata = new {
                     workshop_id = item.Id,
                     title = item.Title,
                     description = item.Description,
@@ -264,18 +240,13 @@ internal static class WorkshopService
             }
             token.ThrowIfCancellationRequested();
             File.Move(temporary, target);
-            if (writeMetadata)
-            {
-                try { File.Move(metaTemporary, metaTarget); }
-                catch
-                {
+            if (writeMetadata) {
+                try { File.Move(metaTemporary, metaTarget); } catch {
                     File.Delete(target);
                     throw;
                 }
             }
-        }
-        finally
-        {
+        } finally {
             if (File.Exists(temporary))
                 File.Delete(temporary);
             if (File.Exists(metaTemporary))
@@ -284,27 +255,22 @@ internal static class WorkshopService
         return target;
     }
 
-    public static async Task<Bitmap?> LoadPreviewAsync(string? url, int width, CancellationToken token)
-    {
+    public static async Task<Bitmap?> LoadPreviewAsync(string? url, int width, CancellationToken token) {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
         request.CancelAfter(TimeSpan.FromSeconds(15));
-        try
-        {
+        try {
             var bytes = await PreviewAsync(url, request.Token).ConfigureAwait(false);
             if (bytes is null || request.IsCancellationRequested)
                 return null;
             using var input = new MemoryStream(bytes);
             return width > 0 ? Bitmap.DecodeToWidth(input, width) : new Bitmap(input);
-        }
-        catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or
-                                           IOException or InvalidOperationException or ArgumentException)
-        {
+        } catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or
+                                             IOException or InvalidOperationException or ArgumentException) {
             return null;
         }
     }
 
-    private static async Task<byte[]?> PreviewAsync(string? value, CancellationToken token)
-    {
+    private static async Task<byte[]?> PreviewAsync(string? value, CancellationToken token) {
         const int maxLength = 5 * 1024 * 1024;
         if (!TryHttps(value, out var url))
             return null;
@@ -316,8 +282,7 @@ internal static class WorkshopService
         using var buffer = new MemoryStream();
         var chunk = new byte[16384];
         int count;
-        while ((count = await input.ReadAsync(chunk, token).ConfigureAwait(false)) > 0)
-        {
+        while ((count = await input.ReadAsync(chunk, token).ConfigureAwait(false)) > 0) {
             if (buffer.Length + count > maxLength)
                 return null;
             buffer.Write(chunk, 0, count);
@@ -325,10 +290,8 @@ internal static class WorkshopService
         return buffer.ToArray();
     }
 
-    internal static bool TryHttps(string? value, out Uri uri)
-    {
-        if (Uri.TryCreate(value, UriKind.Absolute, out var parsed) && parsed.Scheme == "https" && parsed.UserInfo.Length == 0)
-        {
+    internal static bool TryHttps(string? value, out Uri uri) {
+        if (Uri.TryCreate(value, UriKind.Absolute, out var parsed) && parsed.Scheme == "https" && parsed.UserInfo.Length == 0) {
             uri = parsed;
             return true;
         }
