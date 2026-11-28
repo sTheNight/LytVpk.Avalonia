@@ -177,9 +177,14 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
     [RelayCommand]
     private Task LaunchGameAsync() => OpenAsync("steam://run/550");
 
-    internal Task OpenAsync(string target) => RunAsync("正在打开…", _ => {
-        Desktop.OpenExternal(target);
-        SetStatus("已发送打开请求。");
+    internal Task OpenAsync(string target) {
+        try {
+            Desktop.OpenExternal(target);
+            if (!Busy)
+                SetStatus("已发送打开请求。");
+        } catch (Exception exception) when (exception is Win32Exception or IOException or InvalidOperationException or ArgumentException) {
+            Desktop.ShowNotification(DesktopNotificationType.Error, "无法打开目标", exception.Message);
+        }
         return Task.CompletedTask;
-    });
+    }
 }

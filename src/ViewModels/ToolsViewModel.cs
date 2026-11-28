@@ -6,10 +6,17 @@ namespace LytVpk.Avalonia.ViewModels;
 
 internal sealed partial class ToolsViewModel(WorkspaceViewModel workspace) : ObservableObject {
     [RelayCommand]
-    private Task ConflictsAsync() => workspace.RunAsync("正在运行资源冲突…", async token => {
-        workspace.RequireAddons();
-        var report = await Task.Run(() => LibraryTools.FindConflicts(workspace.Mods.Items, token), token);
-        workspace.SetStatus("资源冲突完成。");
+    private async Task ConflictsAsync() {
+        ModConflictReport? report = null;
+        await workspace.RunAsync("正在运行资源冲突…", async token => {
+            workspace.RequireAddons();
+            report = await Task.Run(() => LibraryTools.FindConflicts(workspace.Mods.Items, token), token);
+            workspace.SetStatus("资源冲突完成。");
+        });
+
+        if (report is null)
+            return;
+
         if (report.Conflicts.Count == 0) {
             await workspace.Desktop.ShowAsync("资源冲突", $"已检查 {report.CheckedCount} 个启用的 Mod，未发现同路径资源。");
             return;
@@ -17,7 +24,7 @@ internal sealed partial class ToolsViewModel(WorkspaceViewModel workspace) : Obs
 
         using var viewModel = new ConflictResultsViewModel(report, workspace);
         await workspace.Desktop.ShowConflictsAsync(viewModel);
-    });
+    }
 
     [RelayCommand]
     private Task CheckAsync() => ReportAsync("VPK 完整性检查", token =>

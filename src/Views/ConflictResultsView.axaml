@@ -1,6 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:svc="using:LytVpk.Avalonia.Services"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              xmlns:views="using:LytVpk.Avalonia.Views"
              x:Class="LytVpk.Avalonia.Views.ConflictResultsView"
@@ -13,18 +12,24 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="6" />
         </Style>
-        <Style Selector="Button.conflictModRow">
+        <Style Selector="ListBox.conflictMods ListBoxItem" x:DataType="vm:ConflictModEntry">
+            <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="Button.subtleDetail">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6" />
             <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="10,7" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
         </Style>
-        <Style Selector="Button.conflictModRow:pointerover /template/ ContentPresenter">
+        <Style Selector="Button.subtleDetail:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -47,7 +52,7 @@
                 <StackPanel Margin="24,0,24,18" Spacing="10">
                     <ItemsControl ItemsSource="{Binding Results}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="svc:ModConflictEntry">
+                            <DataTemplate x:DataType="vm:ConflictRow">
                                 <Border Classes="fluentGroup" Margin="0,0,0,10">
                                     <StackPanel>
                                         <Grid Margin="14,10" ColumnDefinitions="Auto,*" ColumnSpacing="8">
@@ -58,39 +63,40 @@
                                                                  TextWrapping="Wrap" VerticalAlignment="Center" />
                                         </Grid>
                                         <Separator Margin="0" />
-                                        <ItemsControl ItemsSource="{Binding Mods}" Margin="6,6">
-                                            <ItemsControl.ItemTemplate>
-                                                <DataTemplate x:DataType="svc:ModItem">
-                                                    <Button Classes="conflictModRow"
-                                                            Command="{Binding #ConflictsRoot.((vm:ConflictResultsViewModel)DataContext).OpenModDetailCommand}"
-                                                            CommandParameter="{Binding}"
-                                                            ToolTip.Tip="点击查看 Mod 详情">
-                                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
-                                                            <Border Background="{DynamicResource TintBrush}" CornerRadius="5"
-                                                                    Width="28" Height="28" VerticalAlignment="Center">
-                                                                <LucideIcon Kind="Package" Size="14"
-                                                                            Foreground="{DynamicResource AccentTextBrush}" />
-                                                            </Border>
-                                                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Medium"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock Text="{Binding Name}" Classes="secondary" FontSize="12"
-                                                                           TextTrimming="CharacterEllipsis" />
-                                                            </StackPanel>
-                                                            <Border Grid.Column="2" Classes="statusBadge"
-                                                                    Classes.positive="{Binding IsEnabled}"
-                                                                    Classes.negative="{Binding IsDisabled}"
-                                                                    VerticalAlignment="Center">
-                                                                <TextBlock Text="{Binding StatusLabel}" />
-                                                            </Border>
-                                                            <LucideIcon Grid.Column="3" Kind="ArrowRight" Size="14"
-                                                                        Foreground="{DynamicResource MutedBrush}"
-                                                                        VerticalAlignment="Center" />
-                                                        </Grid>
-                                                    </Button>
+                                        <ListBox Classes="conflictMods" ItemsSource="{Binding Mods}"
+                                                 SelectionMode="Multiple,Toggle" Background="Transparent"
+                                                 BorderThickness="0" Padding="4"
+                                                 AutomationProperties.Name="冲突模组列表">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ConflictModEntry">
+                                                    <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                                        <Border Background="{DynamicResource TintBrush}" CornerRadius="5"
+                                                                Width="28" Height="28" VerticalAlignment="Center">
+                                                            <LucideIcon Kind="Package" Size="14"
+                                                                        Foreground="{DynamicResource AccentTextBrush}" />
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Item.Title}" FontSize="13" FontWeight="Medium"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Item.Name}" Classes="secondary" FontSize="12"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                        <Border Grid.Column="2" Classes="statusBadge"
+                                                                Classes.positive="{Binding Item.IsEnabled}"
+                                                                Classes.negative="{Binding Item.IsDisabled}"
+                                                                VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Item.StatusLabel}" />
+                                                        </Border>
+                                                        <Button Grid.Column="3" Classes="subtleDetail"
+                                                                Command="{Binding #ConflictsRoot.((vm:ConflictResultsViewModel)DataContext).OpenModDetailCommand}"
+                                                                CommandParameter="{Binding}"
+                                                                ToolTip.Tip="查看详情" AutomationProperties.Name="查看详情">
+                                                            <LucideIcon Kind="Info" Size="14" />
+                                                        </Button>
+                                                    </Grid>
                                                 </DataTemplate>
-                                            </ItemsControl.ItemTemplate>
-                                        </ItemsControl>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
                                     </StackPanel>
                                 </Border>
                             </DataTemplate>
@@ -112,8 +118,12 @@
             <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
                     BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
                     Padding="24,16">
-                <Button x:Name="CloseButton" Content="关闭" Classes="accent dialogAction"
-                        HorizontalAlignment="Right" IsDefault="True" Click="OnCloseClick" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                    <Button IsVisible="{Binding CanDisableSelected}" Content="{Binding DisableSelectedLabel}"
+                            Command="{Binding DisableSelectedCommand}" ToolTip.Tip="将所选本地 Mod 移至禁用目录" />
+                    <Button x:Name="CloseButton" Content="关闭" Classes="accent dialogAction"
+                            IsDefault="True" Click="OnCloseClick" />
+                </StackPanel>
             </Border>
         </Grid>
 
