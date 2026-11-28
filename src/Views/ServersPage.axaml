@@ -3,121 +3,132 @@
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              xmlns:svc="using:LytVpk.Avalonia.Services"
              x:Class="LytVpk.Avalonia.Views.ServersPage" x:DataType="vm:ServersViewModel" x:Name="ServersView">
-    <Grid Margin="28,24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Text="收藏服务器" Classes="pageTitle" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
-                <Button Content="IP 直连" Command="{Binding DirectCommand}" />
-                <Button Content="添加服务器" Classes="accent" Command="{Binding AddCommand}" />
-            </StackPanel>
-        </Grid>
-        <Border Grid.Row="1" Classes="card" Padding="12">
-            <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
-                <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding !Empty}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <LucideIcon Kind="RefreshCw" Size="15" />
-                        <TextBlock Text="刷新状态" />
+    <Grid RowDefinitions="*,Auto">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+            <StackPanel Margin="28,24,28,18" Spacing="16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Text="收藏服务器" Classes="pageTitle" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
+                        <Button Content="IP 直连" Command="{Binding DirectCommand}" />
+                        <Button Content="添加服务器" Classes="accent" Command="{Binding AddCommand}" />
                     </StackPanel>
-                </Button>
-                <Button>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="导入与导出" />
-                        <LucideIcon Kind="ChevronDown" Size="14" />
-                    </StackPanel>
-                    <Button.Flyout>
-                        <MenuFlyout>
-                            <MenuItem Header="从 JSON 文件导入" Command="{Binding ImportCommand}" />
-                            <MenuItem Header="从剪贴板导入" Command="{Binding PasteCommand}" />
-                            <MenuItem Header="导出到 JSON 文件" Command="{Binding ExportCommand}" />
-                            <MenuItem Header="复制为 JSON" Command="{Binding CopyCommand}" />
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-                <Button>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="最近连接" />
-                        <LucideIcon Kind="ChevronDown" Size="14" />
-                    </StackPanel>
-                    <Button.Flyout>
-                        <Flyout>
-                            <StackPanel Spacing="8" MinWidth="240" MaxWidth="320">
-                                <TextBlock Text="最近连接" FontWeight="SemiBold" />
-                                <ItemsControl ItemsSource="{Binding Recent}" IsVisible="{Binding HasRecent}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="svc:RecentlyConnected">
-                                            <Button Command="{Binding #ServersView.((vm:ServersViewModel)DataContext).ConnectRecentCommand}"
-                                                    CommandParameter="{Binding}" HorizontalAlignment="Stretch"
-                                                    HorizontalContentAlignment="Left" Padding="10,7" Margin="0,0,0,4">
-                                                <StackPanel Spacing="2">
-                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding Address}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock IsVisible="{Binding !HasRecent}" Text="暂无最近连接记录。" Classes="secondary" Margin="0,2" />
+                </Grid>
+                <Border Classes="card" Padding="12">
+                    <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
+                        <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding !Empty}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon Kind="RefreshCw" Size="15" />
+                                <TextBlock Text="刷新状态" />
                             </StackPanel>
-                        </Flyout>
-                    </Button.Flyout>
-                </Button>
-            </FlexPanel>
-        </Border>
-        <Border Grid.Row="2" Classes="card" ClipToBounds="True">
-            <Grid RowDefinitions="Auto,*">
-                <Border Background="{DynamicResource ShellBrush}" Padding="16,10"
-                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="*,180,104" ColumnSpacing="14">
-                        <TextBlock Text="服务器" Classes="secondary" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="1" Text="当前地图" Classes="secondary" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="2" Text="在线人数" Classes="secondary" FontWeight="SemiBold" />
+                        </Button>
+                        <Button>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="导入与导出" />
+                                <LucideIcon Kind="ChevronDown" Size="14" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem Header="从 JSON 文件导入" Command="{Binding ImportCommand}" />
+                                    <MenuItem Header="从剪贴板导入" Command="{Binding PasteCommand}" />
+                                    <MenuItem Header="导出到 JSON 文件" Command="{Binding ExportCommand}" />
+                                    <MenuItem Header="复制为 JSON" Command="{Binding CopyCommand}" />
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                        <Button>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="最近连接" />
+                                <LucideIcon Kind="ChevronDown" Size="14" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <Flyout>
+                                    <StackPanel Spacing="8" MinWidth="240" MaxWidth="320">
+                                        <TextBlock Text="最近连接" FontWeight="SemiBold" />
+                                        <ItemsControl ItemsSource="{Binding Recent}" IsVisible="{Binding HasRecent}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="svc:RecentlyConnected">
+                                                    <Button Command="{Binding #ServersView.((vm:ServersViewModel)DataContext).ConnectRecentCommand}"
+                                                            CommandParameter="{Binding}" HorizontalAlignment="Stretch"
+                                                            HorizontalContentAlignment="Left" Padding="10,7" Margin="0,0,0,4">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                            <TextBlock Text="{Binding Address}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                                        </StackPanel>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock IsVisible="{Binding !HasRecent}" Text="暂无最近连接记录。" Classes="secondary" Margin="0,2" />
+                                    </StackPanel>
+                                </Flyout>
+                            </Button.Flyout>
+                        </Button>
+                    </FlexPanel>
+                </Border>
+                <Border Classes="card" ClipToBounds="True" MinHeight="220">
+                    <Grid RowDefinitions="Auto,*">
+                        <Border Background="{DynamicResource ShellBrush}" Padding="16,10"
+                                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="*,180,104" ColumnSpacing="14">
+                                <TextBlock Text="服务器" Classes="secondary" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="1" Text="当前地图" Classes="secondary" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Text="在线人数" Classes="secondary" FontWeight="SemiBold" />
+                            </Grid>
+                        </Border>
+                        <ListBox Grid.Row="1" ItemsSource="{Binding Servers}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                                 Background="Transparent" BorderThickness="0" Padding="5"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 AutomationProperties.Name="收藏服务器列表">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ServerRow">
+                                    <Grid ColumnDefinitions="*,180,104" ColumnSpacing="14" Margin="3,5" ToolTip.Tip="{Binding Hint}">
+                                        <Grid ColumnDefinitions="34,*" ColumnSpacing="10">
+                                            <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="34" Height="34">
+                                                <LucideIcon Kind="Server" Foreground="{DynamicResource AccentTextBrush}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Address}" Classes="secondary" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Grid.Column="1" Text="{Binding Map}" Classes="secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                        <Border Grid.Column="2" Classes="statusBadge" Classes.positive="{Binding IsOnline}"
+                                                Classes.negative="{Binding HasError}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Status}" />
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Grid.Row="1" IsVisible="{Binding Empty}" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    Spacing="7" Margin="16,40" MaxWidth="310">
+                            <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
+                                    HorizontalAlignment="Center" Margin="0,0,0,6">
+                                <LucideIcon Kind="Server" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
+                            </Border>
+                            <TextBlock Text="尚未收藏服务器" Classes="sectionTitle" TextAlignment="Center" />
+                            <TextBlock Text="添加 IP 地址或域名，就可以在这里快速连接。" Classes="secondary"
+                                       TextAlignment="Center" TextWrapping="Wrap" />
+                        </StackPanel>
                     </Grid>
                 </Border>
-                <ListBox Grid.Row="1" ItemsSource="{Binding Servers}" SelectedItem="{Binding Selected, Mode=TwoWay}"
-                         Background="Transparent" BorderThickness="0" Padding="5" AutomationProperties.Name="收藏服务器列表">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ServerRow">
-                            <Grid ColumnDefinitions="*,180,104" ColumnSpacing="14" Margin="3,5" ToolTip.Tip="{Binding Hint}">
-                                <Grid ColumnDefinitions="34,*" ColumnSpacing="10">
-                                    <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="34" Height="34">
-                                        <LucideIcon Kind="Server" Foreground="{DynamicResource AccentTextBrush}" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Address}" Classes="secondary" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock Grid.Column="1" Text="{Binding Map}" Classes="secondary" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                <Border Grid.Column="2" Classes="statusBadge" Classes.positive="{Binding IsOnline}"
-                                        Classes.negative="{Binding HasError}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                    <TextBlock Text="{Binding Status}" />
-                                </Border>
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <StackPanel Grid.Row="1" IsVisible="{Binding Empty}" VerticalAlignment="Center" HorizontalAlignment="Center"
-                            Spacing="7" Margin="16" MaxWidth="310">
-                    <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
-                            HorizontalAlignment="Center" Margin="0,0,0,6">
-                        <LucideIcon Kind="Server" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
-                    </Border>
-                    <TextBlock Text="尚未收藏服务器" Classes="sectionTitle" TextAlignment="Center" />
-                    <TextBlock Text="添加 IP 地址或域名，就可以在这里快速连接。" Classes="secondary"
-                               TextAlignment="Center" TextWrapping="Wrap" />
-                </StackPanel>
-            </Grid>
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
+                Padding="28,12">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="7" IsEnabled="{Binding HasSelection}">
+                <Button Content="编辑" Command="{Binding EditSelectedCommand}" />
+                <Button Content="移除" Command="{Binding RemoveCommand}" />
+                <Button Content="玩家列表" Command="{Binding PlayersCommand}" />
+                <Button Classes="accent" Command="{Binding ConnectCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="Play" Size="14" />
+                        <TextBlock Text="连接" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Border>
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="7" IsEnabled="{Binding HasSelection}">
-            <Button Content="编辑" Command="{Binding EditSelectedCommand}" />
-            <Button Content="移除" Command="{Binding RemoveCommand}" />
-            <Button Content="玩家列表" Command="{Binding PlayersCommand}" />
-            <Button Classes="accent" Command="{Binding ConnectCommand}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <LucideIcon Kind="Play" Size="14" />
-                    <TextBlock Text="连接" />
-                </StackPanel>
-            </Button>
-        </StackPanel>
     </Grid>
 </UserControl>

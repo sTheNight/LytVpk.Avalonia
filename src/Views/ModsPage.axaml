@@ -40,201 +40,215 @@
             <Setter Property="CornerRadius" Value="8" />
         </Style>
     </UserControl.Styles>
-    <Grid Margin="28,24" RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="17" DragDrop.AllowDrop="True">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Text="Mod 管理" Classes="pageTitle" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="重新扫描 · F5">
-                    <StackPanel Orientation="Horizontal" Spacing="7">
-                        <LucideIcon Kind="RefreshCw" />
-                        <TextBlock Text="刷新" />
-                    </StackPanel>
-                </Button>
-                <Button Classes="accent" Command="{Binding ImportCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="导入 VPK、ZIP、RAR 或 7z">
-                    <StackPanel Orientation="Horizontal" Spacing="7">
-                        <LucideIcon Kind="Download" />
-                        <TextBlock Text="导入 Mod" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-        </Grid>
-        <Border Grid.Row="1" Classes="card" Padding="15">
-            <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="10">
-                <Grid Flex.Basis="340" Flex.Grow="1" ColumnDefinitions="44,*" ColumnSpacing="12">
-                    <Border Background="{DynamicResource TintBrush}" CornerRadius="7" Height="44">
-                        <LucideIcon Kind="FolderOpen" Foreground="{DynamicResource AccentTextBrush}" Size="22" />
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                        <TextBlock Text="当前 addons 目录" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding Folder}" ToolTip.Tip="{Binding Folder}" Classes="secondary"
-                                   TextTrimming="CharacterEllipsis" />
+    <Grid RowDefinitions="*,Auto" DragDrop.AllowDrop="True">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+            <StackPanel Margin="28,24,28,18" Spacing="16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Text="Mod 管理" Classes="pageTitle" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="重新扫描 · F5">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <LucideIcon Kind="RefreshCw" />
+                                <TextBlock Text="刷新" />
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="accent" Command="{Binding ImportCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="导入 VPK、ZIP、RAR 或 7z">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <LucideIcon Kind="Download" />
+                                <TextBlock Text="导入 Mod" />
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Grid>
-                <StackPanel Orientation="Horizontal" Spacing="6" Flex.Shrink="0">
-                    <Button Content="自动查找" Command="{Binding DetectCommand}" />
-                    <Button Content="选择目录" Command="{Binding PickFolderCommand}" />
-                    <ComboBox PlaceholderText="最近" ItemsSource="{Binding Recent}" SelectedItem="{Binding RecentChoice, Mode=TwoWay}"
-                              AutomationProperties.Name="最近使用的目录">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate x:DataType="svc:DirectoryEntry"><TextBlock Text="{Binding Path}" /></DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
-            </FlexPanel>
-        </Border>
-        <FlexPanel Grid.Row="2" Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="8">
-            <TextBox x:Name="SearchBox" MinHeight="36" Flex.Basis="230" Flex.Grow="1" PlaceholderText="搜索名称、文件或标签" Text="{Binding Search, Mode=TwoWay}"
-                     AutomationProperties.Name="搜索 Mod" />
-            <StackPanel Orientation="Horizontal" Spacing="8" Flex.Shrink="0">
-                <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding LocationIndex, Mode=TwoWay}"
-                          AutomationProperties.Name="按位置筛选">
-                    <ComboBoxItem Content="全部位置" />
-                    <ComboBoxItem Content="本地" />
-                    <ComboBoxItem Content="创意工坊" />
-                    <ComboBoxItem Content="禁用目录" />
-                </ComboBox>
-                <ComboBox Width="120" MinHeight="36" VerticalAlignment="Center" ItemsSource="{Binding Categories}"
-                          SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" AutomationProperties.Name="按类型筛选">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="x:String">
-                            <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
-                </ComboBox>
-                <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
-                          AutomationProperties.Name="排序">
-                    <ComboBoxItem Content="名称排序" />
-                    <ComboBoxItem Content="最近修改" />
-                    <ComboBoxItem Content="大小排序" />
-                </ComboBox>
-                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource StrokeBrush}"
-                        BorderThickness="1" CornerRadius="6" VerticalAlignment="Center">
-                    <TabStrip SelectedIndex="{Binding ViewIndex, Mode=TwoWay}" AutomationProperties.Name="显示方式">
-                        <TabStripItem ToolTip.Tip="列表视图" AutomationProperties.Name="列表视图" Padding="9,3">
-                            <LucideIcon Kind="List" />
-                        </TabStripItem>
-                        <TabStripItem ToolTip.Tip="卡片视图" AutomationProperties.Name="卡片视图" Padding="9,3">
-                            <LucideIcon Kind="LayoutGrid" />
-                        </TabStripItem>
-                    </TabStrip>
+                <Border Classes="card" Padding="15">
+                    <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="10">
+                        <Grid Flex.Basis="340" Flex.Grow="1" ColumnDefinitions="44,*" ColumnSpacing="12">
+                            <Border Background="{DynamicResource TintBrush}" CornerRadius="7" Height="44">
+                                <LucideIcon Kind="FolderOpen" Foreground="{DynamicResource AccentTextBrush}" Size="22" />
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                                <TextBlock Text="当前 addons 目录" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding Folder}" ToolTip.Tip="{Binding Folder}" Classes="secondary"
+                                           TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Flex.Shrink="0">
+                            <Button Content="自动查找" Command="{Binding DetectCommand}" />
+                            <Button Content="选择目录" Command="{Binding PickFolderCommand}" />
+                            <ComboBox PlaceholderText="最近" ItemsSource="{Binding Recent}" SelectedItem="{Binding RecentChoice, Mode=TwoWay}"
+                                      AutomationProperties.Name="最近使用的目录">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="svc:DirectoryEntry"><TextBlock Text="{Binding Path}" /></DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                        </StackPanel>
+                    </FlexPanel>
                 </Border>
-            </StackPanel>
-        </FlexPanel>
-        <Border Classes="card" ClipToBounds="True" DragDrop.AllowDrop="True" Grid.Row="3">
-            <Grid RowDefinitions="Auto,*">
-                <Border IsVisible="{Binding List}" Background="{DynamicResource ShellBrush}" Padding="16,10"
-                        BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
-                    <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10">
-                        <TextBlock Text="名称" Classes="secondary" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="1" Text="类型" Classes="secondary" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="2" Text="状态" Classes="secondary" FontWeight="SemiBold" />
-                        <TextBlock Grid.Column="3" Text="大小" Classes="secondary" FontWeight="SemiBold" />
+                <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="8">
+                    <TextBox x:Name="SearchBox" MinHeight="36" Flex.Basis="230" Flex.Grow="1" PlaceholderText="搜索名称、文件或标签" Text="{Binding Search, Mode=TwoWay}"
+                             AutomationProperties.Name="搜索 Mod" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" Flex.Shrink="0">
+                        <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding LocationIndex, Mode=TwoWay}"
+                                  AutomationProperties.Name="按位置筛选">
+                            <ComboBoxItem Content="全部位置" />
+                            <ComboBoxItem Content="本地" />
+                            <ComboBoxItem Content="创意工坊" />
+                            <ComboBoxItem Content="禁用目录" />
+                        </ComboBox>
+                        <ComboBox Width="120" MinHeight="36" VerticalAlignment="Center" ItemsSource="{Binding Categories}"
+                                  SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" AutomationProperties.Name="按类型筛选">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="x:String">
+                                    <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                        <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
+                                  AutomationProperties.Name="排序">
+                            <ComboBoxItem Content="名称排序" />
+                            <ComboBoxItem Content="最近修改" />
+                            <ComboBoxItem Content="大小排序" />
+                        </ComboBox>
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                                BorderThickness="1" CornerRadius="6" VerticalAlignment="Center">
+                            <TabStrip SelectedIndex="{Binding ViewIndex, Mode=TwoWay}" AutomationProperties.Name="显示方式">
+                                <TabStripItem ToolTip.Tip="列表视图" AutomationProperties.Name="列表视图" Padding="9,3">
+                                    <LucideIcon Kind="List" />
+                                </TabStripItem>
+                                <TabStripItem ToolTip.Tip="卡片视图" AutomationProperties.Name="卡片视图" Padding="9,3">
+                                    <LucideIcon Kind="LayoutGrid" />
+                                </TabStripItem>
+                            </TabStrip>
+                        </Border>
+                    </StackPanel>
+                </FlexPanel>
+                <Border Classes="card" ClipToBounds="True" DragDrop.AllowDrop="True" MinHeight="220">
+                    <Grid RowDefinitions="Auto,*">
+                        <Border IsVisible="{Binding List}" Background="{DynamicResource ShellBrush}" Padding="16,10"
+                                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+                            <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10">
+                                <TextBlock Text="名称" Classes="secondary" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="1" Text="类型" Classes="secondary" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="2" Text="状态" Classes="secondary" FontWeight="SemiBold" />
+                                <TextBlock Grid.Column="3" Text="大小" Classes="secondary" FontWeight="SemiBold" />
+                            </Grid>
+                        </Border>
+                        <ListBox Grid.Row="1" Classes="modItems reveal" Classes.shown="{Binding List}" IsVisible="{Binding List}"
+                                 Background="Transparent" BorderThickness="0" Padding="4,3"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
+                                 SelectionMode="Multiple" AutomationProperties.Name="Mod 列表">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="svc:ModItem">
+                                    <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10" Margin="3,4">
+                                        <Grid ColumnDefinitions="34,*" ColumnSpacing="9">
+                                            <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="34" Height="34">
+                                                <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Name}" Classes="secondary" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Grid.Column="1" Text="{Binding Category}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   ToolTip.Tip="{Binding Category}" />
+                                        <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}"
+                                                        VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding SizeText}" VerticalAlignment="Center" Classes="secondary" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <ListBox Grid.Row="1" Classes="modItems modCards reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}"
+                                 Background="Transparent" BorderThickness="0" Padding="12"
+                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
+                                 SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="10" LineSpacing="10" />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="svc:ModItem">
+                                    <Border Width="216" Classes="card" Background="Transparent" Padding="12">
+                                        <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                                <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="32" Height="32">
+                                                    <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" Size="16" />
+                                                </Border>
+                                                <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}"
+                                                                HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <StackPanel Grid.Row="1" Spacing="3">
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" MaxLines="2" MinHeight="38"
+                                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                                <TextBlock Text="{Binding Name}" Classes="secondary" FontSize="12"
+                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="2" Spacing="8">
+                                                <Separator Margin="0" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <TextBlock Text="{Binding Category}" Classes="secondary" FontSize="12"
+                                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Category}" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding SizeText}" Classes="secondary" FontSize="12" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Grid.Row="1" IsVisible="{Binding Empty}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                    Spacing="7" Margin="16,40" MaxWidth="310">
+                            <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
+                                    HorizontalAlignment="Center" Margin="0,0,0,6">
+                                <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
+                            </Border>
+                            <TextBlock Text="{Binding EmptyTitle}" Classes="sectionTitle" TextAlignment="Center" />
+                            <TextBlock Text="{Binding EmptyText}"
+                                       Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
+                        </StackPanel>
                     </Grid>
                 </Border>
-                <ListBox Grid.Row="1" Classes="modItems reveal" Classes.shown="{Binding List}" IsVisible="{Binding List}" Background="Transparent" BorderThickness="0" Padding="4,3"
-                         ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
-                         SelectionMode="Multiple" AutomationProperties.Name="Mod 列表">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="svc:ModItem">
-                            <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10" Margin="3,4">
-                                <Grid ColumnDefinitions="34,*" ColumnSpacing="9">
-                                    <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="34" Height="34">
-                                        <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Name}" Classes="secondary" TextTrimming="CharacterEllipsis" />
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock Grid.Column="1" Text="{Binding Category}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                           ToolTip.Tip="{Binding Category}" />
-                                <ContentControl Grid.Column="2" Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}"
-                                                VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="3" Text="{Binding SizeText}" VerticalAlignment="Center" Classes="secondary" />
-                            </Grid>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <ListBox Grid.Row="1" Classes="modItems modCards reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}" Background="Transparent" BorderThickness="0" Padding="12"
-                         ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
-                         SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片">
-                    <ListBox.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel ItemSpacing="10" LineSpacing="10" />
-                        </ItemsPanelTemplate>
-                    </ListBox.ItemsPanel>
-                    <ListBox.ItemTemplate>
-                        <DataTemplate x:DataType="svc:ModItem">
-                            <Border Width="216" Classes="card" Background="Transparent" Padding="12">
-                                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                                        <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="32" Height="32">
-                                            <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" Size="16" />
-                                        </Border>
-                                        <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}"
-                                                        HorizontalAlignment="Right" VerticalAlignment="Center" />
-                                    </Grid>
-                                    <StackPanel Grid.Row="1" Spacing="3">
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" MaxLines="2" MinHeight="38"
-                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                                        <TextBlock Text="{Binding Name}" Classes="secondary" FontSize="12"
-                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Row="2" Spacing="8">
-                                        <Separator Margin="0" />
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <TextBlock Text="{Binding Category}" Classes="secondary" FontSize="12"
-                                                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Category}" />
-                                            <TextBlock Grid.Column="1" Text="{Binding SizeText}" Classes="secondary" FontSize="12" />
-                                        </Grid>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <StackPanel Grid.Row="1" IsVisible="{Binding Empty}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                            Spacing="7" Margin="16" MaxWidth="310">
-                    <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
-                            HorizontalAlignment="Center" Margin="0,0,0,6">
-                        <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
-                    </Border>
-                    <TextBlock Text="{Binding EmptyTitle}" Classes="sectionTitle" TextAlignment="Center" />
-                    <TextBlock Text="{Binding EmptyText}"
-                               Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
+            </StackPanel>
+        </ScrollViewer>
+        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
+                Padding="28,12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <TextBlock Text="{Binding Status}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                    <Button Command="{Binding ShowDetailCommand}" ToolTip.Tip="查看单个 Mod 的详情">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <LucideIcon Kind="Info" Size="15" />
+                            <TextBlock Text="详情" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="启用" Command="{Binding EnableCommand}" IsVisible="{Binding CanEnable}" />
+                    <Button Content="禁用" Command="{Binding DisableCommand}" IsVisible="{Binding CanDisable}" />
+                    <Button IsEnabled="{Binding HasSelection}">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="更多" />
+                            <LucideIcon Kind="ChevronDown" Size="14" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <MenuFlyout>
+                                <MenuItem Header="导出 ZIP" Command="{Binding ExportCommand}" />
+                                <MenuItem Header="移到本地" Command="{Binding MoveWorkshopCommand}" IsVisible="{Binding ShowMove}" />
+                                <MenuItem Header="在 Steam 工坊查看" Command="{Binding ViewWorkshopCommand}" IsVisible="{Binding ShowWorkshop}" />
+                                <MenuItem Header="打开所在目录" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding HasDetail}" />
+                                <MenuItem Header="重命名" Command="{Binding RenameCommand}" IsEnabled="{Binding CanRename}" />
+                                <MenuItem Header="修改标签" Command="{Binding TagCommand}" IsEnabled="{Binding CanEdit}" />
+                                <MenuItem Header="切换隐藏状态" Command="{Binding ToggleHiddenCommand}" IsEnabled="{Binding CanEdit}" />
+                                <MenuItem Header="移到回收站" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
+                            </MenuFlyout>
+                        </Button.Flyout>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
-        <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-            <TextBlock Text="{Binding Status}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                <Button Command="{Binding ShowDetailCommand}" ToolTip.Tip="查看单个 Mod 的详情">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <LucideIcon Kind="Info" Size="15" />
-                        <TextBlock Text="详情" />
-                    </StackPanel>
-                </Button>
-                <Button Content="启用" Command="{Binding EnableCommand}" IsVisible="{Binding CanEnable}" />
-                <Button Content="禁用" Command="{Binding DisableCommand}" IsVisible="{Binding CanDisable}" />
-                <Button IsEnabled="{Binding HasSelection}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="更多" />
-                        <LucideIcon Kind="ChevronDown" Size="14" />
-                    </StackPanel>
-                    <Button.Flyout>
-                        <MenuFlyout>
-                            <MenuItem Header="导出 ZIP" Command="{Binding ExportCommand}" />
-                            <MenuItem Header="移到本地" Command="{Binding MoveWorkshopCommand}" IsVisible="{Binding ShowMove}" />
-                            <MenuItem Header="在 Steam 工坊查看" Command="{Binding ViewWorkshopCommand}" IsVisible="{Binding ShowWorkshop}" />
-                            <MenuItem Header="打开所在目录" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding HasDetail}" />
-                            <MenuItem Header="重命名" Command="{Binding RenameCommand}" IsEnabled="{Binding CanRename}" />
-                            <MenuItem Header="修改标签" Command="{Binding TagCommand}" IsEnabled="{Binding CanEdit}" />
-                            <MenuItem Header="切换隐藏状态" Command="{Binding ToggleHiddenCommand}" IsEnabled="{Binding CanEdit}" />
-                            <MenuItem Header="移到回收站" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-            </StackPanel>
-        </Grid>
     </Grid>
 </UserControl>

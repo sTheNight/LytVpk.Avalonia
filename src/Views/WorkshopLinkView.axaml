@@ -4,7 +4,7 @@
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              xmlns:controls="using:LytVpk.Avalonia.Controls"
              x:Class="LytVpk.Avalonia.Views.WorkshopLinkView" x:DataType="vm:DownloadsViewModel" x:Name="LinkView">
-    <Grid RowDefinitions="Auto,*" RowSpacing="12" Margin="0,12,0,0">
+    <StackPanel Spacing="12" Margin="0,12,0,0">
         <Border Classes="card" Padding="14">
             <StackPanel Spacing="8">
                 <TextBlock Text="创意工坊链接" FontWeight="SemiBold" />
@@ -20,8 +20,8 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="1" Classes="card" IsVisible="{Binding !HasParsedGroups}">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="7" Margin="20" MaxWidth="340">
+        <Border Classes="card" IsVisible="{Binding !HasParsedGroups}" MinHeight="200">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="7" Margin="20,40" MaxWidth="340">
                 <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
                         HorizontalAlignment="Center" Margin="0,0,0,6">
                     <LucideIcon Kind="Link" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
@@ -32,7 +32,7 @@
             </StackPanel>
         </Border>
 
-        <Grid Grid.Row="1" Classes="reveal" Classes.shown="{Binding HasParsedGroups}" IsVisible="{Binding HasParsedGroups}" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+        <StackPanel Classes="reveal" Classes.shown="{Binding HasParsedGroups}" IsVisible="{Binding HasParsedGroups}" Spacing="8">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <TextBlock Text="{Binding ParseSummary}" Classes="secondary" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
@@ -40,7 +40,7 @@
                     <Button Content="全部下载" Classes="accent" Command="{Binding DownloadAllCommand}" IsEnabled="{Binding HasParsedFiles}" />
                 </StackPanel>
             </Grid>
-            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding ParsedGroups}" SelectedItem="{Binding SelectedGroup, Mode=TwoWay}"
                           AutomationProperties.Name="已解析的工坊物品">
                     <ComboBox.ItemTemplate>
@@ -51,10 +51,13 @@
                 </ComboBox>
                 <Button Grid.Column="1" Content="下载本组" Command="{Binding DownloadGroupCommand}" IsEnabled="{Binding HasSelectedFiles}" />
             </Grid>
-            <Border Grid.Row="2" Classes="card" ClipToBounds="True">
+            <Border Classes="card" ClipToBounds="True" MinHeight="120">
                 <Panel>
                     <ListBox ItemsSource="{Binding SelectedFiles}" IsVisible="{Binding HasSelectedFiles}"
-                             Background="Transparent" BorderThickness="0" Padding="6" AutomationProperties.Name="可下载的 VPK 文件">
+                             Background="Transparent" BorderThickness="0" Padding="6"
+                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             AutomationProperties.Name="可下载的 VPK 文件">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="svc:WorkshopItem">
                                 <Grid ColumnDefinitions="92,*,Auto" ColumnSpacing="10" Margin="4,5" MinHeight="54">
@@ -73,9 +76,9 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
                     <TextBlock IsVisible="{Binding !HasSelectedFiles}" Classes="secondary" HorizontalAlignment="Center" VerticalAlignment="Center"
-                               Text="这组物品没有可供直接下载的文件，可以在 Steam 中查看。" TextWrapping="Wrap" Margin="12" />
+                               Text="这组物品没有可供直接下载的文件，可以在 Steam 中查看。" TextWrapping="Wrap" Margin="12,32" />
                 </Panel>
             </Border>
-        </Grid>
-    </Grid>
+        </StackPanel>
+    </StackPanel>
 </UserControl>

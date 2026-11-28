@@ -3,18 +3,20 @@
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              xmlns:views="using:LytVpk.Avalonia.Views"
              x:Class="LytVpk.Avalonia.Views.DownloadsPage" x:DataType="vm:DownloadsViewModel">
-    <Grid Margin="28,24" RowDefinitions="Auto,*" RowSpacing="10">
-        <TextBlock Text="下载与解析" Classes="pageTitle" />
-        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
-            <TabControl.PageTransition>
-                <CrossFade Duration="0:0:0.18" />
-            </TabControl.PageTransition>
-            <TabItem Header="解析链接">
-                <views:WorkshopLinkView />
-            </TabItem>
-            <TabItem Header="下载任务">
-                <views:DownloadTasksView />
-            </TabItem>
-        </TabControl>
-    </Grid>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+        <StackPanel Margin="28,24" Spacing="10">
+            <TextBlock Text="下载与解析" Classes="pageTitle" />
+            <TabControl SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+                <TabControl.PageTransition>
+                    <CrossFade Duration="0:0:0.18" />
+                </TabControl.PageTransition>
+                <TabItem Header="解析链接">
+                    <views:WorkshopLinkView />
+                </TabItem>
+                <TabItem Header="下载任务">
+                    <views:DownloadTasksView />
+                </TabItem>
+            </TabControl>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>

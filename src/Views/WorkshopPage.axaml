@@ -46,57 +46,57 @@
             <Setter Property="RenderTransform" Value="scale(1.015)" />
         </Style>
     </UserControl.Styles>
-    <Grid Margin="28,24" RowDefinitions="Auto,*" RowSpacing="16">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Text="创意工坊" Classes="pageTitle" />
-            <Button Grid.Column="1" Content="在 Steam 中浏览" Command="{Binding OpenHomeCommand}" VerticalAlignment="Center" />
-        </Grid>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+        <StackPanel Margin="28,24" Spacing="16">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="创意工坊" Classes="pageTitle" />
+                <Button Grid.Column="1" Content="在 Steam 中浏览" Command="{Binding OpenHomeCommand}" VerticalAlignment="Center" />
+            </Grid>
 
-        <Grid Grid.Row="1" Classes="reveal" Classes.shown="{Binding !HasDetail}" IsVisible="{Binding !HasDetail}" RowDefinitions="Auto,*,Auto" RowSpacing="14">
-            <Border Classes="card" Padding="14">
+            <StackPanel Classes="reveal" Classes.shown="{Binding !HasDetail}" IsVisible="{Binding !HasDetail}" Spacing="14">
+                <Border Classes="card" Padding="14">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索关键词，或粘贴工坊链接 / ID"
+                                     AutomationProperties.Name="工坊搜索">
+                                <TextBox.KeyBindings>
+                                    <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
+                                </TextBox.KeyBindings>
+                            </TextBox>
+                            <Button Grid.Column="1" Content="搜索" Classes="accent" Command="{Binding SearchCommand}" />
+                            <Button Grid.Column="2" Content="ID 直达" Command="{Binding DirectCommand}" />
+                        </Grid>
+                        <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
+                            <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}" IsEnabled="{Binding !Workspace.Busy}"
+                                      MinWidth="112" AutomationProperties.Name="工坊排序">
+                                <ComboBoxItem Content="热门趋势" />
+                                <ComboBoxItem Content="最近更新" />
+                                <ComboBoxItem Content="评分最高" />
+                                <ComboBoxItem Content="订阅最多" />
+                                <ComboBoxItem Content="相关性" />
+                            </ComboBox>
+                            <ComboBox SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" MinWidth="93" AutomationProperties.Name="工坊物品类型">
+                                <ComboBoxItem Content="物品" />
+                                <ComboBoxItem Content="合集" />
+                            </ComboBox>
+                            <ComboBox SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
+                                <ComboBoxItem Content="全部分类" />
+                                <ComboBoxItem Content="幸存者" />
+                                <ComboBoxItem Content="感染者" />
+                                <ComboBoxItem Content="战役" />
+                                <ComboBoxItem Content="武器" />
+                                <ComboBoxItem Content="音效" />
+                            </ComboBox>
+                            <Button Content="{Binding WatchToggle}" Command="{Binding ToggleWatchCommand}" />
+                        </FlexPanel>
+                    </StackPanel>
+                </Border>
+
                 <StackPanel Spacing="10">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                        <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索关键词，或粘贴工坊链接 / ID"
-                                 AutomationProperties.Name="工坊搜索">
-                            <TextBox.KeyBindings>
-                                <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
-                            </TextBox.KeyBindings>
-                        </TextBox>
-                        <Button Grid.Column="1" Content="搜索" Classes="accent" Command="{Binding SearchCommand}" />
-                        <Button Grid.Column="2" Content="ID 直达" Command="{Binding DirectCommand}" />
-                    </Grid>
-                    <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
-                        <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}" IsEnabled="{Binding !Workspace.Busy}"
-                                  MinWidth="112" AutomationProperties.Name="工坊排序">
-                            <ComboBoxItem Content="热门趋势" />
-                            <ComboBoxItem Content="最近更新" />
-                            <ComboBoxItem Content="评分最高" />
-                            <ComboBoxItem Content="订阅最多" />
-                            <ComboBoxItem Content="相关性" />
-                        </ComboBox>
-                        <ComboBox SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" MinWidth="93" AutomationProperties.Name="工坊物品类型">
-                            <ComboBoxItem Content="物品" />
-                            <ComboBoxItem Content="合集" />
-                        </ComboBox>
-                        <ComboBox SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
-                            <ComboBoxItem Content="全部分类" />
-                            <ComboBoxItem Content="幸存者" />
-                            <ComboBoxItem Content="感染者" />
-                            <ComboBoxItem Content="战役" />
-                            <ComboBoxItem Content="武器" />
-                            <ComboBoxItem Content="音效" />
-                        </ComboBox>
-                        <Button Content="{Binding WatchToggle}" Command="{Binding ToggleWatchCommand}" />
-                    </FlexPanel>
-                </StackPanel>
-            </Border>
-
-            <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="10">
-                <TextBlock Text="{Binding ListTitle}" Classes="sectionTitle" />
-                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
-                              VerticalScrollBarVisibility="Auto" AutomationProperties.Name="工坊物品宫格">
-                    <ItemsControl x:Name="WorkshopResults" ItemsSource="{Binding Results}" Margin="0,0,4,2"
-                                  Loaded="OnResultsLoaded" SizeChanged="OnResultsSizeChanged">
+                    <TextBlock Text="{Binding ListTitle}" Classes="sectionTitle" />
+                    <ItemsControl x:Name="WorkshopResults" ItemsSource="{Binding Results}" IsVisible="{Binding !Empty}"
+                                  Loaded="OnResultsLoaded" SizeChanged="OnResultsSizeChanged"
+                                  AutomationProperties.Name="工坊物品宫格">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <UniformGrid Columns="4" ColumnSpacing="12" RowSpacing="12" VerticalAlignment="Top" />
@@ -136,53 +136,56 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </ScrollViewer>
-                <Border Grid.Row="1" IsVisible="{Binding Empty}" Classes="card">
-                    <StackPanel Spacing="9" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20" MaxWidth="300">
-                        <LucideIcon Kind="Image" Size="32" Foreground="{DynamicResource AccentTextBrush}" />
-                        <TextBlock Text="{Binding ListHint}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-
-            <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding PageLabel}" Classes="secondary" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                    <Button Content="上一页" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}" />
-                    <Button Content="下一页" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" />
+                    <Border IsVisible="{Binding Empty}" Classes="card" MinHeight="220">
+                        <StackPanel Spacing="9" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20,40" MaxWidth="300">
+                            <LucideIcon Kind="Image" Size="32" Foreground="{DynamicResource AccentTextBrush}" />
+                            <TextBlock Text="{Binding ListHint}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-            </Grid>
-        </Grid>
 
-        <Grid Grid.Row="1" Classes="reveal" Classes.shown="{Binding HasDetail}"
-              IsVisible="{Binding HasDetail}" RowDefinitions="Auto,*" RowSpacing="12">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Button Command="{Binding BackCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <LucideIcon Kind="ArrowLeft" />
-                        <TextBlock Text="返回工坊结果" />
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding PageLabel}" Classes="secondary" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                        <Button Content="上一页" Command="{Binding PreviousCommand}" IsEnabled="{Binding CanPrevious}" />
+                        <Button Content="下一页" Command="{Binding NextCommand}" IsEnabled="{Binding CanNext}" />
                     </StackPanel>
-                </Button>
-                <Button Grid.Column="1" IsEnabled="{Binding !Workspace.Busy}" AutomationProperties.Name="复制工坊信息">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <LucideIcon Kind="Copy" />
-                        <TextBlock Text="复制" />
-                        <LucideIcon Kind="ChevronDown" Size="14" />
-                    </StackPanel>
-                    <Button.Flyout>
-                        <MenuFlyout>
-                            <MenuItem Header="复制工坊 ID" Command="{Binding CopyItemIdCommand}">
-                                <MenuItem.Icon><LucideIcon Kind="Hash" /></MenuItem.Icon>
-                            </MenuItem>
-                            <MenuItem Header="复制 Steam 链接" Command="{Binding CopyItemLinkCommand}">
-                                <MenuItem.Icon><LucideIcon Kind="Link" /></MenuItem.Icon>
-                            </MenuItem>
-                        </MenuFlyout>
-                    </Button.Flyout>
-                </Button>
-            </Grid>
-            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                </Grid>
+            </StackPanel>
+
+            <StackPanel Classes="reveal" Classes.shown="{Binding HasDetail}"
+                        IsVisible="{Binding HasDetail}" Spacing="12">
                 <StackPanel Spacing="14" MaxWidth="640" HorizontalAlignment="Stretch">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Button Command="{Binding BackCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon Kind="ArrowLeft" />
+                                <TextBlock Text="返回工坊结果" />
+                            </StackPanel>
+                        </Button>
+                        <Button Grid.Column="1" IsEnabled="{Binding !Workspace.Busy}"
+                                AutomationProperties.Name="复制工坊信息">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon Kind="Copy" />
+                                <TextBlock Text="复制" />
+                                <LucideIcon Kind="ChevronDown" Size="14" />
+                            </StackPanel>
+                            <Button.Flyout>
+                                <MenuFlyout>
+                                    <MenuItem Header="复制工坊 ID" Command="{Binding CopyItemIdCommand}">
+                                        <MenuItem.Icon>
+                                            <LucideIcon Kind="Hash" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                    <MenuItem Header="复制 Steam 链接" Command="{Binding CopyItemLinkCommand}">
+                                        <MenuItem.Icon>
+                                            <LucideIcon Kind="Link" />
+                                        </MenuItem.Icon>
+                                    </MenuItem>
+                                </MenuFlyout>
+                            </Button.Flyout>
+                        </Button>
+                    </Grid>
                     <Border Classes="card" ClipToBounds="True">
                         <Grid ColumnDefinitions="2*,3*">
                             <Border Background="{DynamicResource TintBrush}" Height="164" ClipToBounds="True">
@@ -245,7 +248,7 @@
                         </StackPanel>
                     </Border>
                 </StackPanel>
-            </ScrollViewer>
-        </Grid>
-    </Grid>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
 </UserControl>
