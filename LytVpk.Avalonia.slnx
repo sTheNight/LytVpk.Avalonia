@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="generators/LytVpk.Generators/LytVpk.Generators.csproj" />
   <Project Path="src/LytVpk.Avalonia.csproj" />
 </Solution>

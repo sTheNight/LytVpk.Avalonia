@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <Version>1.0.0</Version>
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>15.0</LangVersion>
     <Nullable>enable</Nullable>
@@ -22,4 +23,34 @@
     <AvaloniaResource Include="Assets/AppIcon.png" />
     <EmbeddedResource Include="../LICENSE" LogicalName="LytVpk.License" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../generators/LytVpk.Generators/LytVpk.Generators.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="Version" />
+    <CompilerVisibleProperty Include="TargetFramework" />
+    <CompilerVisibleProperty Include="LangVersion" />
+    <CompilerVisibleProperty Include="AvaloniaVersion" />
+    <CompilerVisibleProperty Include="BuildGitCommit" />
+  </ItemGroup>
+  <Target Name="CollectBuildInfoProperties" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;CoreCompile">
+    <Exec Command="git rev-parse --short HEAD"
+          WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true"
+          StandardOutputImportance="Low"
+          StandardErrorImportance="Low"
+          IgnoreExitCode="true"
+          EchoOff="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_GitShortHash" />
+      <Output TaskParameter="ExitCode" PropertyName="_GitExitCode" />
+    </Exec>
+    <ItemGroup>
+      <_AvaloniaDesktopRef Include="@(PackageReference)" Condition="'%(Identity)' == 'Avalonia.Desktop'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <BuildGitCommit Condition="'$(_GitExitCode)' == '0'">$(_GitShortHash.Trim())</BuildGitCommit>
+      <AvaloniaVersion>@(_AvaloniaDesktopRef->'%(Version)')</AvaloniaVersion>
+    </PropertyGroup>
+  </Target>
 </Project>
