@@ -11,7 +11,7 @@ using Avalonia.Media.Imaging;
 using Lucide.Avalonia;
 using LytVpk.Avalonia.Services;
 
-namespace LytVpk.Avalonia.Views;
+namespace LytVpk.Avalonia.Controls;
 
 internal sealed class DescriptionImage : Panel
 {

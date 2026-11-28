@@ -9,9 +9,9 @@ using LytVpk.Avalonia.ViewModels;
 
 namespace LytVpk.Avalonia.Views;
 
-public partial class ModPage : UserControl
+public partial class ModsPage : UserControl
 {
-    public ModPage()
+    public ModsPage()
     {
         InitializeComponent();
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -26,7 +26,7 @@ public partial class ModPage : UserControl
         if (args.Source is not Visual source ||
             source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is not { DataContext: ModItem item } container ||
             container.FindAncestorOfType<ListBox>() is not { } list ||
-            DataContext is not ModViewModel { CanOpenContextMenu: true } viewModel)
+            DataContext is not ModsViewModel { CanOpenContextMenu: true } viewModel)
             return;
 
         list.SelectedItems?.Clear();
@@ -45,7 +45,7 @@ public partial class ModPage : UserControl
             container.FindAncestorOfType<ListBox>() is not { } list)
             return;
 
-        if (DataContext is not ModViewModel { CanOpenContextMenu: true } viewModel)
+        if (DataContext is not ModsViewModel { CanOpenContextMenu: true } viewModel)
         {
             args.Handled = true;
             return;
@@ -58,7 +58,7 @@ public partial class ModPage : UserControl
 
     private void OnDragOver(object? sender, DragEventArgs args)
     {
-        if (DataContext is ModViewModel { CanDrop: true } && GetImportPaths(args).Length > 0)
+        if (DataContext is ModsViewModel { CanDrop: true } && GetImportPaths(args).Length > 0)
         {
             args.DragEffects = DragDropEffects.Copy;
             args.Handled = true;
@@ -67,7 +67,7 @@ public partial class ModPage : UserControl
 
     private async void OnDrop(object? sender, DragEventArgs args)
     {
-        if (DataContext is not ModViewModel { CanDrop: true } viewModel)
+        if (DataContext is not ModsViewModel { CanDrop: true } viewModel)
             return;
 
         var paths = GetImportPaths(args);
@@ -90,7 +90,7 @@ public partial class ModPage : UserControl
             SearchBox.SelectAll();
             args.Handled = true;
         }
-        else if (args.Key == Key.F5 && DataContext is ModViewModel { HasFolder: true } viewModel)
+        else if (args.Key == Key.F5 && DataContext is ModsViewModel { HasFolder: true } viewModel)
         {
             viewModel.RefreshCommand.Execute(null);
             args.Handled = true;

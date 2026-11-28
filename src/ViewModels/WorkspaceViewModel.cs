@@ -31,10 +31,10 @@ internal sealed partial class WorkspaceViewModel : ObservableObject
 
     internal StateStore State { get; }
     internal IDesktopDialogs Desktop { get; }
-    internal ModViewModel Mods { get; }
+    internal ModsViewModel Mods { get; }
     internal WorkshopViewModel Workshop { get; }
-    internal DownloadViewModel Downloads { get; }
-    internal ServerViewModel Servers { get; }
+    internal DownloadsViewModel Downloads { get; }
+    internal ServersViewModel Servers { get; }
     internal ToolsViewModel Tools { get; }
     internal SettingsViewModel Settings { get; }
 

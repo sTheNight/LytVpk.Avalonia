@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="LytVpk.Avalonia.Views.WorkshopCover"
+             x:Class="LytVpk.Avalonia.Controls.WorkshopCover"
              IsHitTestVisible="False">
     <Border CornerRadius="6" ClipToBounds="True" Background="{DynamicResource TintBrush}">
         <Panel>

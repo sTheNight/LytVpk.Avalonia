@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:views="using:LytVpk.Avalonia.Views"
+             x:Class="LytVpk.Avalonia.Views.DownloadsPage" x:DataType="vm:DownloadsViewModel">
+    <Grid Margin="28,24" RowDefinitions="Auto,*" RowSpacing="10">
+        <TextBlock Text="下载与解析" Classes="pageTitle" />
+        <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+            <TabControl.PageTransition>
+                <CrossFade Duration="0:0:0.18" />
+            </TabControl.PageTransition>
+            <TabItem Header="解析链接">
+                <views:WorkshopLinkView />
+            </TabItem>
+            <TabItem Header="下载任务">
+                <views:DownloadTasksView />
+            </TabItem>
+        </TabControl>
+    </Grid>
+</UserControl>

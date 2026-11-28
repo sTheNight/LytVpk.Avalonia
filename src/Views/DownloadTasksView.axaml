@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="using:LytVpk.Avalonia.Services"
+             xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:controls="using:LytVpk.Avalonia.Controls"
+             x:Class="LytVpk.Avalonia.Views.DownloadTasksView" x:DataType="vm:DownloadsViewModel">
+    <Grid Margin="0,12,0,0" RowDefinitions="Auto,*,Auto" RowSpacing="14">
+        <Border Classes="card reveal" Classes.shown="{Binding HasActiveTasks}" IsVisible="{Binding HasActiveTasks}" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,Auto">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,10" MinHeight="32">
+                    <TextBlock Text="下载队列" Classes="sectionTitle" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Content="取消下载" Command="{Binding CancelDownloadsCommand}"
+                            IsVisible="{Binding HasActiveTasks}" VerticalAlignment="Center" />
+                </Grid>
+                <ListBox Grid.Row="1" ItemsSource="{Binding ActiveTasks}" IsVisible="{Binding HasActiveTasks}"
+                         MaxHeight="192" Background="Transparent" BorderThickness="0" Padding="6,0,6,8"
+                         AutomationProperties.Name="当前下载任务">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DownloadTaskViewModel">
+                            <Grid ColumnDefinitions="76,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="3" ColumnSpacing="10" Margin="4,5" MinHeight="36">
+                                <controls:WorkshopCover PreviewUrl="{Binding PreviewUrl}" Grid.RowSpan="2" Width="76" Height="44" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="reveal" Classes.shown="{Binding IsRunning}" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" Spacing="5">
+                                    <TextBlock Text="{Binding SizeText}" Classes="secondary" TextTrimming="CharacterEllipsis" />
+                                    <Border ClipToBounds="True">
+                                        <ProgressBar Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}" MinWidth="0"
+                                                     AutomationProperties.Name="物品下载进度" />
+                                    </Border>
+                                </StackPanel>
+                                <TextBlock Grid.Column="2" Text="{Binding Status}" Classes="secondary" Classes.eyebrow="{Binding IsRunning}"
+                                           VerticalAlignment="Center" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Border>
+        <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
+            <TextBlock Text="下载记录" Classes="sectionTitle" />
+            <Border Grid.Row="1" Classes="card" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*">
+                    <Border Background="{DynamicResource ShellBrush}" Padding="17,10"
+                            BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+                        <Grid ColumnDefinitions="*,85,145" ColumnSpacing="10">
+                            <TextBlock Text="工坊物品" FontWeight="SemiBold" Classes="secondary" />
+                            <TextBlock Grid.Column="1" Text="结果" FontWeight="SemiBold" Classes="secondary" />
+                            <TextBlock Grid.Column="2" Text="下载时间" FontWeight="SemiBold" Classes="secondary" />
+                        </Grid>
+                    </Border>
+                    <ListBox Grid.Row="1" ItemsSource="{Binding History}" SelectedItem="{Binding Selected, Mode=TwoWay}"
+                             Background="Transparent" BorderThickness="0" Padding="5" AutomationProperties.Name="下载记录">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="svc:DownloadRecord">
+                                <Grid ColumnDefinitions="60,*,85,145" ColumnSpacing="10" Margin="3,7">
+                                    <controls:WorkshopCover PreviewUrl="{Binding PreviewUrl}" Width="60" Height="36" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Id}" Classes="secondary" />
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Classes="statusBadge" Classes.positive="{Binding IsCompleted}"
+                                            Classes.negative="{Binding IsFailed}" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Status}" />
+                                    </Border>
+                                    <TextBlock Grid.Column="3" Text="{Binding DateText}" VerticalAlignment="Center" Classes="secondary" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel Grid.Row="1" IsVisible="{Binding Empty}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                Spacing="7" Margin="16" MaxWidth="310">
+                        <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
+                                HorizontalAlignment="Center" Margin="0,0,0,6">
+                            <LucideIcon Kind="Download" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
+                        </Border>
+                        <TextBlock Text="暂无下载记录" Classes="sectionTitle" TextAlignment="Center" />
+                        <TextBlock Text="从创意工坊下载的物品会显示在这里。" Classes="secondary"
+                                   TextAlignment="Center" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Command="{Binding OpenFolderCommand}" IsEnabled="{Binding CanOpenFolder}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <LucideIcon Kind="FolderOpen" Size="15" />
+                    <TextBlock Text="打开所在文件夹" />
+                </StackPanel>
+            </Button>
+            <Button Command="{Binding OpenWorkshopCommand}" IsEnabled="{Binding CanOpenWorkshop}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <LucideIcon Kind="ExternalLink" Size="15" />
+                    <TextBlock Text="查看工坊物品" />
+                </StackPanel>
+            </Button>
+        </StackPanel>
+    </Grid>
+</UserControl>

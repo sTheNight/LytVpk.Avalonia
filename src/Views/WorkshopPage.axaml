@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:svc="using:LytVpk.Avalonia.Services"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
-             xmlns:views="using:LytVpk.Avalonia.Views"
+             xmlns:controls="using:LytVpk.Avalonia.Controls"
              x:Class="LytVpk.Avalonia.Views.WorkshopPage" x:DataType="vm:WorkshopViewModel" x:Name="WorkshopView">
     <UserControl.Styles>
         <Style Selector="Button.workshopTile">
@@ -210,8 +210,8 @@
                                 <ToggleButton x:Name="ShowRawDescription" Grid.Column="1" Content="原文"
                                               Classes="descriptionAction" ToolTip.Tip="切换简介原文" />
                             </Grid>
-                            <views:RichDescription Markup="{Binding Description}"
-                                                   IsRaw="{Binding #ShowRawDescription.IsChecked}" />
+                            <controls:RichDescription Markup="{Binding Description}"
+                                                      IsRaw="{Binding #ShowRawDescription.IsChecked}" />
                             <TextBlock IsVisible="{Binding HasChildren}" Text="合集物品" Classes="sectionTitle" Margin="0,6,0,0" />
                             <ItemsControl ItemsSource="{Binding Children}" IsVisible="{Binding HasChildren}">
                                 <ItemsControl.ItemTemplate>

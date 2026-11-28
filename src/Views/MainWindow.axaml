@@ -11,10 +11,10 @@
         Width="1240" Height="800" MinWidth="860" MinHeight="620"
         Background="{DynamicResource ShellBrush}" FontSize="14" WindowStartupLocation="CenterScreen">
     <Window.DataTemplates>
-        <DataTemplate DataType="vm:ModViewModel"><views:ModPage /></DataTemplate>
+        <DataTemplate DataType="vm:ModsViewModel"><views:ModsPage /></DataTemplate>
         <DataTemplate DataType="vm:WorkshopViewModel"><views:WorkshopPage /></DataTemplate>
-        <DataTemplate DataType="vm:DownloadViewModel"><views:DownloadPage /></DataTemplate>
-        <DataTemplate DataType="vm:ServerViewModel"><views:ServerPage /></DataTemplate>
+        <DataTemplate DataType="vm:DownloadsViewModel"><views:DownloadsPage /></DataTemplate>
+        <DataTemplate DataType="vm:ServersViewModel"><views:ServersPage /></DataTemplate>
         <DataTemplate DataType="vm:ToolsViewModel"><views:ToolsPage /></DataTemplate>
         <DataTemplate DataType="vm:SettingsViewModel"><views:SettingsPage /></DataTemplate>
     </Window.DataTemplates>

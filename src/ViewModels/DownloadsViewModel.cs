@@ -21,12 +21,12 @@ internal sealed partial class DownloadTaskViewModel(WorkshopItem item) : Observa
     public partial TransferProgress? Transfer { get; set; }
 }
 
-internal sealed partial class DownloadViewModel : ObservableObject
+internal sealed partial class DownloadsViewModel : ObservableObject
 {
     private readonly WorkspaceViewModel _workspace;
     private DownloadTaskViewModel? _current;
 
-    internal DownloadViewModel(WorkspaceViewModel workspace)
+    internal DownloadsViewModel(WorkspaceViewModel workspace)
     {
         _workspace = workspace;
         History = workspace.State.DownloadHistory;

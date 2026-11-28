@@ -17,7 +17,7 @@ internal sealed record ServerRow(SavedServer Server, ServerOnline? Info = null, 
     public string Hint => Error ?? Info?.Name ?? Address;
 }
 
-internal sealed partial class ServerViewModel : ObservableObject
+internal sealed partial class ServersViewModel : ObservableObject
 {
     private readonly WorkspaceViewModel _workspace;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty))]
@@ -30,7 +30,7 @@ internal sealed partial class ServerViewModel : ObservableObject
     public bool HasRecent => Recent.Count > 0;
     public bool HasSelection => Selected is not null;
 
-    internal ServerViewModel(WorkspaceViewModel workspace)
+    internal ServersViewModel(WorkspaceViewModel workspace)
     {
         _workspace = workspace;
         Update();

@@ -2,7 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              xmlns:svc="using:LytVpk.Avalonia.Services"
-             x:Class="LytVpk.Avalonia.Views.ServerPage" x:DataType="vm:ServerViewModel" x:Name="ServerView">
+             x:Class="LytVpk.Avalonia.Views.ServersPage" x:DataType="vm:ServersViewModel" x:Name="ServersView">
     <Grid Margin="28,24" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="16">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
             <TextBlock Text="收藏服务器" Classes="pageTitle" />
@@ -45,7 +45,7 @@
                                 <ItemsControl ItemsSource="{Binding Recent}" IsVisible="{Binding HasRecent}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="svc:RecentlyConnected">
-                                            <Button Command="{Binding #ServerView.((vm:ServerViewModel)DataContext).ConnectRecentCommand}"
+                                            <Button Command="{Binding #ServersView.((vm:ServersViewModel)DataContext).ConnectRecentCommand}"
                                                     CommandParameter="{Binding}" HorizontalAlignment="Stretch"
                                                     HorizontalContentAlignment="Left" Padding="10,7" Margin="0,0,0,4">
                                                 <StackPanel Spacing="2">

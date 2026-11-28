@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
-             xmlns:views="using:LytVpk.Avalonia.Views"
+             xmlns:controls="using:LytVpk.Avalonia.Controls"
              x:Class="LytVpk.Avalonia.Views.ModDetailsView"
              x:DataType="vm:ModDetailsViewModel">
     <UserControl.Styles>
@@ -210,8 +210,8 @@
                                       Classes="descriptionAction" ToolTip.Tip="切换简介原文" />
                     </Grid>
                     <Border Classes="fluentGroup" Padding="16,12">
-                        <views:RichDescription Markup="{Binding Item.Description}"
-                                               IsRaw="{Binding #ShowRawDescription.IsChecked}" />
+                        <controls:RichDescription Markup="{Binding Item.Description}"
+                                                  IsRaw="{Binding #ShowRawDescription.IsChecked}" />
                     </Border>
                 </StackPanel>
             </StackPanel>

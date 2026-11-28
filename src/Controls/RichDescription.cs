@@ -11,16 +11,10 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using LytVpk.Avalonia.Services;
 
-namespace LytVpk.Avalonia.Views;
+namespace LytVpk.Avalonia.Controls;
 
 public sealed partial class RichDescription : UserControl
 {
-    public static readonly StyledProperty<string?> MarkupProperty =
-        AvaloniaProperty.Register<RichDescription, string?>(nameof(Markup));
-
-    public static readonly StyledProperty<bool> IsRawProperty =
-        AvaloniaProperty.Register<RichDescription, bool>(nameof(IsRaw));
-
     private static readonly FontFamily CodeFont = new("Consolas, Cascadia Mono, Menlo, DejaVu Sans Mono");
     private const int MaxDepth = 16;
     private const SpoilerVisualMode DefaultSpoilerMode = SpoilerVisualMode.Blur;
@@ -31,17 +25,11 @@ public sealed partial class RichDescription : UserControl
         SolidMask
     }
 
-    public string? Markup
-    {
-        get => GetValue(MarkupProperty);
-        set => SetValue(MarkupProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial string? Markup { get; set; }
 
-    public bool IsRaw
-    {
-        get => GetValue(IsRawProperty);
-        set => SetValue(IsRawProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial bool IsRaw { get; set; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {

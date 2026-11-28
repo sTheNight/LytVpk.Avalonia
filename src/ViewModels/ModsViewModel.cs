@@ -6,7 +6,7 @@ using Microsoft.VisualBasic.FileIO;
 
 namespace LytVpk.Avalonia.ViewModels;
 
-internal sealed partial class ModViewModel : ObservableObject
+internal sealed partial class ModsViewModel : ObservableObject
 {
     private readonly WorkspaceViewModel _workspace;
     private string? _folder;
@@ -47,7 +47,7 @@ internal sealed partial class ModViewModel : ObservableObject
     public bool Cards => ViewIndex == 1;
     public bool List => !Cards;
 
-    internal ModViewModel(WorkspaceViewModel workspace)
+    internal ModsViewModel(WorkspaceViewModel workspace)
     {
         _workspace = workspace;
         Selection.CollectionChanged += (_, _) => RefreshSelection();

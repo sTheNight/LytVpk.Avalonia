@@ -4,23 +4,17 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using LytVpk.Avalonia.Services;
 
-namespace LytVpk.Avalonia.Views;
+namespace LytVpk.Avalonia.Controls;
 
 public partial class WorkshopCover : UserControl
 {
-    public static readonly StyledProperty<string?> PreviewUrlProperty =
-        AvaloniaProperty.Register<WorkshopCover, string?>(nameof(PreviewUrl));
-
     private static readonly SemaphoreSlim LoadSlots = new(5);
     private CancellationTokenSource? _request;
 
     public WorkshopCover() => InitializeComponent();
 
-    public string? PreviewUrl
-    {
-        get => GetValue(PreviewUrlProperty);
-        set => SetValue(PreviewUrlProperty, value);
-    }
+    [GeneratedStyledProperty]
+    public partial string? PreviewUrl { get; set; }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
