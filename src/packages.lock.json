@@ -40,6 +40,19 @@
           "Avalonia": "11.3.17"
         }
       },
+      "ProDiagnostics": {
+        "type": "Direct",
+        "requested": "[12.2.0, )",
+        "resolved": "12.2.0",
+        "contentHash": "+zqyjwtyHrekARLAt1Ce4RpxWSEMjzPGBGyAsiG7R04/yUPDBSVIAs1ACvbF8NJQ3XRT/BV1OvJ6ZdtzVX9BNg==",
+        "dependencies": {
+          "Avalonia": "12.2.0",
+          "Avalonia.Controls.ColorPicker": "12.2.0",
+          "Avalonia.Themes.Simple": "12.2.0",
+          "ProDataGrid.FormulaEngine": "12.2.0",
+          "ProDataGrid.FormulaEngine.Excel": "12.2.0"
+        }
+      },
       "SharpCompress": {
         "type": "Direct",
         "requested": "[0.50.12, )",
@@ -75,6 +88,14 @@
         "type": "Transitive",
         "resolved": "12.0.0",
         "contentHash": "mHSNmYzSl5TyclIJYDGqygGTTIf6tWOTr0ugKZ76kgRJT65JjmaWyzCB+tfVDVAIgMqpGY2hhQmkBM4rebqf4Q=="
+      },
+      "Avalonia.Controls.ColorPicker": {
+        "type": "Transitive",
+        "resolved": "12.2.0",
+        "contentHash": "B6Xwidq2+m0WHE4KReMemtvjAc6vSAYZ0RLgYZFvBD9ZqyphqHwe4vrgbvL+E1OXbZDZ50VmT0beWRsBXaSyAw==",
+        "dependencies": {
+          "Avalonia": "12.2.0"
+        }
       },
       "Avalonia.FreeDesktop": {
         "type": "Transitive",
@@ -126,6 +147,14 @@
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"
+        }
+      },
+      "Avalonia.Themes.Simple": {
+        "type": "Transitive",
+        "resolved": "12.2.0",
+        "contentHash": "VkS0Nqp7Z+6ahIL0exV6FgyuMG0gLIHRoe5LseWDJ0R/QHh7nI9V7R/PWuuucf7YGr1b+ms/M+6ewOIptbUYxg==",
+        "dependencies": {
+          "Avalonia": "12.2.0"
         }
       },
       "Avalonia.Win32": {
@@ -181,6 +210,19 @@
         "type": "Transitive",
         "resolved": "0.11.7",
         "contentHash": "zCwrbHqXE77aR5+fMh+WVDBfnAFSqwsC69pM9iutyuuxGWXAB0KeAhhX7akWsqRcXSbgRNvRsVweXP2zVeVaEg=="
+      },
+      "ProDataGrid.FormulaEngine": {
+        "type": "Transitive",
+        "resolved": "12.2.0",
+        "contentHash": "9WjSotJP58/hNHAencMfajGHz+AmG3KNw+pRXd65CQUYFB2gOrK85riHViFdV/MGCVipPme+hZntEOWZIa7xpA=="
+      },
+      "ProDataGrid.FormulaEngine.Excel": {
+        "type": "Transitive",
+        "resolved": "12.2.0",
+        "contentHash": "2odQFeKa7M3DTdnnnT6WE9mIUDhnahnvPRsr0zfw+HmWwbvpPwtj0V91GTD5nqr8grsOPDAdAXbEFd5scNgqjA==",
+        "dependencies": {
+          "ProDataGrid.FormulaEngine": "12.2.0"
+        }
       },
       "SkiaSharp": {
         "type": "Transitive",

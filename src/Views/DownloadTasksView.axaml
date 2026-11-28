@@ -37,7 +37,17 @@
             </Grid>
         </Border>
         <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
-            <TextBlock Text="下载记录" Classes="sectionTitle" />
+            <Grid ColumnDefinitions="*,Auto"
+                       HorizontalAlignment="Stretch">
+                <TextBlock Text="下载记录"
+                           Classes="sectionTitle" />
+                <Button Grid.Column="1" IsVisible="{Binding !Empty}" Command="{Binding ClearDownloadHistoryCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="Trash" Size="15" />
+                        <TextBlock Text="清除" />
+                    </StackPanel>
+                </Button>
+            </Grid>
             <Border Grid.Row="1" Classes="card" ClipToBounds="True">
                 <Grid RowDefinitions="Auto,*">
                     <Border Background="{DynamicResource ShellBrush}" Padding="17,10"

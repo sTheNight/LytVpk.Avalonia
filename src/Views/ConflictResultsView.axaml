@@ -1,0 +1,135 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="using:LytVpk.Avalonia.Services"
+             xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:views="using:LytVpk.Avalonia.Views"
+             x:Class="LytVpk.Avalonia.Views.ConflictResultsView"
+             x:DataType="vm:ConflictResultsViewModel"
+             x:Name="ConflictsRoot">
+    <UserControl.Styles>
+        <Style Selector="Border.fluentGroup">
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Button.conflictModRow">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+        <Style Selector="Button.conflictModRow:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+        </Style>
+    </UserControl.Styles>
+
+    <Panel Background="{DynamicResource SurfaceBrush}">
+        <!-- Conflict List View -->
+        <Grid RowDefinitions="Auto,*,Auto" IsVisible="{Binding !HasActiveDetail}">
+            <!-- Header -->
+            <StackPanel Margin="24,22,24,14" Spacing="10">
+                <StackPanel Spacing="4">
+                    <TextBlock Text="资源冲突" FontSize="20" FontWeight="SemiBold" LineHeight="28" />
+                    <TextBlock Text="{Binding Summary}" Classes="secondary" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBox Text="{Binding Search, Mode=TwoWay}" PlaceholderText="搜索冲突路径、Mod 名称或文件名"
+                         AutomationProperties.Name="搜索冲突结果" />
+            </StackPanel>
+
+            <!-- Results List -->
+            <ScrollViewer Grid.Row="1" MaxHeight="440" HorizontalScrollBarVisibility="Disabled"
+                          HorizontalContentAlignment="Stretch">
+                <StackPanel Margin="24,0,24,18" Spacing="10">
+                    <ItemsControl ItemsSource="{Binding Results}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="svc:ModConflictEntry">
+                                <Border Classes="fluentGroup" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <Grid Margin="14,10" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                            <LucideIcon Kind="Layers" Size="14" Foreground="{DynamicResource AccentTextBrush}"
+                                                        VerticalAlignment="Center" />
+                                            <SelectableTextBlock Grid.Column="1" Text="{Binding ResourcePath}"
+                                                                 FontSize="13" FontWeight="SemiBold"
+                                                                 TextWrapping="Wrap" VerticalAlignment="Center" />
+                                        </Grid>
+                                        <Separator Margin="0" />
+                                        <ItemsControl ItemsSource="{Binding Mods}" Margin="6,6">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="svc:ModItem">
+                                                    <Button Classes="conflictModRow"
+                                                            Command="{Binding #ConflictsRoot.((vm:ConflictResultsViewModel)DataContext).OpenModDetailCommand}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="点击查看 Mod 详情">
+                                                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+                                                            <Border Background="{DynamicResource TintBrush}" CornerRadius="5"
+                                                                    Width="28" Height="28" VerticalAlignment="Center">
+                                                                <LucideIcon Kind="Package" Size="14"
+                                                                            Foreground="{DynamicResource AccentTextBrush}" />
+                                                            </Border>
+                                                            <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Medium"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock Text="{Binding Name}" Classes="secondary" FontSize="12"
+                                                                           TextTrimming="CharacterEllipsis" />
+                                                            </StackPanel>
+                                                            <Border Grid.Column="2" Classes="statusBadge"
+                                                                    Classes.positive="{Binding IsEnabled}"
+                                                                    Classes.negative="{Binding IsDisabled}"
+                                                                    VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding StatusLabel}" />
+                                                            </Border>
+                                                            <LucideIcon Grid.Column="3" Kind="ArrowRight" Size="14"
+                                                                        Foreground="{DynamicResource MutedBrush}"
+                                                                        VerticalAlignment="Center" />
+                                                        </Grid>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock IsVisible="{Binding HasTruncatedNotice}" Text="{Binding TruncatedNotice}"
+                               Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" Margin="0,2" />
+
+                    <StackPanel IsVisible="{Binding IsFilteredEmpty}" HorizontalAlignment="Center"
+                                Margin="0,32" Spacing="6">
+                        <TextBlock Text="没有匹配的冲突项" FontWeight="SemiBold" TextAlignment="Center" />
+                        <TextBlock Text="请尝试更换搜索关键词。" Classes="secondary" TextAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Footer -->
+            <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
+                    BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
+                    Padding="24,16">
+                <Button x:Name="CloseButton" Content="关闭" Classes="accent dialogAction"
+                        HorizontalAlignment="Right" IsDefault="True" Click="OnCloseClick" />
+            </Border>
+        </Grid>
+
+        <!-- Embedded Mod Details View -->
+        <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasActiveDetail}">
+            <Border Background="{DynamicResource CardBrush}"
+                    BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1"
+                    Padding="18,12">
+                <Button Command="{Binding BackToListCommand}" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <LucideIcon Kind="ArrowLeft" Size="15" />
+                        <TextBlock Text="返回冲突列表" />
+                    </StackPanel>
+                </Button>
+            </Border>
+            <views:ModDetailsView x:Name="EmbeddedDetailView" Grid.Row="1" DataContext="{Binding ActiveDetail}" />
+        </Grid>
+    </Panel>
+</UserControl>

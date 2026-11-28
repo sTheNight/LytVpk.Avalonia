@@ -49,7 +49,7 @@
                     <WindowDrawnDecorationsContent.Overlay>
                         <Border Margin="{TemplateBinding ShadowThickness}" Padding="{TemplateBinding FrameThickness}"
                                 VerticalAlignment="Top" IsVisible="{TemplateBinding HasTitleBar}">
-                            <Grid x:Name="PART_TitleBar" Height="{TemplateBinding TitleBarHeight}" ColumnDefinitions="*,Auto,Auto"
+                            <Grid x:Name="PART_TitleBar" Height="{TemplateBinding TitleBarHeight}" ColumnDefinitions="*,Auto"
                                   Background="{DynamicResource ShellBrush}">
                                 <Border Background="Transparent" Padding="20,0,12,0" WindowDecorationProperties.ElementRole="TitleBar">
                                     <Grid ColumnDefinitions="20,*" ColumnSpacing="10" VerticalAlignment="Center" IsHitTestVisible="False">
@@ -58,14 +58,7 @@
                                                    VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold" />
                                     </Grid>
                                 </Border>
-                                <Button x:Name="LaunchGameButton" Grid.Column="1" Margin="0,0,12,0" Padding="9,4"
-                                        FontSize="13" VerticalAlignment="Center" WindowDecorationProperties.ElementRole="User">
-                                    <StackPanel Orientation="Horizontal" Spacing="7">
-                                        <LucideIcon Kind="Play" Foreground="{DynamicResource AccentTextBrush}" />
-                                        <TextBlock Text="启动游戏" />
-                                    </StackPanel>
-                                </Button>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <StackPanel Grid.Column="1" Orientation="Horizontal">
                                     <Button x:Name="PART_MinimizeButton" Theme="{StaticResource CaptionButton}"
                                             WindowDecorationProperties.ElementRole="MinimizeButton" ToolTip.Tip="最小化">
                                         <LucideIcon Kind="Minus" />

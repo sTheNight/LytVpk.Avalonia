@@ -130,6 +130,11 @@ internal sealed class StateStore {
         Save("downloads.json", items);
     }
 
+    public void ClearDownloadHistory() {
+        DownloadHistory = [];
+        Save("downloads.json", Array.Empty<DownloadRecord>());
+    }
+
     public string SnapshotDirectory => Settings.SnapshotDirectory ?? Path.Combine(_folder, "snapshots");
 
     private void Save<T>(string name, T value) {

@@ -169,7 +169,28 @@ internal sealed partial class ModsViewModel : ObservableObject {
     internal bool CanDrop => HasFolder && !_workspace.Busy;
     internal bool CanOpenContextMenu => !_workspace.Busy;
     internal Task DropAsync(string[] paths) =>
-        _workspace.RunAsync("正在导入 Mod…", token => ImportPathsAsync(paths, token));
+        _workspace.RunAsync("正在导入 Mod…", async token => {
+            if (paths.Any(Directory.Exists)) {
+                var root = _workspace.RequireAddons();
+                var (expanded, scanErrors) = await Task.Run(() => ModLibrary.ExpandImportPaths(root, paths, token), token);
+                if (expanded.Length == 0) {
+                    await ShowResultAsync(new(0, scanErrors), "导入");
+                    return;
+                }
+
+                var vpkCount = expanded.Count(path => path.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase));
+                var archiveCount = expanded.Length - vpkCount;
+                var summary = vpkCount > 0 && archiveCount > 0
+                    ? $"检测到 {vpkCount} 个 VPK 和 {archiveCount} 个压缩包"
+                    : vpkCount > 0 ? $"检测到 {vpkCount} 个 VPK 文件" : $"检测到 {archiveCount} 个压缩包";
+                if (!await _workspace.Desktop.ConfirmAsync("批量导入文件夹", $"{summary}，是否导入到当前 addons 目录？", "导入")) {
+                    _workspace.SetStatus("已取消导入。");
+                    return;
+                }
+            }
+
+            await ImportPathsAsync(paths, token);
+        });
 
     private async Task ImportPathsAsync(string[] paths, CancellationToken token) {
         var root = _workspace.RequireAddons();

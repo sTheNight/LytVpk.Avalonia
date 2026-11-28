@@ -40,6 +40,45 @@ internal static partial class ModLibrary {
     private static readonly string[] SidecarExtensions = [".jpg", ".jpeg", ".png", ".gif", ".meta"];
     private static readonly string[] ImportExtensions = [".vpk", ".zip", ".rar", ".7z"];
     public static bool CanImport(string path) => ImportExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+    public static bool CanImportDrop(string path) => CanImport(path) || Directory.Exists(path);
+
+    public static (string[] Files, List<string> Errors) ExpandImportPaths(string root, IReadOnlyList<string> paths, CancellationToken token) {
+        var collected = new List<string>();
+        var errors = new List<string>();
+        var normalizedRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+
+        foreach (var raw in paths) {
+            token.ThrowIfCancellationRequested();
+            if (Directory.Exists(raw)) {
+                var fullDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(raw));
+                if (Files.PathComparer.Equals(fullDir, normalizedRoot)) {
+                    errors.Add($"{Path.GetFileName(fullDir)} · 不能将当前 addons 目录本身拖入导入。");
+                    continue;
+                }
+
+                var found = 0;
+                try {
+                    foreach (var file in Directory.EnumerateFiles(fullDir, "*", Files.Recursive)) {
+                        token.ThrowIfCancellationRequested();
+                        if (!CanImport(file))
+                            continue;
+                        collected.Add(file);
+                        found++;
+                    }
+                } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+                    errors.Add($"{Path.GetFileName(fullDir)} · {exception.Message}");
+                    continue;
+                }
+
+                if (found == 0)
+                    errors.Add($"{Path.GetFileName(fullDir)} · 文件夹中没有可导入的 VPK 或压缩包。");
+            } else if (File.Exists(raw) && CanImport(raw)) {
+                collected.Add(raw);
+            }
+        }
+
+        return (collected.Distinct(Files.PathComparer).ToArray(), errors);
+    }
 
     public static string? NormalizeFolder(string? candidate) {
         if (string.IsNullOrWhiteSpace(candidate) || !Directory.Exists(candidate))
@@ -296,11 +335,11 @@ internal static partial class ModLibrary {
 
     public static BatchResult Import(string root, IReadOnlyList<string> paths, CancellationToken token) {
         Files.CheckDirectory(root);
+        var (expanded, errors) = ExpandImportPaths(root, paths, token);
         var installed = 0;
-        var errors = new List<string>();
-        var vpks = paths.Where(IsVpk).Distinct(Files.PathComparer).ToArray();
+        var vpks = expanded.Where(IsVpk).Distinct(Files.PathComparer).ToArray();
         installed += ImportFiles(vpks, root, errors, token);
-        foreach (var source in paths.Where(path => !IsVpk(path))) {
+        foreach (var source in expanded.Where(path => !IsVpk(path))) {
             token.ThrowIfCancellationRequested();
             var staging = Path.Combine(root, $".lytvpk-import-{Guid.NewGuid():N}");
             try {
@@ -366,6 +405,13 @@ internal static partial class ModLibrary {
                 if (bundle.Any(item => File.Exists(item.Target) || Directory.Exists(item.Target)))
                     throw new IOException($"目标位置已有同名文件：{name}");
 
+                var sidecars = SidecarExtensions
+                    .Select(ext => Path.ChangeExtension(source, ext))
+                    .Where(File.Exists)
+                    .Select(path => (Source: path, Target: Path.Combine(root, Path.GetFileName(path))))
+                    .Where(item => !File.Exists(item.Target) && !Directory.Exists(item.Target))
+                    .ToArray();
+
                 var copied = new List<string>();
                 try {
                     foreach (var item in bundle) {
@@ -375,6 +421,15 @@ internal static partial class ModLibrary {
                             Copy(input, output, token);
                         }, validateVpk: item.Source == source);
                         copied.Add(item.Target);
+                    }
+                    foreach (var sidecar in sidecars) {
+                        token.ThrowIfCancellationRequested();
+                        Files.AtomicWrite(sidecar.Target, temporary => {
+                            using var output = File.Open(temporary, FileMode.CreateNew, FileAccess.Write);
+                            using var input = File.OpenRead(sidecar.Source);
+                            Copy(input, output, token);
+                        });
+                        copied.Add(sidecar.Target);
                     }
                 } catch {
                     foreach (var path in copied)

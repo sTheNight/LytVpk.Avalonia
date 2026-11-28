@@ -105,6 +105,13 @@ internal sealed class Dialogs {
             unbindClose: close => view.CloseRequested -= close);
     }
 
+    internal Task ShowConflictsAsync(ConflictResultsViewModel conflicts) {
+        var view = new ConflictResultsView { DataContext = conflicts };
+        return OpenCustomAsync("资源冲突", view, width: 680, focus: view.PrimaryFocusTarget,
+            dismissOnBackdrop: true, bindClose: close => view.CloseRequested += close,
+            unbindClose: close => view.CloseRequested -= close);
+    }
+
     internal Task<bool> ConfirmAsync(string title, string message, string action) =>
         OpenAsync(title, Detail(message), action, () => true, null, true);
 

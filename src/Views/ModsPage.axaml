@@ -16,8 +16,8 @@
         <ContextMenu x:Key="ModContextMenu" x:DataType="vm:ModsViewModel">
             <MenuItem Header="查看详情" Command="{Binding ShowDetailCommand}" />
             <Separator />
-            <MenuItem Header="启用" Command="{Binding EnableCommand}" IsEnabled="{Binding CanEnable}" />
-            <MenuItem Header="禁用" Command="{Binding DisableCommand}" IsEnabled="{Binding CanDisable}" />
+            <MenuItem Header="启用" Command="{Binding EnableCommand}" IsVisible="{Binding CanEnable}" />
+            <MenuItem Header="禁用" Command="{Binding DisableCommand}" IsVisible="{Binding CanDisable}" />
             <MenuItem Header="移到本地" Command="{Binding MoveWorkshopCommand}" IsVisible="{Binding ShowMove}" />
             <Separator />
             <MenuItem Header="重命名" Command="{Binding RenameCommand}" IsEnabled="{Binding CanRename}" />
@@ -214,8 +214,8 @@
                         <TextBlock Text="详情" />
                     </StackPanel>
                 </Button>
-                <Button Content="启用" Command="{Binding EnableCommand}" IsEnabled="{Binding CanEnable}" />
-                <Button Content="禁用" Command="{Binding DisableCommand}" IsEnabled="{Binding CanDisable}" />
+                <Button Content="启用" Command="{Binding EnableCommand}" IsVisible="{Binding CanEnable}" />
+                <Button Content="禁用" Command="{Binding DisableCommand}" IsVisible="{Binding CanDisable}" />
                 <Button IsEnabled="{Binding HasSelection}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Text="更多" />

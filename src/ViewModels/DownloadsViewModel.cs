@@ -221,4 +221,13 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
     [RelayCommand]
     private Task OpenWorkshopAsync() => Selected is { } record && CanOpenWorkshop
         ? _workspace.OpenAsync(WorkshopService.BrowserUrl(record.Id)) : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task ClearDownloadHistory() {
+        if (await _workspace.Desktop.ConfirmAsync("清除下载历史", "你确定要清除下载历史吗", "确定")) {
+            _workspace.State.ClearDownloadHistory();
+            History = _workspace.State.DownloadHistory;
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success,"下载历史","成功清除下载历史记录。");
+        }
+    }
 }

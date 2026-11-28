@@ -26,12 +26,7 @@
         </ResourceDictionary>
     </Window.Resources>
     <Window.WindowDecorationsTheme>
-        <ControlTheme TargetType="WindowDrawnDecorations" BasedOn="{StaticResource MainWindowChrome}">
-            <Style Selector="^ /template/ Button#LaunchGameButton">
-                <Setter Property="Command" Value="{Binding #ShellWindow.((vm:WorkspaceViewModel)DataContext).LaunchGameCommand}" />
-                <Setter Property="IsEnabled" Value="{Binding #WorkspaceSurface.IsEnabled}" />
-            </Style>
-        </ControlTheme>
+        <ControlTheme TargetType="WindowDrawnDecorations" BasedOn="{StaticResource MainWindowChrome}" />
     </Window.WindowDecorationsTheme>
     <Window.Styles>
         <Style Selector="ListBoxItem.nav">
@@ -53,8 +48,14 @@
     </Window.Styles>
     <Grid Margin="{Binding #ShellWindow.WindowDecorationMargin}">
         <Grid x:Name="WorkspaceSurface" ColumnDefinitions="190,*">
-            <Grid Margin="12,10,12,10" RowDefinitions="*,Auto" RowSpacing="8">
-                <ListBox SelectedIndex="{Binding SelectedPage, Mode=TwoWay}"
+            <Grid Margin="12,10,12,10" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                <Button x:Name="LaunchGameButton" Command="{Binding LaunchGameCommand}" HorizontalAlignment="Stretch" Padding="8,8">
+                    <FlexPanel HorizontalAlignment="Center" ColumnSpacing="6">
+                        <LucideIcon Foreground="{DynamicResource AccentTextBrush}" Kind="Play" />
+                        <TextBlock Text="启动游戏" />
+                    </FlexPanel>
+                </Button>
+                <ListBox Grid.Row="1" SelectedIndex="{Binding SelectedPage, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0" AutoScrollToSelectedItem="False"
                          AutomationProperties.Name="应用导航">
                     <ListBoxItem Classes="nav">
@@ -94,7 +95,7 @@
                         </StackPanel>
                     </ListBoxItem>
                 </ListBox>
-                <Border Grid.Row="1" Classes="card" Padding="10,8" ClipToBounds="True">
+                <Border Grid.Row="2" Classes="card" Padding="10,8" ClipToBounds="True">
                     <Grid RowDefinitions="32,Auto">
                         <TextBlock Text="{Binding Status}" ToolTip.Tip="{Binding Message}" Classes="secondary"
                                    LineHeight="16" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2"

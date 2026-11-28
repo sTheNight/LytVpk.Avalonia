@@ -18,7 +18,7 @@ public sealed partial class App : Application {
             window.InitializeWorkspace(state, desktop.Args ?? []);
             desktop.MainWindow = window;
         }
-
+        this.AttachDevTools();
         base.OnFrameworkInitializationCompleted();
     }
 

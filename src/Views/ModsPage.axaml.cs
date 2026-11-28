@@ -70,7 +70,7 @@ public partial class ModsPage : UserControl {
 
     private static string[] GetImportPaths(DragEventArgs args) =>
         (args.DataTransfer.TryGetFiles() ?? []).Select(file => file.TryGetLocalPath()).OfType<string>()
-            .Where(ModLibrary.CanImport).ToArray();
+            .Where(ModLibrary.CanImportDrop).ToArray();
 
     private void OnKeyDown(object? sender, KeyEventArgs args) {
         if (args.Key == Key.F && args.KeyModifiers.HasFlag(KeyModifiers.Control)) {

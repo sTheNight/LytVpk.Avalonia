@@ -4,9 +4,12 @@ using System.Text.RegularExpressions;
 
 namespace LytVpk.Avalonia.Services;
 
+internal sealed record ModConflictEntry(string ResourcePath, IReadOnlyList<ModItem> Mods);
+internal sealed record ModConflictReport(int CheckedCount, IReadOnlyList<ModConflictEntry> Conflicts);
+
 internal static partial class LibraryTools {
-    public static string Conflicts(IReadOnlyList<ModItem> mods, CancellationToken token) {
-        var entries = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+    public static ModConflictReport FindConflicts(IReadOnlyList<ModItem> mods, CancellationToken token) {
+        var entries = new Dictionary<string, List<ModItem>>(StringComparer.OrdinalIgnoreCase);
         var enabled = mods.Where(item => item.Location != ModLocation.Disabled && !item.Hidden && item.Warning is null).ToArray();
         foreach (var mod in enabled) {
             token.ThrowIfCancellationRequested();
@@ -17,17 +20,27 @@ internal static partial class LibraryTools {
                     continue;
                 if (!entries.TryGetValue(path, out var sources))
                     entries[path] = sources = [];
-                sources.Add(mod.Name);
+                sources.Add(mod);
             }
         }
-        var conflicts = entries.Where(item => item.Value.Count > 1).OrderBy(item => item.Key).ToArray();
-        if (conflicts.Length == 0)
-            return $"已检查 {enabled.Length} 个启用的 Mod，未发现同路径资源。";
+        var conflicts = entries
+            .Where(item => item.Value.Count > 1)
+            .OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(item => new ModConflictEntry(item.Key, item.Value))
+            .ToArray();
+        return new ModConflictReport(enabled.Length, conflicts);
+    }
 
-        var details = new StringBuilder($"已检查 {enabled.Length} 个 Mod，发现 {conflicts.Length} 处同路径资源。\n");
-        foreach (var (path, sources) in conflicts.Take(1000))
-            details.AppendLine().AppendLine(path).AppendLine($"  {string.Join(" · ", sources)}");
-        if (conflicts.Length > 1000)
+    public static string Conflicts(IReadOnlyList<ModItem> mods, CancellationToken token) {
+        var report = FindConflicts(mods, token);
+        if (report.Conflicts.Count == 0)
+            return $"已检查 {report.CheckedCount} 个启用的 Mod，未发现同路径资源。";
+
+        var details = new StringBuilder($"已检查 {report.CheckedCount} 个 Mod，发现 {report.Conflicts.Count} 处同路径资源。\n");
+        foreach (var conflict in report.Conflicts.Take(1000))
+            details.AppendLine().AppendLine(conflict.ResourcePath)
+                .AppendLine($"  {string.Join(" · ", conflict.Mods.Select(mod => mod.Name))}");
+        if (report.Conflicts.Count > 1000)
             details.AppendLine("以上显示前 1000 个结果。");
         return details.ToString();
     }
