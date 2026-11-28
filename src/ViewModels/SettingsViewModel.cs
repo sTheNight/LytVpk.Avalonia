@@ -15,7 +15,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
     [ObservableProperty] public partial string SnapshotFolder { get; private set; }
     public WorkspaceViewModel Workspace => _workspace;
-    public string Version => BuildInfo.DisplayVersion;
+    public string Version => $"{BuildInfo.AppVersion} ({BuildInfo.GitCommit})";
 
     internal SettingsViewModel(WorkspaceViewModel workspace) {
         _workspace = workspace;

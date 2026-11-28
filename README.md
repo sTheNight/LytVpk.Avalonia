@@ -6,4 +6,6 @@ AI 写的，人工参与量几乎为零，感谢 Gemini 和 ChatGPT，不保证�
 
 ## LICENSE
 
-[GPL-3.0 license](LICENSE)
+[GPL-3.0-only](LICENSE)
+
+[THIRD PART NOTICE](THIRD_PARTY_NOTICES.md)
