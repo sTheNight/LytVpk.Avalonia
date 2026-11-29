@@ -24,6 +24,19 @@
                     <Separator />
                     <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
                         <Border Classes="optionIcon">
+                            <LucideIcon Kind="Droplet" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Classes="optionText">
+                            <TextBlock Text="系统主题色" FontWeight="SemiBold" />
+                            <TextBlock Text="跟随 Windows 系统强调色，关闭后使用默认蓝色。" Classes="secondary" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="2" VerticalAlignment="Center"
+                                      IsChecked="{Binding UseSystemAccentColor, Mode=TwoWay}"
+                                      OffContent="关" OnContent="开" AutomationProperties.Name="系统主题色" />
+                    </Grid>
+                    <Separator />
+                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="optionIcon">
                             <LucideIcon Kind="Globe" />
                         </Border>
                         <StackPanel Grid.Column="1" Classes="optionText">

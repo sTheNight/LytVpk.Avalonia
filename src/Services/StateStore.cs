@@ -66,6 +66,7 @@ internal sealed record AppSettings {
     public string? LastActiveDirectory { get; init; }
     public List<DirectoryEntry>? SavedDirectories { get; init; } = [];
     public AppTheme Theme { get; init; } = new SystemTheme();
+    public bool? UseSystemAccentColor { get; init; }
     public string ApiLine { get; init; } = "primary";
     public string? SnapshotDirectory { get; init; }
     public bool? WorkshopMetaEnabled { get; init; }

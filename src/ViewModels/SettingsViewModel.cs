@@ -11,6 +11,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     private bool _loading;
 
     [ObservableProperty] public partial int ThemeIndex { get; set; }
+    [ObservableProperty] public partial bool UseSystemAccentColor { get; set; }
     [ObservableProperty] public partial int ApiLineIndex { get; set; }
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
     [ObservableProperty] public partial string SnapshotFolder { get; private set; }
@@ -31,6 +32,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             DarkTheme => 2,
             SystemTheme => 0
         };
+        UseSystemAccentColor = settings.UseSystemAccentColor != false;
         ApiLineIndex = settings.ApiLine == "backup" ? 1 : 0;
         KeepWorkshopMetadata = settings.WorkshopMetaEnabled != false;
         SnapshotFolder = _workspace.State.SnapshotDirectory;
@@ -45,6 +47,15 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         var theme = Themes[value];
         if (!Equals(theme.Value, settings.Theme.Value) && TrySave(settings with { Theme = theme }))
             App.ApplyTheme(theme);
+    }
+
+    partial void OnUseSystemAccentColorChanged(bool value) {
+        var settings = _workspace.State.Settings;
+        if (_loading || value == (settings.UseSystemAccentColor != false))
+            return;
+
+        if (TrySave(settings with { UseSystemAccentColor = value }))
+            App.ApplySystemAccent(value);
     }
 
     partial void OnApiLineIndexChanged(int value) {
