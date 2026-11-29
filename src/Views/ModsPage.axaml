@@ -38,6 +38,8 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="Margin" Value="0" />
             <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="*,Auto" DragDrop.AllowDrop="True">
@@ -85,31 +87,33 @@
                     </FlexPanel>
                 </Border>
                 <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="8">
-                    <TextBox x:Name="SearchBox" MinHeight="36" Flex.Basis="230" Flex.Grow="1" PlaceholderText="搜索名称、文件或标签" Text="{Binding Search, Mode=TwoWay}"
+                    <TextBox x:Name="SearchBox" MinHeight="36" Flex.Basis="230" Flex.Grow="1000" PlaceholderText="搜索名称、文件或标签" Text="{Binding Search, Mode=TwoWay}"
                              AutomationProperties.Name="搜索 Mod" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" Flex.Shrink="0">
-                        <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding LocationIndex, Mode=TwoWay}"
-                                  AutomationProperties.Name="按位置筛选">
-                            <ComboBoxItem Content="全部位置" />
-                            <ComboBoxItem Content="本地" />
-                            <ComboBoxItem Content="创意工坊" />
-                            <ComboBoxItem Content="禁用目录" />
-                        </ComboBox>
-                        <ComboBox Width="120" MinHeight="36" VerticalAlignment="Center" ItemsSource="{Binding Categories}"
-                                  SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" AutomationProperties.Name="按类型筛选">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                    <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
-                        </ComboBox>
-                        <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
-                                  AutomationProperties.Name="排序">
-                            <ComboBoxItem Content="名称排序" />
-                            <ComboBoxItem Content="最近修改" />
-                            <ComboBoxItem Content="大小排序" />
-                        </ComboBox>
-                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource StrokeBrush}"
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Flex.Grow="1" Flex.Shrink="0">
+                        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left">
+                            <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding LocationIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="按位置筛选">
+                                <ComboBoxItem Content="全部位置" />
+                                <ComboBoxItem Content="本地" />
+                                <ComboBoxItem Content="创意工坊" />
+                                <ComboBoxItem Content="禁用目录" />
+                            </ComboBox>
+                            <ComboBox Width="120" MinHeight="36" VerticalAlignment="Center" ItemsSource="{Binding Categories}"
+                                      SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" AutomationProperties.Name="按类型筛选">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <ComboBox Width="112" MinHeight="36" VerticalAlignment="Center" SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="排序">
+                                <ComboBoxItem Content="名称排序" />
+                                <ComboBoxItem Content="最近修改" />
+                                <ComboBoxItem Content="大小排序" />
+                            </ComboBox>
+                        </StackPanel>
+                        <Border Grid.Column="1" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource StrokeBrush}"
                                 BorderThickness="1" CornerRadius="6" VerticalAlignment="Center">
                             <TabStrip SelectedIndex="{Binding ViewIndex, Mode=TwoWay}" AutomationProperties.Name="显示方式">
                                 <TabStripItem ToolTip.Tip="列表视图" AutomationProperties.Name="列表视图" Padding="9,3">
@@ -120,7 +124,7 @@
                                 </TabStripItem>
                             </TabStrip>
                         </Border>
-                    </StackPanel>
+                    </Grid>
                 </FlexPanel>
                 <Border Classes="card" ClipToBounds="True" DragDrop.AllowDrop="True" MinHeight="220">
                     <Grid RowDefinitions="Auto,*">
@@ -144,7 +148,7 @@
                                     <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10" Margin="3,4">
                                         <Grid ColumnDefinitions="34,*" ColumnSpacing="9">
                                             <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="34" Height="34">
-                                                <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" />
+                                                <LucideIcon Kind="{Binding CategoryIcon}" Foreground="{DynamicResource AccentTextBrush}" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -160,24 +164,25 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <ListBox Grid.Row="1" Classes="modItems modCards reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}"
+                        <ListBox x:Name="ModCardsList" Grid.Row="1" Classes="modItems modCards reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}"
                                  Background="Transparent" BorderThickness="0" Padding="12"
                                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                  ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
-                                 SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片">
+                                 SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片"
+                                 Loaded="OnCardsLoaded" SizeChanged="OnCardsSizeChanged">
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <WrapPanel ItemSpacing="10" LineSpacing="10" />
+                                    <UniformGrid Columns="4" ColumnSpacing="10" RowSpacing="10" VerticalAlignment="Top" />
                                 </ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="svc:ModItem">
-                                    <Border Width="216" Classes="card" Background="Transparent" Padding="12">
+                                    <Border Classes="card" Background="Transparent" Padding="12">
                                         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                                 <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="32" Height="32">
-                                                    <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" Size="16" />
+                                                    <LucideIcon Kind="{Binding CategoryIcon}" Foreground="{DynamicResource AccentTextBrush}" Size="16" />
                                                 </Border>
                                                 <ContentControl Grid.Column="1" Content="{Binding}" ContentTemplate="{StaticResource ModStatusTemplate}"
                                                                 HorizontalAlignment="Right" VerticalAlignment="Center" />

@@ -1,4 +1,5 @@
-﻿using Microsoft.Win32;
+﻿using Lucide.Avalonia;
+using Microsoft.Win32;
 using SharpCompress.Archives;
 using System.Globalization;
 using System.IO.Compression;
@@ -28,6 +29,15 @@ internal sealed record ModItem(
     };
     public string TagsText => string.Join(" · ", Tags);
     public string FileCountText => $"{FileCount} 个资源";
+    public LucideIconKind CategoryIcon => Category switch {
+        "地图" => LucideIconKind.Map,
+        "人物" => LucideIconKind.User,
+        "武器" => LucideIconKind.Crosshair,
+        "音频" => LucideIconKind.Volume2,
+        "脚本" => LucideIconKind.FileCode,
+        "界面" => LucideIconKind.LayoutTemplate,
+        _ => LucideIconKind.Package
+    };
 }
 
 internal sealed record BatchResult(int Count, IReadOnlyList<string> Errors) {

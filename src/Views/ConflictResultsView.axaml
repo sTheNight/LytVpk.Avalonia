@@ -72,7 +72,7 @@
                                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
                                                         <Border Background="{DynamicResource TintBrush}" CornerRadius="5"
                                                                 Width="28" Height="28" VerticalAlignment="Center">
-                                                            <LucideIcon Kind="Package" Size="14"
+                                                            <LucideIcon Kind="{Binding Item.CategoryIcon}" Size="14"
                                                                         Foreground="{DynamicResource AccentTextBrush}" />
                                                         </Border>
                                                         <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">

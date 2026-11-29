@@ -66,7 +66,7 @@
             <!-- Compact Fluent Icon Badge (when no preview) -->
             <Border IsVisible="{Binding !HasPreview}" Width="56" Height="56" CornerRadius="6"
                     Background="{DynamicResource TintBrush}" VerticalAlignment="Top">
-                <LucideIcon Kind="Package" Size="26" Foreground="{DynamicResource AccentTextBrush}" />
+                <LucideIcon Kind="{Binding Item.CategoryIcon}" Size="26" Foreground="{DynamicResource AccentTextBrush}" />
             </Border>
 
             <!-- Title & Meta -->

@@ -1,5 +1,6 @@
 ﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -10,6 +11,9 @@ using LytVpk.Avalonia.ViewModels;
 namespace LytVpk.Avalonia.Views;
 
 public partial class ModsPage : UserControl {
+    private const double MinCardWidth = 216;
+    private const double CardSpacing = 10;
+
     public ModsPage() {
         InitializeComponent();
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -17,6 +21,23 @@ public partial class ModsPage : UserControl {
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(ContextRequestedEvent, PrepareModContextMenu, RoutingStrategies.Tunnel);
         AddHandler(DoubleTappedEvent, OnModDoubleTapped);
+    }
+
+    private void OnCardsLoaded(object? sender, RoutedEventArgs args) => UpdateCardColumns(ModCardsList.Bounds.Width);
+
+    private void OnCardsSizeChanged(object? sender, SizeChangedEventArgs args) => UpdateCardColumns(args.NewSize.Width);
+
+    private void UpdateCardColumns(double width) {
+        if (ModCardsList.ItemsPanelRoot is not UniformGrid grid)
+            return;
+
+        var available = width - ModCardsList.Padding.Left - ModCardsList.Padding.Right;
+        if (available <= 0)
+            return;
+
+        var columns = Math.Max(1, (int)Math.Floor((available + CardSpacing) / (MinCardWidth + CardSpacing)));
+        if (grid.Columns != columns)
+            grid.Columns = columns;
     }
 
     private void OnModDoubleTapped(object? sender, TappedEventArgs args) {
