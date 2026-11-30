@@ -122,6 +122,9 @@ internal static class WorkshopService {
             ?? throw new InvalidDataException("找不到这个工坊物品。");
     }
 
+    public static string? TryGetCachedCreatorName(string? steamId64) =>
+        !string.IsNullOrWhiteSpace(steamId64) && CreatorNames.TryGetValue(steamId64, out var cached) ? cached : null;
+
     public static async Task<string?> GetCreatorNameAsync(string? steamId64, CancellationToken token) {
         if (string.IsNullOrWhiteSpace(steamId64) ||
             !ulong.TryParse(steamId64, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ||

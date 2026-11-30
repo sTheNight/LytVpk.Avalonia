@@ -125,10 +125,12 @@
                                                 </Border>
                                             </Grid>
                                         </Border>
-                                        <Grid Grid.Row="1" Margin="12,10" RowDefinitions="Auto,Auto" RowSpacing="6">
+                                        <Grid Grid.Row="1" Margin="12,10" RowDefinitions="Auto,Auto,Auto" RowSpacing="4">
                                             <TextBlock Text="{Binding Item.Label}" FontWeight="SemiBold" MinHeight="40" MaxLines="2"
                                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Row="1" Text="{Binding Summary}" Classes="secondary"
+                                            <TextBlock Grid.Row="1" Text="{Binding Author, TargetNullValue=' '}" Classes="secondary"
+                                                       FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Row="2" Text="{Binding Summary}" Classes="secondary"
                                                        TextTrimming="CharacterEllipsis" />
                                         </Grid>
                                     </Grid>

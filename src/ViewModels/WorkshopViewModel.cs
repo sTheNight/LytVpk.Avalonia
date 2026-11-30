@@ -23,6 +23,8 @@ internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : Observa
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCover))]
     public partial Bitmap? Cover { get; set; }
+    [ObservableProperty]
+    public partial string? Author { get; set; } = WorkshopService.TryGetCachedCreatorName(item.Creator);
 }
 
 internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : ObservableObject {
@@ -36,6 +38,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private CancellationTokenSource? _previewRequest;
     private CancellationTokenSource? _coverRequest;
     private CancellationTokenSource? _authorRequest;
+    private CancellationTokenSource? _listAuthorRequest;
 
     [ObservableProperty] public partial string? Query { get; set; }
     [ObservableProperty] public partial int SortIndex { get; set; }
@@ -94,7 +97,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     }
 
     [RelayCommand]
-    private Task SearchAsync() => WorkshopService.TryParseId(CurrentQuery) is { } id ? OpenIdAsync(id) : SearchResultsAsync();
+    private Task SearchAsync() => SearchResultsAsync();
 
     partial void OnSortIndexChanged(int value) {
         if (value >= 0 && !_watch && !HasDetail)
@@ -143,6 +146,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
 
     private void SetList(IReadOnlyList<WorkshopItem> items, string empty) {
         _coverRequest?.Cancel();
+        _listAuthorRequest?.Cancel();
         var previous = Results;
         Results = items.Select(item => new WorkshopTileViewModel(item)).ToArray();
         ListHint = empty;
@@ -151,8 +155,30 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             tile.Cover = null;
             bitmap?.Dispose();
         }
-        if (Results.Count > 0)
+        if (Results.Count > 0) {
             _ = LoadCoversAsync(Results);
+            _ = LoadTileAuthorsAsync(Results);
+        }
+    }
+
+    private async Task LoadTileAuthorsAsync(IReadOnlyList<WorkshopTileViewModel> tiles) {
+        using var request = new CancellationTokenSource();
+        using var slots = new SemaphoreSlim(4);
+        _listAuthorRequest = request;
+        try {
+            await Task.WhenAll(tiles.Where(tile => string.IsNullOrWhiteSpace(tile.Author) && !string.IsNullOrWhiteSpace(tile.Item.Creator))
+                .Select(async tile => {
+                    await slots.WaitAsync(request.Token);
+                    try {
+                        var name = await WorkshopService.GetCreatorNameAsync(tile.Item.Creator, request.Token);
+                        if (!request.IsCancellationRequested && !string.IsNullOrWhiteSpace(name))
+                            tile.Author = name;
+                    } finally { slots.Release(); }
+                }));
+        } catch (OperationCanceledException) when (request.IsCancellationRequested) { } finally {
+            if (ReferenceEquals(_listAuthorRequest, request))
+                _listAuthorRequest = null;
+        }
     }
 
     private async Task LoadCoversAsync(IReadOnlyList<WorkshopTileViewModel> tiles) {
@@ -206,7 +232,9 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private void ShowDetail(WorkshopItem item) {
         var previous = Detail;
         var sameItem = previous?.Id == item.Id;
-        var author = !string.IsNullOrWhiteSpace(item.Author) ? item.Author : sameItem ? previous?.Author : null;
+        var author = !string.IsNullOrWhiteSpace(item.Author) ? item.Author
+            : sameItem && !string.IsNullOrWhiteSpace(previous?.Author) ? previous.Author
+            : WorkshopService.TryGetCachedCreatorName(item.Creator);
         if (author != item.Author)
             item = item with { Author = author };
 
@@ -302,8 +330,14 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
 
     [RelayCommand] private Task OpenHomeAsync() => workspace.OpenAsync(WorkshopService.BrowserHome);
     [RelayCommand]
-    private Task OpenAuthorAsync() => Detail?.Creator is { } creator && HasCreator
-        ? workspace.OpenAsync(WorkshopService.ProfileUrl(creator)) : Task.CompletedTask;
+    private async Task OpenAuthorAsync() {
+        if (Detail?.Creator is not { } creator || !HasCreator)
+            return;
+        var label = string.IsNullOrWhiteSpace(AuthorName) ? creator : $"{AuthorName} ({creator})";
+        if (!await workspace.Desktop.ConfirmAsync("打开作者主页", $"在浏览器中打开 {label} 的 Steam 个人主页？", "打开"))
+            return;
+        await workspace.OpenAsync(WorkshopService.ProfileUrl(creator));
+    }
     [RelayCommand]
     private Task OpenItemAsync() => Detail is { } item
         ? workspace.OpenAsync(WorkshopService.BrowserUrl(item.Id)) : Task.CompletedTask;
