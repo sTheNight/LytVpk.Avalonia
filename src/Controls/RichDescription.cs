@@ -7,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using LytVpk.Avalonia.Services;
-using System.Diagnostics;
 using System.Net;
 using System.Text.RegularExpressions;
 
@@ -646,10 +645,8 @@ public sealed partial class RichDescription : UserControl {
                 return;
 
             if (HitTestLink(end) is { } uri) {
-                try {
-                    Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
-                    e.Handled = true;
-                } catch (Exception) { }
+                _ = ExternalLauncher.TryOpenAsync(this, uri);
+                e.Handled = true;
             }
         }
 

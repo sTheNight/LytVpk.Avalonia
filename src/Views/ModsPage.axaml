@@ -23,7 +23,7 @@
             <MenuItem Header="重命名" Command="{Binding RenameCommand}" IsEnabled="{Binding CanRename}" />
             <MenuItem Header="修改标签" Command="{Binding TagCommand}" IsEnabled="{Binding CanEdit}" />
             <MenuItem Header="切换隐藏状态" Command="{Binding ToggleHiddenCommand}" IsEnabled="{Binding CanEdit}" />
-            <MenuItem Header="移到回收站" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
+            <MenuItem Header="{Binding DeleteLabel}" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
             <Separator />
             <MenuItem Header="导出 ZIP" Command="{Binding ExportCommand}" />
             <MenuItem Header="打开所在目录" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding HasDetail}" />
@@ -248,7 +248,7 @@
                                 <MenuItem Header="重命名" Command="{Binding RenameCommand}" IsEnabled="{Binding CanRename}" />
                                 <MenuItem Header="修改标签" Command="{Binding TagCommand}" IsEnabled="{Binding CanEdit}" />
                                 <MenuItem Header="切换隐藏状态" Command="{Binding ToggleHiddenCommand}" IsEnabled="{Binding CanEdit}" />
-                                <MenuItem Header="移到回收站" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
+                                <MenuItem Header="{Binding DeleteLabel}" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
                             </MenuFlyout>
                         </Button.Flyout>
                     </Button>

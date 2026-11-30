@@ -9,7 +9,6 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Lucide.Avalonia;
 using LytVpk.Avalonia.Services;
-using System.Diagnostics;
 
 namespace LytVpk.Avalonia.Controls;
 
@@ -101,10 +100,8 @@ internal sealed class DescriptionImage : Panel {
             return;
 
         var target = _link ?? _uri;
-        try {
-            Process.Start(new ProcessStartInfo { FileName = target.AbsoluteUri, UseShellExecute = true });
-            e.Handled = true;
-        } catch (Exception) { }
+        _ = ExternalLauncher.TryOpenAsync(this, target);
+        e.Handled = true;
     }
 
     private async Task LoadAsync() {

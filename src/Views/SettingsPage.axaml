@@ -66,20 +66,35 @@
             </Border>
             <TextBlock Text="存储" Classes="sectionTitle" />
             <Border Classes="card" Padding="16">
-                <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                    <Border Classes="optionIcon">
-                        <LucideIcon Kind="FolderOpen" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Classes="optionText">
-                        <TextBlock Text="快照保存目录" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding SnapshotFolder}" Classes="secondary" TextTrimming="CharacterEllipsis"
-                                   ToolTip.Tip="{Binding SnapshotFolder}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
-                        <Button Content="更改" Command="{Binding PickSnapshotCommand}" />
-                        <Button Content="恢复默认" Command="{Binding ResetSnapshotCommand}" />
-                    </StackPanel>
-                </Grid>
+                <StackPanel Spacing="14">
+                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="optionIcon">
+                            <LucideIcon Kind="FolderOpen" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Classes="optionText">
+                            <TextBlock Text="快照保存目录" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding SnapshotFolder}" Classes="secondary" TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding SnapshotFolder}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
+                            <Button Content="更改" Command="{Binding PickSnapshotCommand}" />
+                            <Button Content="恢复默认" Command="{Binding ResetSnapshotCommand}" />
+                        </StackPanel>
+                    </Grid>
+                    <Separator />
+                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
+                        <Border Classes="optionIcon">
+                            <LucideIcon Kind="Trash" />
+                        </Border>
+                        <StackPanel Grid.Column="1" Classes="optionText">
+                            <TextBlock Text="优先永久删除" FontWeight="SemiBold" />
+                            <TextBlock Text="删除 Mod 时直接永久删除而非移到回收站，操作前仍会弹出确认框。" Classes="secondary" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="2" VerticalAlignment="Center"
+                                      IsChecked="{Binding PreferPermanentDelete, Mode=TwoWay}"
+                                      OffContent="关" OnContent="开" AutomationProperties.Name="优先永久删除" />
+                    </Grid>
+                </StackPanel>
             </Border>
             <TextBlock Text="关于 LytVPK" Classes="sectionTitle" />
             <Border Classes="card" Padding="16">

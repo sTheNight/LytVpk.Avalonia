@@ -20,7 +20,7 @@ internal interface IDesktopDialogs {
     Task<string?> ReadClipboardAsync();
     Task WriteClipboardAsync(string text);
     void ShowNotification(DesktopNotificationType type, string title, string message);
-    void OpenExternal(string target);
+    Task OpenExternalAsync(string target);
 }
 
 internal sealed record ServerInput(string Name, string Address, int Weight);
@@ -177,14 +177,13 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
     [RelayCommand]
     private Task LaunchGameAsync() => OpenAsync("steam://run/550");
 
-    internal Task OpenAsync(string target) {
+    internal async Task OpenAsync(string target) {
         try {
-            Desktop.OpenExternal(target);
+            await Desktop.OpenExternalAsync(target);
             if (!Busy)
                 SetStatus("已发送打开请求。");
         } catch (Exception exception) when (exception is Win32Exception or IOException or InvalidOperationException or ArgumentException) {
             Desktop.ShowNotification(DesktopNotificationType.Error, "无法打开目标", exception.Message);
         }
-        return Task.CompletedTask;
     }
 }

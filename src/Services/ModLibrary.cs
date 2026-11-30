@@ -110,10 +110,16 @@ internal static partial class ModLibrary {
             roots.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Steam"));
         else if (OperatingSystem.IsMacOS())
             roots.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Steam"));
-        else
-            roots.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".local", "share", "Steam"));
+        else {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            roots.Add(Path.Combine(home, ".local", "share", "Steam"));
+            roots.Add(Path.Combine(home, ".steam", "steam"));
+            roots.Add(Path.Combine(home, ".steam", "debian-installation"));
+            roots.Add(Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"));
+            roots.Add(Path.Combine(home, "snap", "steam", "common", ".local", "share", "Steam"));
+        }
 
-        foreach (var root in roots.ToArray()) {
+        foreach (var root in roots.Distinct(Files.PathComparer).ToArray()) {
             var libraries = Path.Combine(root, "steamapps", "libraryfolders.vdf");
             if (File.Exists(libraries))
                 roots.AddRange(ValvePair().Matches(File.ReadAllText(libraries)).Cast<Match>()
@@ -121,7 +127,8 @@ internal static partial class ModLibrary {
                     .Select(match => match.Groups[2].Value.Replace(@"\\", @"\")));
         }
 
-        return roots.Select(root => Path.Combine(root, "steamapps", "common", "Left 4 Dead 2", "left4dead2", "addons"))
+        return roots.Distinct(Files.PathComparer)
+            .Select(root => Path.Combine(root, "steamapps", "common", "Left 4 Dead 2", "left4dead2", "addons"))
             .FirstOrDefault(Directory.Exists);
     }
 

@@ -14,6 +14,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     [ObservableProperty] public partial bool UseSystemAccentColor { get; set; }
     [ObservableProperty] public partial int ApiLineIndex { get; set; }
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
+    [ObservableProperty] public partial bool PreferPermanentDelete { get; set; }
     [ObservableProperty] public partial string SnapshotFolder { get; private set; }
     public WorkspaceViewModel Workspace => _workspace;
     public string Version => $"{BuildInfo.AppVersion} ({BuildInfo.GitCommit})";
@@ -35,6 +36,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         UseSystemAccentColor = settings.UseSystemAccentColor != false;
         ApiLineIndex = settings.ApiLine == "backup" ? 1 : 0;
         KeepWorkshopMetadata = settings.WorkshopMetaEnabled != false;
+        PreferPermanentDelete = settings.PreferPermanentDelete == true;
         SnapshotFolder = _workspace.State.SnapshotDirectory;
         _loading = false;
     }
@@ -76,6 +78,15 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         if (TrySave(settings with { WorkshopMetaEnabled = value }) && _workspace.Addons is not null)
             _ = _workspace.RunAsync("设置已保存，正在刷新 Mod 列表…", _workspace.Mods.ScanAsync,
                 "设置已保存，但 Mod 列表刷新失败");
+    }
+
+    partial void OnPreferPermanentDeleteChanged(bool value) {
+        var settings = _workspace.State.Settings;
+        if (_loading || value == (settings.PreferPermanentDelete == true))
+            return;
+
+        if (TrySave(settings with { PreferPermanentDelete = value }))
+            _workspace.Mods.RefreshDeleteMode();
     }
 
     private bool TrySave(AppSettings settings) {

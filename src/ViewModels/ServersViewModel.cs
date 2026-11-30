@@ -134,19 +134,16 @@ internal sealed partial class ServersViewModel : ObservableObject {
     [RelayCommand]
     private Task DirectAsync() => _workspace.RunAsync("正在准备直连…", async _ => {
         if (await _workspace.Desktop.EditServerAsync(null, direct: true) is { } target)
-            Connect(target.Name, target.Address);
+            await ConnectAsync(target.Name, target.Address);
         else
             _workspace.SetStatus("已取消连接。");
     });
 
-    private Task ConnectToAsync(string name, string address) => _workspace.RunAsync("正在连接…", _ => {
-        Connect(name, address);
-        return Task.CompletedTask;
-    });
+    private Task ConnectToAsync(string name, string address) => _workspace.RunAsync("正在连接…", _ => ConnectAsync(name, address));
 
-    private void Connect(string name, string address) {
+    private async Task ConnectAsync(string name, string address) {
         var normalized = ServerAddress.Parse(address).Value;
-        _workspace.Desktop.OpenExternal($"steam://connect/{normalized}");
+        await _workspace.Desktop.OpenExternalAsync($"steam://connect/{normalized}");
         var recent = (_workspace.State.ServerData.RecentServers ?? []).Where(item => item.Address != normalized)
             .Prepend(new RecentlyConnected(string.IsNullOrWhiteSpace(name) ? normalized : name, normalized,
                 DateTimeOffset.UtcNow.ToUnixTimeSeconds()))

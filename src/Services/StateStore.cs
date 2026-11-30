@@ -70,6 +70,7 @@ internal sealed record AppSettings {
     public string ApiLine { get; init; } = "primary";
     public string? SnapshotDirectory { get; init; }
     public bool? WorkshopMetaEnabled { get; init; }
+    public bool? PreferPermanentDelete { get; init; }
 }
 
 internal sealed class StateStore {

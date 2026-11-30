@@ -1,7 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
-using Microsoft.VisualBasic.FileIO;
 using System.Collections.ObjectModel;
 
 namespace LytVpk.Avalonia.ViewModels;
@@ -40,6 +39,7 @@ internal sealed partial class ModsViewModel : ObservableObject {
     [ObservableProperty] public partial bool CanEdit { get; private set; }
     [ObservableProperty] public partial bool CanRename { get; private set; }
     [ObservableProperty] public partial bool CanRecycle { get; private set; }
+    [ObservableProperty] public partial string DeleteLabel { get; private set; } = "移到回收站";
     public bool HasDetail => Detail is not null;
     public bool ShowMove => Detail?.Location == ModLocation.Workshop;
     public bool ShowWorkshop => WorkshopService.TryParseId(Detail?.WorkshopId) is not null;
@@ -117,13 +117,21 @@ internal sealed partial class ModsViewModel : ObservableObject {
         RefreshSelection();
     }
 
+    private bool PreferPermanentDelete => _workspace.State.Settings.PreferPermanentDelete == true;
+
+    internal void RefreshDeleteMode() {
+        var permanent = PreferPermanentDelete;
+        CanRecycle = CanEdit && (permanent || Files.CanMoveToTrash);
+        DeleteLabel = permanent ? "永久删除" : "移到回收站";
+    }
+
     private void RefreshSelection() {
         CanEnable = Selection.Any(mod => mod.Location == ModLocation.Disabled);
         CanDisable = Selection.Any(mod => mod.Location == ModLocation.Addons);
         HasSelection = Selection.Count > 0;
         CanEdit = HasSelection && Selection.All(item => item.Location != ModLocation.Workshop);
         CanRename = CanEdit && Selection.Count == 1;
-        CanRecycle = CanEdit && OperatingSystem.IsWindows();
+        RefreshDeleteMode();
         Status = $"{Results.Count} / {_items.Length} 个 Mod" +
             (HasSelection ? $"  ·  已选 {Selection.Count} 个" : "");
         Detail = Selection.Count == 1 ? Selection[0] : null;
@@ -287,14 +295,26 @@ internal sealed partial class ModsViewModel : ObservableObject {
     [RelayCommand]
     private async Task RecycleAsync() {
         var items = Selection.ToArray();
-        if (!OperatingSystem.IsWindows() ||
+        if (items.Length == 0)
+            return;
+
+        if (PreferPermanentDelete) {
+            if (!await _workspace.Desktop.ConfirmAsync("永久删除",
+                    $"将永久删除 {items.Length} 个 Mod 及其同名伴随文件，此操作无法撤销，是否继续？", "永久删除"))
+                return;
+            await MutateAsync(items, "永久删除", item => {
+                foreach (var path in ModLibrary.Bundle(item.Path))
+                    File.Delete(path);
+            });
+            return;
+        }
+
+        if (!Files.CanMoveToTrash ||
             !await _workspace.Desktop.ConfirmAsync("移到回收站", $"将 {items.Length} 个 Mod 及其同名伴随文件移到回收站？", "移到回收站"))
             return;
         await MutateAsync(items, "移到回收站", item => {
-            if (!OperatingSystem.IsWindows())
-                return;
             foreach (var path in ModLibrary.Bundle(item.Path))
-                FileSystem.DeleteFile(path, UIOption.OnlyErrorDialogs, RecycleOption.SendToRecycleBin, UICancelOption.ThrowException);
+                Files.MoveToTrash(path);
         });
     }
 }

@@ -5,7 +5,6 @@ using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using LytVpk.Avalonia.Services;
 using LytVpk.Avalonia.ViewModels;
-using System.Diagnostics;
 
 namespace LytVpk.Avalonia.Views;
 
@@ -123,6 +122,6 @@ public sealed partial class MainWindow : Window, IDesktopDialogs {
         Notifications.Show(new Notification(title, message, severity, TimeSpan.FromSeconds(seconds)));
     }
 
-    void IDesktopDialogs.OpenExternal(string target) =>
-        Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true });
+    Task IDesktopDialogs.OpenExternalAsync(string target) =>
+        ExternalLauncher.OpenAsync(this, target);
 }
