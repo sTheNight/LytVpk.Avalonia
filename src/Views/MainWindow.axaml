@@ -9,6 +9,7 @@
         Title="LytVPK 求生工具箱" Icon="/Assets/AppIcon.png"
         ExtendClientAreaToDecorationsHint="True" WindowDecorations="Full"
         Width="1240" Height="800" MinWidth="860" MinHeight="620"
+        FontFamily="{StaticResource ContentControlThemeFontFamily}"
         Background="{DynamicResource ShellBrush}" FontSize="14" WindowStartupLocation="CenterScreen">
     <Window.DataTemplates>
         <DataTemplate DataType="vm:ModsViewModel"><views:ModsPage /></DataTemplate>

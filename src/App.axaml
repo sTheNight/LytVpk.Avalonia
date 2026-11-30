@@ -5,6 +5,7 @@
              RequestedThemeVariant="Dark">
     <Application.Resources>
         <ResourceDictionary>
+            <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI, Inter, Noto Sans, Adwaita Sans, Cantarell, PingFang SC, Microsoft YaHei UI, Noto Sans CJK SC, sans-serif</FontFamily>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="ShellBrush" Color="#EDF1F5" />
