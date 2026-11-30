@@ -9,10 +9,15 @@
             <Grid RowDefinitions="Auto,Auto">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,10" MinHeight="32">
                     <TextBlock Text="下载队列" Classes="sectionTitle" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Content="取消下载" Command="{Binding CancelDownloadsCommand}"
-                            IsVisible="{Binding HasActiveTasks}" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Content="{Binding CancelSelectedLabel}" Command="{Binding CancelSelectedDownloadsCommand}"
+                                IsVisible="{Binding HasSelectedTasks}" />
+                        <Button Content="全部取消" Command="{Binding CancelDownloadsCommand}"
+                                IsVisible="{Binding HasActiveTasks}" />
+                    </StackPanel>
                 </Grid>
-                <ListBox Grid.Row="1" ItemsSource="{Binding ActiveTasks}" IsVisible="{Binding HasActiveTasks}"
+                <ListBox Grid.Row="1" ItemsSource="{Binding ActiveTasks}" SelectedItems="{Binding SelectedTasks}"
+                         SelectionMode="Multiple" IsVisible="{Binding HasActiveTasks}"
                          Background="Transparent" BorderThickness="0" Padding="6,0,6,8"
                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
