@@ -1,4 +1,5 @@
 ﻿using Avalonia.Media.Imaging;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -17,6 +18,8 @@ internal sealed record WorkshopItem {
     [JsonPropertyName("file_size"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public long? FileSize { get; init; }
     [JsonPropertyName("file_type")] public int FileType { get; init; }
+    [JsonPropertyName("creator")] public string? Creator { get; init; }
+    [JsonIgnore] public string? Author { get; init; }
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public long? Views { get; init; }
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public long? Subscriptions { get; init; }
     public int Result { get; init; }
@@ -54,12 +57,16 @@ internal static class WorkshopService {
     private sealed record Envelope(WorkshopResponse? Response);
     private sealed record WorkshopResponse([property: JsonPropertyName("publishedfiledetails")] WorkshopItem[]? Items, int Total);
     private const int GameId = 550;
+    private const ulong SteamId64Base = 76561197960265728UL;
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(22) };
+    private static readonly ConcurrentDictionary<string, string> CreatorNames = new(StringComparer.Ordinal);
+    private sealed record MiniProfileResponse([property: JsonPropertyName("persona_name")] string? PersonaName);
 
     private static string BaseUrl(string line) => line == "backup"
         ? "https://lytvpk-backup.laoyutang.cn" : "https://l4d2-workshop-api.laoyutang.cn/v1";
 
     public static string BrowserUrl(string id) => $"https://steamcommunity.com/sharedfiles/filedetails/?id={id}";
+    public static string ProfileUrl(string steamId64) => $"https://steamcommunity.com/profiles/{steamId64}";
     public static string BrowserHome => $"https://steamcommunity.com/app/{GameId}/workshop/";
 
     public static string? TryParseId(string? input) {
@@ -113,6 +120,32 @@ internal static class WorkshopService {
             .ConfigureAwait(false);
         return result?.Response?.Items?.FirstOrDefault(item => item.Id == id)
             ?? throw new InvalidDataException("找不到这个工坊物品。");
+    }
+
+    public static async Task<string?> GetCreatorNameAsync(string? steamId64, CancellationToken token) {
+        if (string.IsNullOrWhiteSpace(steamId64) ||
+            !ulong.TryParse(steamId64, NumberStyles.None, CultureInfo.InvariantCulture, out var id) ||
+            id <= SteamId64Base)
+            return null;
+
+        if (CreatorNames.TryGetValue(steamId64, out var cached))
+            return cached;
+
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
+        request.CancelAfter(TimeSpan.FromSeconds(6));
+        try {
+            var accountId = id - SteamId64Base;
+            var profile = await Client.GetFromJsonAsync<MiniProfileResponse>(
+                $"https://steamcommunity.com/miniprofile/{accountId}/json", StateStore.Json, request.Token).ConfigureAwait(false);
+            var name = profile?.PersonaName?.Trim();
+            if (string.IsNullOrEmpty(name))
+                return null;
+            CreatorNames[steamId64] = name;
+            return name;
+        } catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or
+                                             JsonException or IOException) {
+            return null;
+        }
     }
 
     public static async Task<WorkshopItem[]> GetDownloadsAsync(string line, WorkshopItem item, CancellationToken token) {
@@ -230,6 +263,7 @@ internal static class WorkshopService {
                 var metadata = new {
                     workshop_id = item.Id,
                     title = item.Title,
+                    author = item.Author,
                     description = item.Description,
                     preview_url = item.PreviewUrl,
                     file_url = item.FileUrl,

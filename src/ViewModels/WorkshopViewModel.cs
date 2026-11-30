@@ -35,6 +35,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private (string Query, string Sort, string Type, string? Tag) _search;
     private CancellationTokenSource? _previewRequest;
     private CancellationTokenSource? _coverRequest;
+    private CancellationTokenSource? _authorRequest;
 
     [ObservableProperty] public partial string? Query { get; set; }
     [ObservableProperty] public partial int SortIndex { get; set; }
@@ -57,6 +58,8 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     public partial Bitmap? Preview { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Description))]
     public partial bool IsLoadingDetail { get; private set; }
+    [ObservableProperty] public partial string? AuthorName { get; private set; }
+    [ObservableProperty] public partial bool HasCreator { get; private set; }
     public bool Empty => Results.Count == 0;
     public bool HasDetail => Detail is not null;
     public bool HasPreview => Preview is not null;
@@ -203,7 +206,16 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private void ShowDetail(WorkshopItem item) {
         var previous = Detail;
         var sameItem = previous?.Id == item.Id;
+        var author = !string.IsNullOrWhiteSpace(item.Author) ? item.Author : sameItem ? previous?.Author : null;
+        if (author != item.Author)
+            item = item with { Author = author };
+
         Detail = item;
+        AuthorName = author;
+        HasCreator = WorkshopService.TryParseId(item.Creator) == item.Creator;
+        if (string.IsNullOrWhiteSpace(author) && HasCreator)
+            _ = LoadAuthorAsync(item);
+
         SyncWatchButton();
         if (sameItem && previous?.PreviewUrl == item.PreviewUrl)
             return;
@@ -215,9 +227,28 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             _ = LoadPreviewAsync(url);
     }
 
+    private async Task LoadAuthorAsync(WorkshopItem item) {
+        _authorRequest?.Cancel();
+        using var request = new CancellationTokenSource();
+        _authorRequest = request;
+        try {
+            var name = await WorkshopService.GetCreatorNameAsync(item.Creator, request.Token);
+            if (request.IsCancellationRequested || Detail?.Id != item.Id || string.IsNullOrWhiteSpace(name))
+                return;
+            AuthorName = name;
+            Detail = Detail with { Author = name };
+        } finally {
+            if (ReferenceEquals(_authorRequest, request))
+                _authorRequest = null;
+        }
+    }
+
     [RelayCommand]
     private Task BackAsync() {
         Detail = null;
+        AuthorName = null;
+        HasCreator = false;
+        _authorRequest?.Cancel();
         _previewRequest?.Cancel();
         ReplacePreview(null);
         workspace.SetStatus("已返回工坊结果。");
@@ -270,6 +301,9 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private Task DownloadAsync() => Detail is { } item ? workspace.Downloads.DownloadAsync(item) : Task.CompletedTask;
 
     [RelayCommand] private Task OpenHomeAsync() => workspace.OpenAsync(WorkshopService.BrowserHome);
+    [RelayCommand]
+    private Task OpenAuthorAsync() => Detail?.Creator is { } creator && HasCreator
+        ? workspace.OpenAsync(WorkshopService.ProfileUrl(creator)) : Task.CompletedTask;
     [RelayCommand]
     private Task OpenItemAsync() => Detail is { } item
         ? workspace.OpenAsync(WorkshopService.BrowserUrl(item.Id)) : Task.CompletedTask;

@@ -198,6 +198,14 @@
                             <StackPanel Grid.Column="1" Margin="20" Spacing="10" HorizontalAlignment="Stretch" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Detail.Caption}" Classes="secondary" />
                                 <TextBlock Text="{Binding Detail.Label}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasCreator}">
+                                    <TextBlock Text="作者" Classes="secondary" VerticalAlignment="Center" />
+                                    <Button Command="{Binding OpenAuthorCommand}" Padding="6,2" MinHeight="24"
+                                            Background="Transparent" BorderThickness="0" ToolTip.Tip="在 Steam 中查看作者主页">
+                                        <TextBlock Text="{Binding AuthorName, TargetNullValue='查看 Steam 主页'}"
+                                                   Foreground="{DynamicResource AccentTextBrush}" TextTrimming="CharacterEllipsis" />
+                                    </Button>
+                                </StackPanel>
                                 <WrapPanel HorizontalAlignment="Stretch" ItemSpacing="6" LineSpacing="6">
                                     <Button Content="下载到 addons" Classes="accent" Command="{Binding DownloadCommand}" />
                                     <Button Content="{Binding WatchAction}" Command="{Binding SaveWatchCommand}" />
