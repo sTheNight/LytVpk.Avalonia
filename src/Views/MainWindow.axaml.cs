@@ -41,7 +41,7 @@ public sealed partial class MainWindow : Window, IDesktopDialogs {
             args.Handled = true;
             return;
         }
-        if (DataContext is WorkspaceViewModel { Busy: false } && GetDumpPath(args) is not null) {
+        if (DataContext is WorkspaceViewModel && GetDumpPath(args) is not null) {
             args.DragEffects = DragDropEffects.Copy;
             args.Handled = true;
         }
@@ -52,7 +52,7 @@ public sealed partial class MainWindow : Window, IDesktopDialogs {
             args.Handled = true;
             return;
         }
-        if (DataContext is not WorkspaceViewModel { Busy: false } viewModel || GetDumpPath(args) is not { } path)
+        if (DataContext is not WorkspaceViewModel viewModel || GetDumpPath(args) is not { } path)
             return;
         args.Handled = true;
         viewModel.SelectedPage = 4;

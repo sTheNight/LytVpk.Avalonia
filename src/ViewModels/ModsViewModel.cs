@@ -85,7 +85,7 @@ internal sealed partial class ModsViewModel : ObservableObject {
         if (value is null)
             return;
         RecentChoice = null;
-        _ = _workspace.RunAsync("正在切换目录…", token => _workspace.SetAddonsAsync(value.Path, token));
+        _ = _workspace.RunAsync(TaskScope.ModLibrary, "正在切换目录…", token => _workspace.SetAddonsAsync(value.Path, token));
     }
 
     partial void OnSearchChanged(string? value) => Filter();
@@ -148,7 +148,7 @@ internal sealed partial class ModsViewModel : ObservableObject {
     }
 
     [RelayCommand]
-    private Task PickFolderAsync() => _workspace.RunAsync("正在选择游戏目录…", async token => {
+    private Task PickFolderAsync() => _workspace.RunAsync(TaskScope.ModLibrary, "正在选择游戏目录…", async token => {
         if (await _workspace.Desktop.FolderAsync("选择 Left 4 Dead 2 安装目录或 addons 文件夹") is { } path)
             await _workspace.SetAddonsAsync(path, token);
         else
@@ -156,17 +156,17 @@ internal sealed partial class ModsViewModel : ObservableObject {
     });
 
     [RelayCommand]
-    private Task DetectAsync() => _workspace.RunAsync("正在查找 Steam 游戏目录…", async token => {
+    private Task DetectAsync() => _workspace.RunAsync(TaskScope.ModLibrary, "正在查找 Steam 游戏目录…", async token => {
         var path = await Task.Run(ModLibrary.DetectSteamFolder, token)
             ?? throw new DirectoryNotFoundException("Steam 库中未找到 Left 4 Dead 2，请手动选择目录。");
         await _workspace.SetAddonsAsync(path, token);
     });
 
     [RelayCommand]
-    private Task RefreshAsync() => _workspace.RunAsync("正在扫描 Mod…", ScanAsync);
+    private Task RefreshAsync() => _workspace.RunAsync(TaskScope.ModLibrary, "正在扫描 Mod…", ScanAsync);
 
     [RelayCommand]
-    private Task ImportAsync() => _workspace.RunAsync("正在选择文件…", async token => {
+    private Task ImportAsync() => _workspace.RunAsync(TaskScope.ModLibrary, "正在选择文件…", async token => {
         var files = await _workspace.Desktop.OpenAsync("导入 VPK 或压缩包", Patterns, multiple: true);
         if (files.Length > 0)
             await ImportPathsAsync(files, token);
@@ -174,10 +174,10 @@ internal sealed partial class ModsViewModel : ObservableObject {
             _workspace.SetStatus("已取消导入。");
     });
 
-    internal bool CanDrop => HasFolder && !_workspace.Busy;
-    internal bool CanOpenContextMenu => !_workspace.Busy;
+    internal bool CanDrop => HasFolder && !_workspace.IsModLibraryBusy;
+    internal bool CanOpenContextMenu => !_workspace.IsModLibraryBusy;
     internal Task DropAsync(string[] paths) =>
-        _workspace.RunAsync("正在导入 Mod…", async token => {
+        _workspace.RunAsync(TaskScope.ModLibrary, "正在导入 Mod…", async token => {
             if (paths.Any(Directory.Exists)) {
                 var root = _workspace.RequireAddons();
                 var (expanded, scanErrors) = await Task.Run(() => ModLibrary.ExpandImportPaths(root, paths, token), token);
@@ -222,7 +222,7 @@ internal sealed partial class ModsViewModel : ObservableObject {
     }
 
     private Task MutateAsync(ModItem[] selection, string action, Action<ModItem> modify, bool notifyOnSuccess = true) =>
-        _workspace.RunAsync($"正在{action} Mod…", async token => {
+        _workspace.RunAsync(TaskScope.ModLibrary, $"正在{action} Mod…", async token => {
             var errors = new List<string>();
             var changed = 0;
             try {
@@ -260,7 +260,7 @@ internal sealed partial class ModsViewModel : ObservableObject {
     [RelayCommand]
     private Task ExportAsync() {
         var selected = Selection.ToArray();
-        return _workspace.RunAsync("正在导出…", async token => {
+        return _workspace.RunAsync(TaskScope.ModLibrary, "正在导出…", async token => {
             if (await _workspace.Desktop.SaveAsync("导出所选 Mod", "LytVPK-Mods.zip", "zip") is { } target) {
                 await Task.Run(() => ModLibrary.ExportZip(selected, target, token), token);
                 _workspace.SetStatus($"已导出到 {target}");

@@ -8,7 +8,7 @@ internal sealed partial class ToolsViewModel(WorkspaceViewModel workspace) : Obs
     [RelayCommand]
     private async Task ConflictsAsync() {
         ModConflictReport? report = null;
-        await workspace.RunAsync("正在运行资源冲突…", async token => {
+        await workspace.RunAsync(TaskScope.ModLibrary, "正在运行资源冲突…", async token => {
             workspace.RequireAddons();
             report = await Task.Run(() => LibraryTools.FindConflicts(workspace.Mods.Items, token), token);
             workspace.SetStatus("资源冲突完成。");
@@ -54,14 +54,14 @@ internal sealed partial class ToolsViewModel(WorkspaceViewModel workspace) : Obs
     }
 
     private Task ReportAsync(string title, Func<CancellationToken, string> action) =>
-        workspace.RunAsync($"正在运行{title}…", async token => {
+        workspace.RunAsync(TaskScope.ModLibrary, $"正在运行{title}…", async token => {
             var result = await Task.Run(() => action(token), token);
             workspace.SetStatus($"{title}完成。");
             await workspace.Desktop.ShowAsync(title, result);
         });
 
     [RelayCommand]
-    private Task SnapshotAsync() => workspace.RunAsync("正在创建 Mod 快照…", async token => {
+    private Task SnapshotAsync() => workspace.RunAsync(TaskScope.ModLibrary, "正在创建 Mod 快照…", async token => {
         var root = workspace.RequireAddons();
         var folder = workspace.State.SnapshotDirectory;
         if (!await workspace.Desktop.ConfirmAsync("创建 Mod 快照", $"将当前 addons 目录和加载顺序保存到\n{folder}？", "创建")) {
@@ -73,7 +73,7 @@ internal sealed partial class ToolsViewModel(WorkspaceViewModel workspace) : Obs
     });
 
     [RelayCommand]
-    private Task RestoreAsync() => workspace.RunAsync("正在打开 Mod 快照…", async token => {
+    private Task RestoreAsync() => workspace.RunAsync(TaskScope.ModLibrary, "正在打开 Mod 快照…", async token => {
         var snapshots = await workspace.Desktop.OpenAsync("选择 LytVPK 快照 ZIP", ["*.zip"]);
         if (snapshots is not [var snapshot] || await workspace.Desktop.FolderAsync("选择恢复位置，将创建新目录") is not { } target) {
             workspace.SetStatus("已取消恢复。");
@@ -85,7 +85,7 @@ internal sealed partial class ToolsViewModel(WorkspaceViewModel workspace) : Obs
     });
 
     [RelayCommand]
-    private Task LoadOrderAsync() => workspace.RunAsync("正在读取加载顺序…", async token => {
+    private Task LoadOrderAsync() => workspace.RunAsync(TaskScope.ModLibrary, "正在读取加载顺序…", async token => {
         var root = workspace.RequireAddons();
         var order = await Task.Run(() => LibraryTools.GetOrder(root), token);
         if (string.IsNullOrEmpty(order))

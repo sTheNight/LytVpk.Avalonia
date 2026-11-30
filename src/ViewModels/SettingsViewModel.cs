@@ -76,7 +76,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             return;
 
         if (TrySave(settings with { WorkshopMetaEnabled = value }) && _workspace.Addons is not null)
-            _ = _workspace.RunAsync("设置已保存，正在刷新 Mod 列表…", _workspace.Mods.ScanAsync,
+            _ = _workspace.RunAsync(TaskScope.ModLibrary, "设置已保存，正在刷新 Mod 列表…", _workspace.Mods.ScanAsync,
                 "设置已保存，但 Mod 列表刷新失败");
     }
 

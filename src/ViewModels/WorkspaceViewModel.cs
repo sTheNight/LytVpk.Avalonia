@@ -7,6 +7,8 @@ namespace LytVpk.Avalonia.ViewModels;
 
 internal enum DesktopNotificationType { Information, Success, Warning, Error }
 
+internal enum TaskScope { None, ModLibrary, Workshop, Servers, Downloads }
+
 internal interface IDesktopDialogs {
     Task<string?> FolderAsync(string title);
     Task<string[]> OpenAsync(string title, string[] patterns, bool multiple = false);
@@ -26,7 +28,17 @@ internal interface IDesktopDialogs {
 internal sealed record ServerInput(string Name, string Address, int Weight);
 
 internal sealed partial class WorkspaceViewModel : ObservableObject {
-    private CancellationTokenSource? _operation;
+    private sealed class ActiveTask(TaskScope scope, string message) {
+        public TaskScope Scope { get; } = scope;
+        public CancellationTokenSource Cancellation { get; } = new();
+        public string Message { get; set; } = message;
+        public bool IsIndeterminate { get; set; } = true;
+        public double Progress { get; set; }
+        public bool Superseded { get; set; }
+    }
+
+    private readonly List<ActiveTask> _activeTasks = [];
+    private ActiveTask? _primaryTask;
 
     internal StateStore State { get; }
     internal IDesktopDialogs Desktop { get; }
@@ -41,6 +53,10 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
     [ObservableProperty] public partial string Status { get; private set; }
     [ObservableProperty] public partial string Message { get; private set; }
     [ObservableProperty] public partial bool Busy { get; private set; }
+    [ObservableProperty] public partial bool IsModLibraryBusy { get; private set; }
+    [ObservableProperty] public partial bool IsWorkshopBusy { get; private set; }
+    [ObservableProperty] public partial bool IsServersBusy { get; private set; }
+    [ObservableProperty] public partial bool IsDownloadsBusy { get; private set; }
     [ObservableProperty] public partial bool IsIndeterminate { get; private set; }
     [ObservableProperty] public partial double Progress { get; private set; }
     [ObservableProperty] public partial int SelectedPage { get; set; } = 0;
@@ -88,7 +104,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
 
     internal async Task InitializeAsync(string[] args) {
         if (Addons is not null)
-            await RunAsync("正在扫描 Mod…", Mods.ScanAsync);
+            await RunAsync(TaskScope.ModLibrary, "正在扫描 Mod…", Mods.ScanAsync);
         if (State.ReadWarning is { } warning)
             SetStatus(warning);
 
@@ -126,12 +142,16 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
         Message = message;
     }
 
-    internal void ReportTransfer(TransferProgress transfer) {
-        if (_operation is null)
+    internal void ReportTransfer(TransferProgress transfer) => ReportTransfer(TaskScope.Downloads, transfer);
+
+    internal void ReportTransfer(TaskScope scope, TransferProgress transfer) {
+        if (FindTask(scope) is not { } task)
             return;
-        IsIndeterminate = transfer.Total is not > 0;
-        Progress = transfer.Percent;
-        SetStatus(transfer.Text);
+        task.IsIndeterminate = transfer.Total is not > 0;
+        task.Progress = transfer.Percent;
+        task.Message = transfer.Text;
+        if (ReferenceEquals(_primaryTask, task))
+            SyncProgressFromPrimary();
     }
 
     internal void BeginProgress(string message) {
@@ -140,39 +160,114 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
         SetStatus(message);
     }
 
-    internal async Task RunAsync(string message, Func<CancellationToken, Task> operation, string? errorNotificationTitle = null) {
-        if (_operation is not null) {
-            SetStatus("当前任务仍在运行。");
-            return;
-        }
-
-        using var cancel = new CancellationTokenSource();
-        _operation = cancel;
-        Busy = true;
-        BeginProgress(message);
-        try {
-            await operation(cancel.Token);
-        } catch (OperationCanceledException) when (cancel.IsCancellationRequested) {
-            SetStatus("任务已取消。");
-            Desktop.ShowNotification(DesktopNotificationType.Information, "任务已取消", "当前任务已停止。");
-        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or HttpRequestException or
-              InvalidDataException or FormatException or InvalidOperationException or System.Text.Json.JsonException or
-              TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException or Win32Exception or
-              ArgumentException or System.Security.SecurityException) {
-            var details = exception is OperationCanceledException ? "请求超时，请稍后重试。" : exception.Message;
-            SetStatus(details);
-            if (errorNotificationTitle is not null)
-                Desktop.ShowNotification(DesktopNotificationType.Error, errorNotificationTitle, details);
-            else
-                await Desktop.ShowAsync("操作未完成", details);
-        } finally {
-            Busy = false;
-            _operation = null;
+    internal void BeginProgress(TaskScope scope, string message) {
+        if (FindTask(scope) is { } task) {
+            task.IsIndeterminate = true;
+            task.Progress = 0;
+            task.Message = message;
+            if (ReferenceEquals(_primaryTask, task))
+                SyncProgressFromPrimary();
+        } else {
+            BeginProgress(message);
         }
     }
 
+    internal Task RunAsync(string message, Func<CancellationToken, Task> operation, string? errorNotificationTitle = null) =>
+        RunAsync(TaskScope.None, message, operation, errorNotificationTitle);
+
+    internal async Task RunAsync(TaskScope scope, string message, Func<CancellationToken, Task> operation,
+        string? errorNotificationTitle = null, bool replacePrevious = false) {
+        if (scope == TaskScope.None) {
+            try {
+                await operation(CancellationToken.None);
+            } catch (Exception exception) when (IsHandledException(exception)) {
+                await HandleErrorAsync(exception, errorNotificationTitle);
+            }
+            return;
+        }
+
+        if (FindTask(scope) is { } existing) {
+            if (!replacePrevious) {
+                SetStatus(ScopeBusyMessage(scope));
+                return;
+            }
+            existing.Superseded = true;
+            existing.Cancellation.Cancel();
+            _activeTasks.Remove(existing);
+        }
+
+        var task = new ActiveTask(scope, message);
+        _activeTasks.Add(task);
+        _primaryTask = task;
+        RefreshTaskStates();
+        SyncProgressFromPrimary();
+
+        try {
+            await operation(task.Cancellation.Token);
+        } catch (OperationCanceledException) when (task.Cancellation.IsCancellationRequested) {
+            if (!task.Superseded) {
+                SetStatus("任务已取消。");
+                Desktop.ShowNotification(DesktopNotificationType.Information, "任务已取消", "当前任务已停止。");
+            }
+        } catch (Exception exception) when (IsHandledException(exception)) {
+            await HandleErrorAsync(exception, errorNotificationTitle);
+        } finally {
+            _activeTasks.Remove(task);
+            task.Cancellation.Dispose();
+            if (ReferenceEquals(_primaryTask, task))
+                _primaryTask = _activeTasks.LastOrDefault();
+            RefreshTaskStates();
+            if (_primaryTask is not null)
+                SyncProgressFromPrimary();
+        }
+    }
+
+    internal void CancelScope(TaskScope scope) => FindTask(scope)?.Cancellation.Cancel();
+
     [RelayCommand]
-    private void Cancel() => _operation?.Cancel();
+    private void Cancel() => _primaryTask?.Cancellation.Cancel();
+
+    private ActiveTask? FindTask(TaskScope scope) => _activeTasks.LastOrDefault(item => item.Scope == scope);
+
+    private void RefreshTaskStates() {
+        Busy = _activeTasks.Count > 0;
+        IsModLibraryBusy = _activeTasks.Any(item => item.Scope == TaskScope.ModLibrary);
+        IsWorkshopBusy = _activeTasks.Any(item => item.Scope == TaskScope.Workshop);
+        IsServersBusy = _activeTasks.Any(item => item.Scope == TaskScope.Servers);
+        IsDownloadsBusy = _activeTasks.Any(item => item.Scope == TaskScope.Downloads);
+    }
+
+    private void SyncProgressFromPrimary() {
+        if (_primaryTask is not { } task)
+            return;
+        IsIndeterminate = task.IsIndeterminate;
+        Progress = task.Progress;
+        var suffix = _activeTasks.Count > 1 ? $"（另有 {_activeTasks.Count - 1} 个后台任务）" : "";
+        SetStatus(task.Message + suffix);
+    }
+
+    private async Task HandleErrorAsync(Exception exception, string? errorNotificationTitle) {
+        var details = exception is OperationCanceledException ? "请求超时，请稍后重试。" : exception.Message;
+        SetStatus(details);
+        if (errorNotificationTitle is not null)
+            Desktop.ShowNotification(DesktopNotificationType.Error, errorNotificationTitle, details);
+        else
+            await Desktop.ShowAsync("操作未完成", details);
+    }
+
+    private static string ScopeBusyMessage(TaskScope scope) => scope switch {
+        TaskScope.ModLibrary => "当前有 Mod 操作正在运行。",
+        TaskScope.Workshop => "创意工坊正在加载。",
+        TaskScope.Servers => "当前有服务器查询正在运行。",
+        TaskScope.Downloads => "当前有下载或解析任务正在运行。",
+        _ => "当前任务仍在运行。"
+    };
+
+    private static bool IsHandledException(Exception exception) =>
+        exception is IOException or UnauthorizedAccessException or HttpRequestException or
+            InvalidDataException or FormatException or InvalidOperationException or System.Text.Json.JsonException or
+            TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException or Win32Exception or
+            ArgumentException or System.Security.SecurityException;
 
     [RelayCommand]
     private Task LaunchGameAsync() => OpenAsync("steam://run/550");

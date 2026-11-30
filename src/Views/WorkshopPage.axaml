@@ -67,7 +67,7 @@
                             <Button Grid.Column="2" Content="ID 直达" Command="{Binding DirectCommand}" />
                         </Grid>
                         <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
-                            <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}" IsEnabled="{Binding !Workspace.Busy}"
+                            <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
                                       MinWidth="112" AutomationProperties.Name="工坊排序">
                                 <ComboBoxItem Content="热门趋势" />
                                 <ComboBoxItem Content="最近更新" />
@@ -163,7 +163,7 @@
                                 <TextBlock Text="返回工坊结果" />
                             </StackPanel>
                         </Button>
-                        <Button Grid.Column="1" IsEnabled="{Binding !Workspace.Busy}"
+                        <Button Grid.Column="1"
                                 AutomationProperties.Name="复制工坊信息">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <LucideIcon Kind="Copy" />

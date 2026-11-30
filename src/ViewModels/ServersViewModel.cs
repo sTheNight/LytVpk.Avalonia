@@ -93,7 +93,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
         });
 
     [RelayCommand]
-    private Task RefreshAsync() => _workspace.RunAsync("正在查询服务器…", async token => {
+    private Task RefreshAsync() => _workspace.RunAsync(TaskScope.Servers, "正在查询服务器…", async token => {
         var servers = Servers.ToArray();
         using var limit = new SemaphoreSlim(6);
         var refreshed = await Task.WhenAll(servers.Select(async row => {
@@ -114,7 +114,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
 
     [RelayCommand]
     private Task PlayersAsync() => Selected is not { } row ? Task.CompletedTask
-        : _workspace.RunAsync("正在查询玩家…", async token => {
+        : _workspace.RunAsync(TaskScope.Servers, "正在查询玩家…", async token => {
             var address = ServerAddress.Parse(row.Address);
             var info = await SourceServer.InfoAsync(address, token);
             var players = await SourceServer.PlayersAsync(address, token);

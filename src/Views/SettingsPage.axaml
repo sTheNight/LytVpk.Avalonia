@@ -58,7 +58,7 @@
                             <TextBlock Text="工坊信息存储" FontWeight="SemiBold" />
                             <TextBlock Text="在下载的 VPK 旁记录物品标题和来源。" Classes="secondary" TextWrapping="Wrap" />
                         </StackPanel>
-                        <ToggleSwitch Grid.Column="2" VerticalAlignment="Center" IsEnabled="{Binding !Workspace.Busy}"
+                        <ToggleSwitch Grid.Column="2" VerticalAlignment="Center" IsEnabled="{Binding !Workspace.IsModLibraryBusy}"
                                       IsChecked="{Binding KeepWorkshopMetadata, Mode=TwoWay}"
                                       OffContent="关" OnContent="开" AutomationProperties.Name="工坊信息存储" />
                     </Grid>

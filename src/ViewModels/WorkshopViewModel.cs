@@ -71,7 +71,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private string Line => workspace.State.Settings.ApiLine;
     private string CurrentQuery => Query?.Trim() ?? "";
 
-    internal Task EnsureInitialResultsAsync() => _hasRequestedResults || _watch || HasDetail || workspace.Busy
+    internal Task EnsureInitialResultsAsync() => _hasRequestedResults || _watch || HasDetail || workspace.IsWorkshopBusy
         ? Task.CompletedTask : SearchResultsAsync();
 
     [RelayCommand]
@@ -94,7 +94,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private Task SearchAsync() => WorkshopService.TryParseId(CurrentQuery) is { } id ? OpenIdAsync(id) : SearchResultsAsync();
 
     partial void OnSortIndexChanged(int value) {
-        if (value >= 0 && !_watch && !HasDetail && !workspace.Busy)
+        if (value >= 0 && !_watch && !HasDetail)
             _ = SearchResultsAsync();
     }
 
@@ -103,7 +103,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         Tags[Math.Clamp(CategoryIndex, 0, Tags.Length - 1)]));
 
     private Task LoadPageAsync(int page, (string Query, string Sort, string Type, string? Tag)? request = null) =>
-        workspace.RunAsync("正在读取创意工坊…", async token => {
+        workspace.RunAsync(TaskScope.Workshop, "正在读取创意工坊…", async token => {
             _hasRequestedResults = true;
             var search = request ?? _search;
             var result = await WorkshopService.SearchAsync(Line, page, search.Query, search.Sort, search.Type, search.Tag, token);
@@ -118,7 +118,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             CanPrevious = page > 1;
             CanNext = page < totalPages;
             workspace.SetStatus($"工坊返回 {result.Total:N0} 个结果。");
-        });
+        }, replacePrevious: true);
 
     [RelayCommand] private Task PreviousAsync() => LoadPageAsync(_page - 1);
     [RelayCommand] private Task NextAsync() => LoadPageAsync(_page + 1);
@@ -177,7 +177,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
 
     [RelayCommand]
     private Task OpenDetailAsync(WorkshopItem? item) => item is null ? Task.CompletedTask
-        : workspace.RunAsync("正在读取工坊详情…", async token => {
+        : workspace.RunAsync(TaskScope.Workshop, "正在读取工坊详情…", async token => {
             if (WorkshopService.TryParseId(item.Id) != item.Id)
                 throw new InvalidDataException("工坊物品 ID 无效。");
             IsLoadingDetail = true;
@@ -195,9 +195,10 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
                 ShowDetail(merged);
                 workspace.SetStatus($"已加载 {merged.Label}");
             } finally {
-                IsLoadingDetail = false;
+                if (Detail?.Id == item.Id)
+                    IsLoadingDetail = false;
             }
-        });
+        }, replacePrevious: true);
 
     private void ShowDetail(WorkshopItem item) {
         var previous = Detail;
