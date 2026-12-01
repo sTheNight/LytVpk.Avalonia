@@ -123,7 +123,8 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             PageLabel = $"第 {page} 页 / 共 {totalPages} 页";
             CanPrevious = page > 1;
             CanNext = page < totalPages;
-            workspace.SetStatus($"工坊返回 {result.Total:N0} 个结果。");
+            if (!token.IsCancellationRequested)
+                workspace.SetStatus($"工坊返回 {result.Total:N0} 个结果。");
         }, replacePrevious: true);
 
     [RelayCommand] private Task PreviousAsync() => LoadPageAsync(_page - 1);
@@ -213,7 +214,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             ShowDetail(item);
             try {
                 var detail = await WorkshopService.DetailAsync(Line, item.Id, token);
-                if (!ReferenceEquals(Detail, item))
+                if (token.IsCancellationRequested || Detail?.Id != item.Id)
                     return;
 
                 var merged = detail with {
