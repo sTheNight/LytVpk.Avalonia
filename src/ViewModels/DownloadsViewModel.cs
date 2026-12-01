@@ -224,14 +224,20 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
                 await _workspace.RunAsync(TaskScope.ModLibrary, "正在刷新 Mod 列表…", _workspace.Mods.ScanAsync);
         }
 
-        var result = new BatchResult(success, errors).Summary("下载");
-        if (historyWarning is not null)
-            result += $"\n部分下载记录暂时无法保存到磁盘。{historyWarning}";
-        _workspace.SetStatus(result);
-        if (errors.Count > 0 || historyWarning is not null)
+        if (errors.Count > 0 || historyWarning is not null) {
+            var result = new BatchResult(success, errors).Summary("下载");
+            if (historyWarning is not null)
+                result += $"\n部分下载记录暂时无法保存到磁盘。{historyWarning}";
+            _workspace.SetStatus(result);
             await _workspace.Desktop.ShowAsync("下载结果", result);
-        else
+        } else if (success > 0) {
+            var result = new BatchResult(success, errors).Summary("下载");
+            _workspace.SetStatus(result);
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "下载完成", $"已安装 {success:N0} 个工坊物品到 addons。");
+        } else {
+            _workspace.SetStatus("下载任务已取消。");
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Information, "下载已取消", "所有下载任务已取消。");
+        }
     }
 
     private void PublishProgress(DownloadTaskViewModel task, TransferProgress transfer) {
