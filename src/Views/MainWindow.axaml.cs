@@ -28,10 +28,12 @@ public sealed partial class MainWindow : Window, IDesktopDialogs {
                 eventArgs.Cancel = true;
                 return;
             }
-            if (!viewModel.Busy)
+            if (!viewModel.HasBlockingTasks) {
+                viewModel.CancelReadOnlyTasks();
                 return;
+            }
             eventArgs.Cancel = true;
-            viewModel.SetStatus("请等待当前任务结束，或点击取消任务。");
+            viewModel.SetStatus("请等待文件操作或下载任务结束，或先取消任务。");
         };
     }
 

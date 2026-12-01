@@ -102,12 +102,40 @@
                                    LineHeight="16" VerticalAlignment="Center" TextWrapping="Wrap" MaxLines="2"
                                    TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite" />
                         <Grid Grid.Row="1" Classes="reveal" Classes.shown="{Binding Busy}" IsVisible="{Binding Busy}"
-                              ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,6,0,0">
+                              ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="0,6,0,0">
                             <ProgressBar IsIndeterminate="{Binding IsIndeterminate}" Value="{Binding Progress}"
                                          MinWidth="0" ClipToBounds="True" VerticalAlignment="Center"
                                          AutomationProperties.Name="任务进度" />
-                            <Button Grid.Column="1" Command="{Binding CancelCommand}" Width="28" Height="28" Padding="4"
-                                    AutomationProperties.Name="取消任务" ToolTip.Tip="取消任务">
+                            <Button Grid.Column="1" IsVisible="{Binding HasMultipleTasks}" Width="28" Height="28" Padding="4"
+                                    AutomationProperties.Name="查看全部后台任务" ToolTip.Tip="查看并管理所有后台任务">
+                                <LucideIcon Kind="List" Size="14" />
+                                <Button.Flyout>
+                                    <Flyout Placement="TopEdgeAlignedLeft">
+                                        <StackPanel Spacing="8" MinWidth="240" MaxWidth="320">
+                                            <TextBlock Text="进行中的任务" FontWeight="SemiBold" />
+                                            <ItemsControl ItemsSource="{Binding ActiveTasks}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="vm:ActiveTaskItem">
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                                                            <StackPanel Spacing="2" VerticalAlignment="Center">
+                                                                <TextBlock Text="{Binding ScopeLabel}" FontSize="12" FontWeight="SemiBold" />
+                                                                <TextBlock Text="{Binding Message}" Classes="secondary" FontSize="12"
+                                                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Message}" />
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Command="{Binding CancelCommand}" Width="26" Height="26" Padding="4"
+                                                                    VerticalAlignment="Center" ToolTip.Tip="取消此任务" AutomationProperties.Name="取消此任务">
+                                                                <LucideIcon Kind="X" Size="13" />
+                                                            </Button>
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Button Grid.Column="2" Command="{Binding CancelCommand}" Width="28" Height="28" Padding="4"
+                                    AutomationProperties.Name="取消任务" ToolTip.Tip="{Binding CancelPrimaryTip}">
                                 <LucideIcon Kind="X" Size="14" />
                             </Button>
                         </Grid>

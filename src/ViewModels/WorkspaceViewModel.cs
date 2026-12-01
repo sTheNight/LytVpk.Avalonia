@@ -1,6 +1,7 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 
 namespace LytVpk.Avalonia.ViewModels;
@@ -27,18 +28,31 @@ internal interface IDesktopDialogs {
 
 internal sealed record ServerInput(string Name, string Address, int Weight);
 
-internal sealed partial class WorkspaceViewModel : ObservableObject {
-    private sealed class ActiveTask(TaskScope scope, string message) {
-        public TaskScope Scope { get; } = scope;
-        public CancellationTokenSource Cancellation { get; } = new();
-        public string Message { get; set; } = message;
-        public bool IsIndeterminate { get; set; } = true;
-        public double Progress { get; set; }
-        public bool Superseded { get; set; }
-    }
+internal sealed partial class ActiveTaskItem(TaskScope scope, string message) : ObservableObject {
+    public TaskScope Scope { get; } = scope;
+    public CancellationTokenSource Cancellation { get; } = new();
+    public bool Superseded { get; set; }
 
-    private readonly List<ActiveTask> _activeTasks = [];
-    private ActiveTask? _primaryTask;
+    [ObservableProperty] public partial string Message { get; set; } = message;
+    [ObservableProperty] public partial bool IsIndeterminate { get; set; } = true;
+    [ObservableProperty] public partial double Progress { get; set; }
+
+    public string ScopeLabel => Scope switch {
+        TaskScope.ModLibrary => "Mod 管理",
+        TaskScope.Workshop => "创意工坊",
+        TaskScope.Servers => "服务器",
+        TaskScope.Downloads => "下载队列",
+        _ => "后台任务"
+    };
+
+    [RelayCommand]
+    private void Cancel() => Cancellation.Cancel();
+}
+
+internal sealed partial class WorkspaceViewModel : ObservableObject {
+    private ActiveTaskItem? _primaryTask;
+
+    public ObservableCollection<ActiveTaskItem> ActiveTasks { get; } = [];
 
     internal StateStore State { get; }
     internal IDesktopDialogs Desktop { get; }
@@ -53,6 +67,8 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
     [ObservableProperty] public partial string Status { get; private set; }
     [ObservableProperty] public partial string Message { get; private set; }
     [ObservableProperty] public partial bool Busy { get; private set; }
+    [ObservableProperty] public partial bool HasMultipleTasks { get; private set; }
+    [ObservableProperty] public partial string CancelPrimaryTip { get; private set; } = "取消任务";
     [ObservableProperty] public partial bool IsModLibraryBusy { get; private set; }
     [ObservableProperty] public partial bool IsWorkshopBusy { get; private set; }
     [ObservableProperty] public partial bool IsServersBusy { get; private set; }
@@ -61,6 +77,8 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
     [ObservableProperty] public partial double Progress { get; private set; }
     [ObservableProperty] public partial int SelectedPage { get; set; } = 0;
     [ObservableProperty] public partial ObservableObject CurrentPage { get; private set; }
+
+    internal bool HasBlockingTasks => IsModLibraryBusy || IsDownloadsBusy;
 
     private readonly ObservableObject[] _pages;
 
@@ -193,11 +211,11 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
             }
             existing.Superseded = true;
             existing.Cancellation.Cancel();
-            _activeTasks.Remove(existing);
+            ActiveTasks.Remove(existing);
         }
 
-        var task = new ActiveTask(scope, message);
-        _activeTasks.Add(task);
+        var task = new ActiveTaskItem(scope, message);
+        ActiveTasks.Add(task);
         _primaryTask = task;
         RefreshTaskStates();
         SyncProgressFromPrimary();
@@ -207,15 +225,16 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
         } catch (OperationCanceledException) when (task.Cancellation.IsCancellationRequested) {
             if (!task.Superseded) {
                 SetStatus("任务已取消。");
-                Desktop.ShowNotification(DesktopNotificationType.Information, "任务已取消", "当前任务已停止。");
+                Desktop.ShowNotification(DesktopNotificationType.Information, "任务已取消", $"已停止「{task.ScopeLabel}」任务。");
             }
         } catch (Exception exception) when (IsHandledException(exception)) {
-            await HandleErrorAsync(exception, errorNotificationTitle);
+            if (!task.Superseded)
+                await HandleErrorAsync(exception, errorNotificationTitle);
         } finally {
-            _activeTasks.Remove(task);
+            ActiveTasks.Remove(task);
             task.Cancellation.Dispose();
             if (ReferenceEquals(_primaryTask, task))
-                _primaryTask = _activeTasks.LastOrDefault();
+                _primaryTask = ActiveTasks.LastOrDefault();
             RefreshTaskStates();
             if (_primaryTask is not null)
                 SyncProgressFromPrimary();
@@ -224,17 +243,26 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
 
     internal void CancelScope(TaskScope scope) => FindTask(scope)?.Cancellation.Cancel();
 
+    internal void CancelReadOnlyTasks() {
+        foreach (var task in ActiveTasks.Where(item => item.Scope is TaskScope.Workshop or TaskScope.Servers).ToArray()) {
+            task.Superseded = true;
+            task.Cancellation.Cancel();
+        }
+    }
+
     [RelayCommand]
     private void Cancel() => _primaryTask?.Cancellation.Cancel();
 
-    private ActiveTask? FindTask(TaskScope scope) => _activeTasks.LastOrDefault(item => item.Scope == scope);
+    private ActiveTaskItem? FindTask(TaskScope scope) => ActiveTasks.LastOrDefault(item => item.Scope == scope);
 
     private void RefreshTaskStates() {
-        Busy = _activeTasks.Count > 0;
-        IsModLibraryBusy = _activeTasks.Any(item => item.Scope == TaskScope.ModLibrary);
-        IsWorkshopBusy = _activeTasks.Any(item => item.Scope == TaskScope.Workshop);
-        IsServersBusy = _activeTasks.Any(item => item.Scope == TaskScope.Servers);
-        IsDownloadsBusy = _activeTasks.Any(item => item.Scope == TaskScope.Downloads);
+        Busy = ActiveTasks.Count > 0;
+        HasMultipleTasks = ActiveTasks.Count > 1;
+        IsModLibraryBusy = ActiveTasks.Any(item => item.Scope == TaskScope.ModLibrary);
+        IsWorkshopBusy = ActiveTasks.Any(item => item.Scope == TaskScope.Workshop);
+        IsServersBusy = ActiveTasks.Any(item => item.Scope == TaskScope.Servers);
+        IsDownloadsBusy = ActiveTasks.Any(item => item.Scope == TaskScope.Downloads);
+        CancelPrimaryTip = _primaryTask is { } primary ? $"取消「{primary.ScopeLabel}」任务" : "取消任务";
     }
 
     private void SyncProgressFromPrimary() {
@@ -242,7 +270,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
             return;
         IsIndeterminate = task.IsIndeterminate;
         Progress = task.Progress;
-        var suffix = _activeTasks.Count > 1 ? $"（另有 {_activeTasks.Count - 1} 个后台任务）" : "";
+        var suffix = ActiveTasks.Count > 1 ? $"（另有 {ActiveTasks.Count - 1} 个后台任务）" : "";
         SetStatus(task.Message + suffix);
     }
 
