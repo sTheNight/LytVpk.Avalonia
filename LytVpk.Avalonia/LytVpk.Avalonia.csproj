@@ -24,7 +24,7 @@
     <EmbeddedResource Include="../LICENSE" LogicalName="LytVpk.License" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../generators/LytVpk.Generators/LytVpk.Generators.csproj"
+    <ProjectReference Include="../LytVpk.Avalonia.Generators/LytVpk.Avalonia.Generators.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
     <CompilerVisibleProperty Include="RootNamespace" />

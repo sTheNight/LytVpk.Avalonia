@@ -302,7 +302,7 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
         if (await _workspace.Desktop.ConfirmAsync("清除下载历史", "你确定要清除下载历史吗", "确定")) {
             _workspace.State.ClearDownloadHistory();
             History = _workspace.State.DownloadHistory;
-            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success,"下载历史","成功清除下载历史记录。");
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "下载历史", "成功清除下载历史记录。");
         }
     }
 }

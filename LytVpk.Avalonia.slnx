@@ -1,4 +1,4 @@
 <Solution>
-  <Project Path="generators/LytVpk.Generators/LytVpk.Generators.csproj" />
-  <Project Path="src/LytVpk.Avalonia.csproj" />
+  <Project Path="LytVpk.Avalonia.Generators/LytVpk.Avalonia.Generators.csproj" />
+  <Project Path="LytVpk.Avalonia/LytVpk.Avalonia.csproj" />
 </Solution>

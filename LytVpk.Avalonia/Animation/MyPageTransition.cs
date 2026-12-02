@@ -16,15 +16,12 @@ public sealed class MyPageTransition : IPageTransition {
     private readonly AvaloniaAnimation _fadeOut = new() {
         Duration = TimeSpan.FromMilliseconds(150),
         Easing = new SplineEasing(0.7, 0, 1, 0.5),
-        Children =
-        {
-            new KeyFrame
-            {
+        Children = {
+            new KeyFrame {
                 Cue = new Cue(0),
                 Setters = { new Setter { Property = Visual.OpacityProperty, Value = 1d } }
             },
-            new KeyFrame
-            {
+            new KeyFrame {
                 Cue = new Cue(1),
                 Setters = { new Setter { Property = Visual.OpacityProperty, Value = 0d } }
             }
@@ -42,7 +39,8 @@ public sealed class MyPageTransition : IPageTransition {
         try {
             using (to?.SetValue(InputElement.IsHitTestVisibleProperty, false, BindingPriority.Animation)) {
                 if (from is not null) {
-                    using var outgoingInput = from.SetValue(InputElement.IsHitTestVisibleProperty, false, BindingPriority.Animation);
+                    using var outgoingInput = from.SetValue(InputElement.IsHitTestVisibleProperty, false,
+                        BindingPriority.Animation);
                     // Keep the outgoing page transparent between the last animation frame and hiding its presenter.
                     using var outgoingOpacity = from.SetValue(Visual.OpacityProperty, 0d, BindingPriority.Template);
                     await _fadeOut.RunAsync(from, cancellationToken);
@@ -60,19 +58,17 @@ public sealed class MyPageTransition : IPageTransition {
             // The resting position is also the animation's end position when the keyframes are removed.
             translation = new TranslateTransform();
             translation.PropertyChanged += OnEntranceOffsetApplied;
-            using var entranceTransform = to.SetValue(Visual.RenderTransformProperty, translation, BindingPriority.Animation);
+            using var entranceTransform =
+                to.SetValue(Visual.RenderTransformProperty, translation, BindingPriority.Animation);
             await new AvaloniaAnimation {
                 Duration = Duration,
                 Easing = new SplineEasing(0.1, 0.9, 0.2, 1),
-                Children =
-                {
-                    new KeyFrame
-                    {
+                Children = {
+                    new KeyFrame {
                         Cue = new Cue(0),
                         Setters = { new Setter { Property = TranslateTransform.YProperty, Value = EnterOffset } }
                     },
-                    new KeyFrame
-                    {
+                    new KeyFrame {
                         Cue = new Cue(1),
                         Setters = { new Setter { Property = TranslateTransform.YProperty, Value = 0d } }
                     }
@@ -86,7 +82,8 @@ public sealed class MyPageTransition : IPageTransition {
         }
 
         void OnEntranceOffsetApplied(object? sender, AvaloniaPropertyChangedEventArgs args) {
-            if (pendingReveal is null || args.Property != TranslateTransform.YProperty || args.GetNewValue<double>() <= 0)
+            if (pendingReveal is null || args.Property != TranslateTransform.YProperty ||
+                args.GetNewValue<double>() <= 0)
                 return;
 
             // Reveal at the first animated position so the page never flashes at its resting position.
