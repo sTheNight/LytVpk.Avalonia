@@ -41,9 +41,15 @@ jobs:
           -c Release
           -r ${{ matrix.rid }}
           --self-contained false
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
           -p:DebugType=none
           -p:DebugSymbols=false
           -o publish/${{ matrix.rid }}
+
+      - name: Clean symbols (${{ matrix.rid }})
+        shell: pwsh
+        run: Remove-Item publish/${{ matrix.rid }}/*.pdb -Force -ErrorAction SilentlyContinue
 
       - name: Package (Windows)
         if: matrix.rid == 'win-x64'
