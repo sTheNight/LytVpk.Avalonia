@@ -37,7 +37,7 @@ jobs:
 
       - name: Publish (${{ matrix.rid }})
         run: >
-          dotnet publish src/LytVpk.Avalonia.csproj
+          dotnet publish LytVpk.Avalonia/LytVpk.Avalonia.csproj
           -c Release
           -r ${{ matrix.rid }}
           --self-contained false
