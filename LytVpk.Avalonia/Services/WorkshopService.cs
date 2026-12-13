@@ -19,9 +19,14 @@ internal sealed record WorkshopItem {
     public long? FileSize { get; init; }
     [JsonPropertyName("file_type")] public int FileType { get; init; }
     [JsonPropertyName("creator")] public string? Creator { get; init; }
-    [JsonIgnore] public string? Author { get; init; }
+    public string? Author { get; init; }
+    [JsonIgnore] public string? AuthorLabel => string.IsNullOrWhiteSpace(Author) ? Creator : Author;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public long? Views { get; init; }
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public long? Subscriptions { get; init; }
+    [JsonIgnore] public bool HasSubscriptions => Subscriptions.HasValue;
+    [JsonIgnore] public bool HasViews => Views.HasValue;
+    [JsonIgnore] public bool HasCounts => HasSubscriptions || HasViews;
+    public WorkshopTag[]? Tags { get; init; }
     public int Result { get; init; }
     [JsonPropertyName("child_items")] public WorkshopItem[]? ChildItems { get; init; }
     [JsonPropertyName("required_items")] public WorkshopItem[]? RequiredItems { get; init; }
@@ -30,11 +35,12 @@ internal sealed record WorkshopItem {
     public string? Description => !string.IsNullOrWhiteSpace(DetailDescription) ? DetailDescription
         : !string.IsNullOrWhiteSpace(FileDescription) ? FileDescription : null;
     [JsonIgnore] public string Caption => $"{(FileType == 2 ? "合集" : "工坊物品")}  ·  {Id}";
-    [JsonIgnore] public string Label => string.IsNullOrWhiteSpace(Title) ? Id : Title;
+    [JsonIgnore] public string Label => string.IsNullOrWhiteSpace(Title) ? Id : Title.Trim();
     [JsonIgnore] public string DownloadFileName => string.IsNullOrWhiteSpace(FileName) ? $"{Id}.vpk" : Path.GetFileName(FileName);
     [JsonIgnore] public string DownloadSize => FileSize is >= 0 ? Files.FormatSize(FileSize.Value) : "大小未知";
 }
 
+internal sealed record WorkshopTag(string Tag);
 internal sealed record WorkshopChild([property: JsonPropertyName("publishedfileid")] string Id);
 internal sealed record DownloadRecord(string Id, string Title, string Status, string? Path, DateTimeOffset Time) {
     public string? PreviewUrl { get; init; }

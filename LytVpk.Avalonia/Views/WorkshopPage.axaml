@@ -4,6 +4,20 @@
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              xmlns:controls="using:LytVpk.Avalonia.Controls"
              x:Class="LytVpk.Avalonia.Views.WorkshopPage" x:DataType="vm:WorkshopViewModel" x:Name="WorkshopView">
+    <UserControl.Resources>
+        <DataTemplate x:Key="WorkshopCounts" x:DataType="svc:WorkshopItem">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasSubscriptions}" ToolTip.Tip="订阅数">
+                    <LucideIcon Kind="Bell" Size="14" Foreground="{DynamicResource MutedBrush}" />
+                    <TextBlock Classes="secondary" Text="{Binding Subscriptions, StringFormat='{}{0:N0}'}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasViews}" ToolTip.Tip="浏览数">
+                    <LucideIcon Kind="Eye" Size="14" Foreground="{DynamicResource MutedBrush}" />
+                    <TextBlock Classes="secondary" Text="{Binding Views, StringFormat='{}{0:N0}'}" />
+                </StackPanel>
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
     <UserControl.Styles>
         <Style Selector="Button.workshopTile">
             <Setter Property="Padding" Value="0" />
@@ -119,9 +133,11 @@
                                                         IsHitTestVisible="False">
                                                     <LucideIcon Kind="ArrowRight" Foreground="White" Size="16" />
                                                 </Border>
-                                                <Border IsVisible="{Binding IsCollection}" HorizontalAlignment="Right" VerticalAlignment="Top"
-                                                        Background="#D920262E" CornerRadius="4" Padding="7,3" Margin="8">
-                                                    <TextBlock Text="合集" FontSize="12" FontWeight="SemiBold" Foreground="White" />
+                                                <Border Classes="statusBadge" IsVisible="{Binding HasCategories}"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"
+                                                        Background="{DynamicResource TintBrush}" ToolTip.Tip="{Binding CategoryTip}">
+                                                    <TextBlock Text="{Binding CategoryLabel}" Foreground="{DynamicResource AccentTextBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
                                                 </Border>
                                             </Grid>
                                         </Border>
@@ -130,8 +146,16 @@
                                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
                                             <TextBlock Grid.Row="1" Text="{Binding Author, TargetNullValue=' '}" Classes="secondary"
                                                        FontSize="12" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Grid.Row="2" Text="{Binding Summary}" Classes="secondary"
-                                                       TextTrimming="CharacterEllipsis" />
+                                            <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <Viewbox IsVisible="{Binding Item.HasCounts}" HorizontalAlignment="Left"
+                                                         StretchDirection="DownOnly">
+                                                    <ContentControl Content="{Binding Item}" ContentTemplate="{StaticResource WorkshopCounts}" />
+                                                </Viewbox>
+                                                <TextBlock IsVisible="{Binding !Item.HasCounts}" Text="{Binding Item.Id}"
+                                                           Classes="secondary" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="1" Text="{Binding ItemType}" Classes="secondary"
+                                                           VerticalAlignment="Center" FontSize="12" />
+                                            </Grid>
                                         </Grid>
                                     </Grid>
                                 </Button>
@@ -188,26 +212,45 @@
                             </Button.Flyout>
                         </Button>
                     </Grid>
-                    <Border Classes="card" ClipToBounds="True">
-                        <Grid ColumnDefinitions="2*,3*">
-                            <Border Background="{DynamicResource TintBrush}" Height="164" ClipToBounds="True">
+                    <Border Classes="card" Padding="20">
+                        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="2*,3*" RowSpacing="16" ColumnSpacing="18">
+                            <TextBlock Grid.ColumnSpan="2" Text="{Binding Detail.Label}" FontSize="22"
+                                       FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <Border Grid.Row="1" Background="{DynamicResource TintBrush}" Height="136"
+                                    VerticalAlignment="Top" CornerRadius="6" ClipToBounds="True">
                                 <Panel>
                                     <LucideIcon IsVisible="{Binding !HasPreview}" Kind="Image" Size="36"
                                                 Foreground="{DynamicResource AccentTextBrush}" />
                                     <Image Source="{Binding Preview}" Stretch="UniformToFill" />
                                 </Panel>
                             </Border>
-                            <StackPanel Grid.Column="1" Margin="20" Spacing="10" HorizontalAlignment="Stretch" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Detail.Caption}" Classes="secondary" />
-                                <TextBlock Text="{Binding Detail.Label}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasCreator}">
+                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="12" VerticalAlignment="Top">
+                                <WrapPanel ItemSpacing="16" LineSpacing="6">
+                                    <TextBlock Text="{Binding Detail.Caption}" Classes="secondary" />
+                                    <ContentControl IsVisible="{Binding Detail.HasCounts, FallbackValue=False}"
+                                                    Content="{Binding Detail}" ContentTemplate="{StaticResource WorkshopCounts}" />
+                                </WrapPanel>
+                                <ItemsControl ItemsSource="{Binding DetailCategories}" IsVisible="{Binding HasDetailCategories}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Border Classes="statusBadge" Background="{DynamicResource TintBrush}">
+                                                <TextBlock Text="{Binding}" Foreground="{DynamicResource AccentTextBrush}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" IsVisible="{Binding HasCreator}">
                                     <TextBlock Text="作者" Classes="secondary" VerticalAlignment="Center" />
-                                    <Button Command="{Binding OpenAuthorCommand}" Padding="6,2" MinHeight="24"
-                                            Background="Transparent" BorderThickness="0" ToolTip.Tip="在 Steam 中查看作者主页">
-                                        <TextBlock Text="{Binding AuthorName, TargetNullValue='查看 Steam 主页'}"
-                                                   Foreground="{DynamicResource AccentTextBrush}" TextTrimming="CharacterEllipsis" />
-                                    </Button>
-                                </StackPanel>
+                                    <HyperlinkButton Grid.Column="1" HorizontalAlignment="Left" Command="{Binding OpenAuthorCommand}"
+                                                     Padding="0" MinHeight="24" ToolTip.Tip="在 Steam 中查看作者主页">
+                                        <TextBlock Text="{Binding Detail.AuthorLabel}" TextTrimming="CharacterEllipsis" />
+                                    </HyperlinkButton>
+                                </Grid>
                                 <WrapPanel HorizontalAlignment="Stretch" ItemSpacing="6" LineSpacing="6">
                                     <Button Content="下载到 addons" Classes="accent" Command="{Binding DownloadCommand}" />
                                     <Button Content="{Binding WatchAction}" Command="{Binding SaveWatchCommand}" />

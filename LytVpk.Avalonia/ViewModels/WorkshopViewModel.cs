@@ -5,26 +5,53 @@ using LytVpk.Avalonia.Services;
 
 namespace LytVpk.Avalonia.ViewModels;
 
+internal static class WorkshopCategories {
+    public static string[] FromTags(WorkshopTag[]? tags) {
+        if (tags is not { Length: > 0 })
+            return [];
+
+        var names = tags.Select(t => t.Tag).Where(t => !string.IsNullOrWhiteSpace(t)).ToArray();
+        var categories = names.Select(tag => tag switch {
+            "Survivors" => "幸存者",
+            "Infected" => "感染者",
+            "Special Infected" => "特殊感染者",
+            "Common Infected" => "普通感染者",
+            "Campaigns" => "战役",
+            "Weapons" => "武器",
+            "Items" => "道具",
+            "Sounds" => "音效",
+            "Models" => "模型",
+            "Textures" => "贴图",
+            "Scripts" => "脚本",
+            "UI" => "界面",
+            "Mutations" => "突变模式",
+            "Miscellaneous" or "Other" => "其他",
+            _ => null
+        }).OfType<string>().Distinct().OrderBy(name => name switch {
+            "战役" => -1,
+            "其他" => 2,
+            "模型" or "贴图" or "音效" => 1,
+            _ => 0
+        }).ToArray();
+        return categories.Length > 0 ? categories : names;
+    }
+}
+
 internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : ObservableObject {
     public WorkshopItem Item { get; } = item;
-    public bool IsCollection => Item.FileType == 2;
+    public string ItemType => Item.FileType == 2 ? "合集" : "物品";
+    private readonly string[] _categories = WorkshopCategories.FromTags(item.Tags);
+    public bool HasCategories => _categories.Length > 0;
+    public string CategoryLabel => _categories.Length > 2
+        ? $"{_categories[0]} +{_categories.Length - 1}" : string.Join(" · ", _categories);
+    public string CategoryTip => string.Join("、", _categories);
+
     public bool HasCover => Cover is not null;
-    public string Summary {
-        get {
-            var counts = new[]
-            {
-                Item.Subscriptions is { } subscriptions ? $"订阅 {subscriptions:N0}" : null,
-                Item.Views is { } views ? $"浏览 {views:N0}" : null
-            };
-            var summary = string.Join("  ·  ", counts.OfType<string>());
-            return summary.Length == 0 ? Item.Caption : summary;
-        }
-    }
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCover))]
     public partial Bitmap? Cover { get; set; }
     [ObservableProperty]
-    public partial string? Author { get; set; } = WorkshopService.TryGetCachedCreatorName(item.Creator);
+    public partial string? Author { get; set; } = WorkshopService.TryGetCachedCreatorName(item.Creator) ?? item.Author;
 }
 
 internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : ObservableObject {
@@ -57,11 +84,16 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         NotifyPropertyChangedFor(nameof(Children)), NotifyPropertyChangedFor(nameof(Requirements)),
         NotifyPropertyChangedFor(nameof(HasChildren)), NotifyPropertyChangedFor(nameof(HasRequirements))]
     public partial WorkshopItem? Detail { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDetailCategories))]
+    public partial string[] DetailCategories { get; private set; } = [];
+    public bool HasDetailCategories => DetailCategories.Length > 0;
+
+    partial void OnDetailChanged(WorkshopItem? value) => DetailCategories = WorkshopCategories.FromTags(value?.Tags);
+
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPreview))]
     public partial Bitmap? Preview { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Description))]
     public partial bool IsLoadingDetail { get; private set; }
-    [ObservableProperty] public partial string? AuthorName { get; private set; }
     [ObservableProperty] public partial bool HasCreator { get; private set; }
     public bool Empty => Results.Count == 0;
     public bool HasDetail => Detail is not null;
@@ -218,6 +250,11 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
                     return;
 
                 var merged = detail with {
+                    Creator = string.IsNullOrWhiteSpace(detail.Creator) ? item.Creator : detail.Creator,
+                    Subscriptions = detail.Subscriptions ?? item.Subscriptions,
+                    Views = detail.Views ?? item.Views,
+                    FileType = item.FileType == 2 ? item.FileType : detail.FileType,
+                    Tags = detail.Tags is { Length: > 0 } ? detail.Tags : item.Tags,
                     DetailDescription = detail.Description ?? item.Description,
                     Title = string.IsNullOrWhiteSpace(detail.Title) ? item.Title : detail.Title,
                     PreviewUrl = string.IsNullOrWhiteSpace(detail.PreviewUrl) ? item.PreviewUrl : detail.PreviewUrl
@@ -234,15 +271,15 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         var previous = Detail;
         var sameItem = previous?.Id == item.Id;
         var author = !string.IsNullOrWhiteSpace(item.Author) ? item.Author
-            : sameItem && !string.IsNullOrWhiteSpace(previous?.Author) ? previous.Author
+            : sameItem && previous?.Creator == item.Creator && !string.IsNullOrWhiteSpace(previous?.Author) ? previous.Author
             : WorkshopService.TryGetCachedCreatorName(item.Creator);
         if (author != item.Author)
             item = item with { Author = author };
 
         Detail = item;
-        AuthorName = author;
-        HasCreator = WorkshopService.TryParseId(item.Creator) == item.Creator;
-        if (string.IsNullOrWhiteSpace(author) && HasCreator)
+        HasCreator = item.Creator is { } creator && WorkshopService.TryParseId(creator) == creator;
+        if (string.IsNullOrWhiteSpace(author) && HasCreator &&
+            (!sameItem || previous?.Creator != item.Creator || _authorRequest is null))
             _ = LoadAuthorAsync(item);
 
         SyncWatchButton();
@@ -262,9 +299,8 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         _authorRequest = request;
         try {
             var name = await WorkshopService.GetCreatorNameAsync(item.Creator, request.Token);
-            if (request.IsCancellationRequested || Detail?.Id != item.Id || string.IsNullOrWhiteSpace(name))
+            if (request.IsCancellationRequested || Detail?.Id != item.Id || Detail.Creator != item.Creator || string.IsNullOrWhiteSpace(name))
                 return;
-            AuthorName = name;
             Detail = Detail with { Author = name };
         } finally {
             if (ReferenceEquals(_authorRequest, request))
@@ -275,7 +311,6 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     [RelayCommand]
     private Task BackAsync() {
         Detail = null;
-        AuthorName = null;
         HasCreator = false;
         _authorRequest?.Cancel();
         _previewRequest?.Cancel();
@@ -316,7 +351,8 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             if (removed == 0)
                 list.Insert(0, new WorkshopItem {
                     Id = item.Id, Title = item.Title, FileType = item.FileType, PreviewUrl = item.PreviewUrl,
-                    Views = item.Views, Subscriptions = item.Subscriptions, DetailDescription = item.Description
+                    Creator = item.Creator, Author = item.Author,
+                    Tags = item.Tags, Views = item.Views, Subscriptions = item.Subscriptions, DetailDescription = item.Description
                 });
             workspace.State.SaveWatchLater(list);
             SyncWatchButton();
@@ -334,7 +370,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private async Task OpenAuthorAsync() {
         if (Detail?.Creator is not { } creator || !HasCreator)
             return;
-        var label = string.IsNullOrWhiteSpace(AuthorName) ? creator : $"{AuthorName} ({creator})";
+        var label = string.IsNullOrWhiteSpace(Detail.Author) ? creator : $"{Detail.Author} ({creator})";
         if (!await workspace.Desktop.ConfirmAsync("打开作者主页", $"在浏览器中打开 {label} 的 Steam 个人主页？", "打开"))
             return;
         await workspace.OpenAsync(WorkshopService.ProfileUrl(creator));
