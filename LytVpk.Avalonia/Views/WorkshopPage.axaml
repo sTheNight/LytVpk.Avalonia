@@ -80,46 +80,44 @@
                         </Button>
                     </StackPanel>
                 </controls:PageHeader>
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding !IsWatchList}">
-                    <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索关键词，或粘贴工坊链接 / ID"
+                <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="8" RowSpacing="8" IsVisible="{Binding !IsWatchList}">
+                    <TextBox Flex.Basis="240" Flex.Grow="1" Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索关键词，或粘贴工坊链接 / ID"
                              AutomationProperties.Name="工坊搜索">
                         <TextBox.KeyBindings>
                             <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}" />
                         </TextBox.KeyBindings>
                     </TextBox>
-                    <Button Grid.Column="1" Classes="accent" Command="{Binding SearchCommand}">
+                    <Button Flex.Shrink="0" Classes="accent" Command="{Binding SearchCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <LucideIcon Kind="Search" />
                             <TextBlock Text="搜索" />
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="2" Content="ID 直达" Command="{Binding DirectCommand}" />
-                </Grid>
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding !IsWatchList}">
-                    <WrapPanel ItemSpacing="8" LineSpacing="8">
-                        <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
-                                  MinWidth="112" AutomationProperties.Name="工坊排序">
-                            <ComboBoxItem Content="热门趋势" />
-                            <ComboBoxItem Content="最近更新" />
-                            <ComboBoxItem Content="评分最高" />
-                            <ComboBoxItem Content="订阅最多" />
-                            <ComboBoxItem Content="相关性" />
-                        </ComboBox>
-                        <ComboBox SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" MinWidth="93" AutomationProperties.Name="工坊物品类型">
-                            <ComboBoxItem Content="物品" />
-                            <ComboBoxItem Content="合集" />
-                        </ComboBox>
-                        <ComboBox SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
-                            <ComboBoxItem Content="全部分类" />
-                            <ComboBoxItem Content="幸存者" />
-                            <ComboBoxItem Content="感染者" />
-                            <ComboBoxItem Content="战役" />
-                            <ComboBoxItem Content="武器" />
-                            <ComboBoxItem Content="音效" />
-                        </ComboBox>
-                    </WrapPanel>
-                    <TextBlock Grid.Column="1" Text="{Binding PageLabel}" Classes="secondary" VerticalAlignment="Center" />
-                </Grid>
+                    <Button Flex.Shrink="0" Content="ID 直达" Command="{Binding DirectCommand}" />
+                </FlexPanel>
+                <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="8" RowSpacing="8" IsVisible="{Binding !IsWatchList}">
+                    <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
+                              MinWidth="112" AutomationProperties.Name="工坊排序">
+                        <ComboBoxItem Content="热门趋势" />
+                        <ComboBoxItem Content="最近更新" />
+                        <ComboBoxItem Content="评分最高" />
+                        <ComboBoxItem Content="订阅最多" />
+                        <ComboBoxItem Content="相关性" />
+                    </ComboBox>
+                    <ComboBox SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" MinWidth="93" AutomationProperties.Name="工坊物品类型">
+                        <ComboBoxItem Content="物品" />
+                        <ComboBoxItem Content="合集" />
+                    </ComboBox>
+                    <ComboBox SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
+                        <ComboBoxItem Content="全部分类" />
+                        <ComboBoxItem Content="幸存者" />
+                        <ComboBoxItem Content="感染者" />
+                        <ComboBoxItem Content="战役" />
+                        <ComboBoxItem Content="武器" />
+                        <ComboBoxItem Content="音效" />
+                    </ComboBox>
+                    <TextBlock Flex.Grow="1" Text="{Binding PageLabel}" Classes="secondary" TextAlignment="Right" />
+                </FlexPanel>
                 <ItemsControl x:Name="WorkshopResults" ItemsSource="{Binding Results}" IsVisible="{Binding !Empty}"
                               AutomationProperties.Name="工坊物品宫格">
                     <ItemsControl.ItemsPanel>
@@ -200,13 +198,12 @@
                             <TextBlock Text="{Binding PageTitle, StringFormat='返回{0}'}" FontWeight="SemiBold" />
                         </StackPanel>
                     </Button>
-                    <Button Grid.Column="1" AutomationProperties.Name="复制工坊信息" ToolTip.Tip="复制工坊 ID 或链接">
+                    <DropDownButton Grid.Column="1" AutomationProperties.Name="复制工坊信息" ToolTip.Tip="复制工坊 ID 或链接">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <LucideIcon Kind="Copy" Size="14" />
                             <TextBlock Text="{Binding Detail.Id, StringFormat='ID {0}'}" />
-                            <LucideIcon Kind="ChevronDown" Size="14" />
                         </StackPanel>
-                        <Button.Flyout>
+                        <DropDownButton.Flyout>
                             <MenuFlyout>
                                 <MenuItem Header="复制工坊 ID" Command="{Binding CopyItemIdCommand}">
                                     <MenuItem.Icon>
@@ -219,8 +216,8 @@
                                     </MenuItem.Icon>
                                 </MenuItem>
                             </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
                     <Button Grid.Column="2" Command="{Binding OpenItemCommand}">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <TextBlock Text="Steam 页面" />
@@ -273,7 +270,7 @@
                                                             Content="{Binding Detail}" ContentTemplate="{StaticResource WorkshopCounts}" />
                                         </WrapPanel>
                                     </StackPanel>
-                                    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <WrapPanel Grid.Row="1" ItemsAlignment="StretchAll" ItemWidth="148" ItemSpacing="8" LineSpacing="8">
                                         <Button Classes="accent" Command="{Binding DownloadCommand}" HorizontalAlignment="Stretch"
                                                 HorizontalContentAlignment="Center">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
@@ -281,13 +278,14 @@
                                                 <TextBlock Text="下载到 addons" />
                                             </StackPanel>
                                         </Button>
-                                        <Button Grid.Column="1" Command="{Binding SaveWatchCommand}">
+                                        <Button Command="{Binding SaveWatchCommand}" HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Center">
                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                 <LucideIcon Kind="Bookmark" />
                                                 <TextBlock Text="{Binding WatchAction}" />
                                             </StackPanel>
                                         </Button>
-                                    </Grid>
+                                    </WrapPanel>
                                 </Grid>
                             </Grid>
                         </Border>

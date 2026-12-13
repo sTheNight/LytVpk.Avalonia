@@ -107,10 +107,10 @@
                                 BorderThickness="1" CornerRadius="6" VerticalAlignment="Center">
                             <TabStrip SelectedIndex="{Binding ViewIndex, Mode=TwoWay}" AutomationProperties.Name="显示方式">
                                 <TabStripItem ToolTip.Tip="列表视图" AutomationProperties.Name="列表视图" Padding="9,3">
-                                    <LucideIcon Kind="List" />
+                                    <TabStripItem.Icon><LucideIcon Kind="List" /></TabStripItem.Icon>
                                 </TabStripItem>
                                 <TabStripItem ToolTip.Tip="卡片视图" AutomationProperties.Name="卡片视图" Padding="9,3">
-                                    <LucideIcon Kind="LayoutGrid" />
+                                    <TabStripItem.Icon><LucideIcon Kind="LayoutGrid" /></TabStripItem.Icon>
                                 </TabStripItem>
                             </TabStrip>
                         </Border>
@@ -206,12 +206,8 @@
                     </Button>
                     <Button Content="启用" Command="{Binding EnableCommand}" IsVisible="{Binding CanEnable}" />
                     <Button Content="禁用" Command="{Binding DisableCommand}" IsVisible="{Binding CanDisable}" />
-                    <Button IsEnabled="{Binding HasSelection}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="更多" />
-                            <LucideIcon Kind="ChevronDown" Size="14" />
-                        </StackPanel>
-                        <Button.Flyout>
+                    <DropDownButton IsEnabled="{Binding HasSelection}" Content="更多">
+                        <DropDownButton.Flyout>
                             <MenuFlyout>
                                 <MenuItem Header="导出 ZIP" Command="{Binding ExportCommand}" />
                                 <MenuItem Header="移到本地" Command="{Binding MoveWorkshopCommand}" IsVisible="{Binding ShowMove}" />
@@ -222,8 +218,8 @@
                                 <MenuItem Header="切换隐藏状态" Command="{Binding ToggleHiddenCommand}" IsEnabled="{Binding CanEdit}" />
                                 <MenuItem Header="{Binding DeleteLabel}" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
                             </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
                 </StackPanel>
             </Grid>
         </Border>

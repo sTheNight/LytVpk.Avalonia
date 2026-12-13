@@ -12,9 +12,11 @@
                     <CrossFade Duration="0:0:0.18" />
                 </TabControl.PageTransition>
                 <TabItem Header="解析链接">
+                    <TabItem.Icon><LucideIcon Kind="Link" /></TabItem.Icon>
                     <views:WorkshopLinkView />
                 </TabItem>
                 <TabItem Header="下载任务">
+                    <TabItem.Icon><LucideIcon Kind="Download" /></TabItem.Icon>
                     <views:DownloadTasksView />
                 </TabItem>
             </TabControl>

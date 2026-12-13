@@ -25,26 +25,18 @@
                             <TextBlock Text="刷新状态" />
                         </StackPanel>
                     </Button>
-                    <Button>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="导入与导出" />
-                            <LucideIcon Kind="ChevronDown" Size="14" />
-                        </StackPanel>
-                        <Button.Flyout>
+                    <DropDownButton Content="导入与导出">
+                        <DropDownButton.Flyout>
                             <MenuFlyout>
                                 <MenuItem Header="从 JSON 文件导入" Command="{Binding ImportCommand}" />
                                 <MenuItem Header="从剪贴板导入" Command="{Binding PasteCommand}" />
                                 <MenuItem Header="导出到 JSON 文件" Command="{Binding ExportCommand}" />
                                 <MenuItem Header="复制为 JSON" Command="{Binding CopyCommand}" />
                             </MenuFlyout>
-                        </Button.Flyout>
-                    </Button>
-                    <Button>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="最近连接" />
-                            <LucideIcon Kind="ChevronDown" Size="14" />
-                        </StackPanel>
-                        <Button.Flyout>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
+                    <DropDownButton Content="最近连接">
+                        <DropDownButton.Flyout>
                             <Flyout>
                                 <StackPanel Spacing="8" MinWidth="240" MaxWidth="320">
                                     <TextBlock Text="最近连接" FontWeight="SemiBold" />
@@ -65,8 +57,8 @@
                                     <TextBlock IsVisible="{Binding !HasRecent}" Text="暂无最近连接记录。" Classes="secondary" Margin="0,2" />
                                 </StackPanel>
                             </Flyout>
-                        </Button.Flyout>
-                    </Button>
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
                 </FlexPanel>
                 <Border Classes="card" ClipToBounds="True">
                     <Grid RowDefinitions="Auto,*">

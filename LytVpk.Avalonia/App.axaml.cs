@@ -36,10 +36,10 @@ public sealed partial class App : Application {
             var window = new MainWindow();
             window.InitializeWorkspace(state, desktop.Args ?? []);
             desktop.MainWindow = window;
-        }
 #if DEBUG
-        this.AttachDevTools();
+            this.AttachDevTools();
 #endif
+        }
         base.OnFrameworkInitializationCompleted();
     }
 

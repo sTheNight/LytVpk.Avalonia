@@ -3,17 +3,13 @@ using Avalonia.Controls.Primitives;
 
 namespace LytVpk.Avalonia.Controls;
 
-public sealed class AdaptiveUniformGrid : UniformGrid {
-    public static readonly StyledProperty<double> MinItemWidthProperty =
-        AvaloniaProperty.Register<AdaptiveUniformGrid, double>(nameof(MinItemWidth), 216,
-            validate: width => double.IsFinite(width) && width > 0);
-
+public sealed partial class AdaptiveUniformGrid : UniformGrid {
     static AdaptiveUniformGrid() => AffectsMeasure<AdaptiveUniformGrid>(MinItemWidthProperty);
 
-    public double MinItemWidth {
-        get => GetValue(MinItemWidthProperty);
-        set => SetValue(MinItemWidthProperty, value);
-    }
+    [GeneratedStyledProperty(DefaultValue = 216d, ValidateMethodName = nameof(IsValidWidth))]
+    public partial double MinItemWidth { get; set; }
+
+    private static bool IsValidWidth(double width) => double.IsFinite(width) && width > 0;
 
     protected override Size MeasureOverride(Size availableSize) {
         if (double.IsFinite(availableSize.Width)) {
