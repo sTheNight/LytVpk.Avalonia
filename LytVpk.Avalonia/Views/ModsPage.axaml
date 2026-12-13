@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:svc="using:LytVpk.Avalonia.Services"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:controls="using:LytVpk.Avalonia.Controls"
              x:Class="LytVpk.Avalonia.Views.ModsPage" x:DataType="vm:ModsViewModel">
     <UserControl.Resources>
         <DataTemplate x:Key="ModStatusTemplate" x:DataType="svc:ModItem">
@@ -44,37 +45,26 @@
     </UserControl.Styles>
     <Grid RowDefinitions="*,Auto" DragDrop.AllowDrop="True">
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-            <StackPanel Margin="28,24,28,18" Spacing="16">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <TextBlock Text="Mod 管理" Classes="pageTitle" />
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <StackPanel Classes="page">
+                <controls:PageHeader Title="Mod 管理">
+                    <StackPanel Classes="actions">
                         <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="重新扫描 · F5">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
                                 <LucideIcon Kind="RefreshCw" />
                                 <TextBlock Text="刷新" />
                             </StackPanel>
                         </Button>
                         <Button Classes="accent" Command="{Binding ImportCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="导入 VPK、ZIP、RAR 或 7z">
-                            <StackPanel Orientation="Horizontal" Spacing="7">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
                                 <LucideIcon Kind="Download" />
                                 <TextBlock Text="导入 Mod" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
-                </Grid>
-                <Border Classes="card" Padding="15">
-                    <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="10">
-                        <Grid Flex.Basis="340" Flex.Grow="1" ColumnDefinitions="44,*" ColumnSpacing="12">
-                            <Border Background="{DynamicResource TintBrush}" CornerRadius="7" Height="44">
-                                <LucideIcon Kind="FolderOpen" Foreground="{DynamicResource AccentTextBrush}" Size="22" />
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                                <TextBlock Text="当前 addons 目录" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding Folder}" ToolTip.Tip="{Binding Folder}" Classes="secondary"
-                                           TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" Spacing="6" Flex.Shrink="0">
+                </controls:PageHeader>
+                <Border Classes="card padded">
+                    <controls:OptionRow Classes="path" Icon="FolderOpen" Title="当前 addons 目录" Description="{Binding Folder}">
+                        <StackPanel Classes="actions">
                             <Button Content="自动查找" Command="{Binding DetectCommand}" />
                             <Button Content="选择目录" Command="{Binding PickFolderCommand}" />
                             <ComboBox PlaceholderText="最近" ItemsSource="{Binding Recent}" SelectedItem="{Binding RecentChoice, Mode=TwoWay}"
@@ -84,7 +74,7 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                         </StackPanel>
-                    </FlexPanel>
+                    </controls:OptionRow>
                 </Border>
                 <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="8">
                     <TextBox x:Name="SearchBox" MinHeight="36" Flex.Basis="230" Flex.Grow="1000" PlaceholderText="搜索名称、文件或标签" Text="{Binding Search, Mode=TwoWay}"
@@ -128,27 +118,23 @@
                 </FlexPanel>
                 <Border Classes="card" ClipToBounds="True" DragDrop.AllowDrop="True" MinHeight="220">
                     <Grid RowDefinitions="Auto,*">
-                        <Border IsVisible="{Binding List}" Background="{DynamicResource ShellBrush}" Padding="16,10"
-                                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+                        <Border Classes="tableHeader" IsVisible="{Binding ShowListHeader}">
                             <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10">
-                                <TextBlock Text="名称" Classes="secondary" FontWeight="SemiBold" />
-                                <TextBlock Grid.Column="1" Text="类型" Classes="secondary" FontWeight="SemiBold" />
-                                <TextBlock Grid.Column="2" Text="状态" Classes="secondary" FontWeight="SemiBold" />
-                                <TextBlock Grid.Column="3" Text="大小" Classes="secondary" FontWeight="SemiBold" />
+                                <TextBlock Text="名称" />
+                                <TextBlock Grid.Column="1" Text="类型" />
+                                <TextBlock Grid.Column="2" Text="状态" />
+                                <TextBlock Grid.Column="3" Text="大小" />
                             </Grid>
                         </Border>
-                        <ListBox Grid.Row="1" Classes="modItems reveal" Classes.shown="{Binding List}" IsVisible="{Binding List}"
-                                 Background="Transparent" BorderThickness="0" Padding="4,3"
-                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        <ListBox Grid.Row="1" Classes="dataList modItems reveal" Classes.shown="{Binding List}" IsVisible="{Binding List}"
                                  ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
                                  SelectionMode="Multiple" AutomationProperties.Name="Mod 列表">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="svc:ModItem">
                                     <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10" Margin="3,4">
                                         <Grid ColumnDefinitions="34,*" ColumnSpacing="9">
-                                            <Border Background="{DynamicResource TintBrush}" CornerRadius="6" Width="34" Height="34">
-                                                <LucideIcon Kind="{Binding CategoryIcon}" Foreground="{DynamicResource AccentTextBrush}" />
+                                            <Border Classes="rowIcon">
+                                                <LucideIcon Kind="{Binding CategoryIcon}" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
@@ -164,16 +150,12 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <ListBox x:Name="ModCardsList" Grid.Row="1" Classes="modItems modCards reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}"
-                                 Background="Transparent" BorderThickness="0" Padding="12"
-                                 ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        <ListBox Grid.Row="1" Classes="dataList modItems modCards reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}" Padding="12"
                                  ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
-                                 SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片"
-                                 Loaded="OnCardsLoaded" SizeChanged="OnCardsSizeChanged">
+                                 SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片">
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
-                                    <UniformGrid Columns="4" ColumnSpacing="10" RowSpacing="10" VerticalAlignment="Top" />
+                                    <controls:AdaptiveUniformGrid ColumnSpacing="12" RowSpacing="12" VerticalAlignment="Top" />
                                 </ItemsPanelTemplate>
                             </ListBox.ItemsPanel>
                             <ListBox.ItemTemplate>
@@ -206,26 +188,16 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <StackPanel Grid.Row="1" IsVisible="{Binding Empty}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                    Spacing="7" Margin="16,40" MaxWidth="310">
-                            <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
-                                    HorizontalAlignment="Center" Margin="0,0,0,6">
-                                <LucideIcon Kind="Package" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
-                            </Border>
-                            <TextBlock Text="{Binding EmptyTitle}" Classes="sectionTitle" TextAlignment="Center" />
-                            <TextBlock Text="{Binding EmptyText}"
-                                       Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
-                        </StackPanel>
+                        <controls:EmptyState Grid.Row="1" IsVisible="{Binding Empty}" Icon="Package"
+                                                 Title="{Binding EmptyTitle}" Description="{Binding EmptyText}" />
                     </Grid>
                 </Border>
             </StackPanel>
         </ScrollViewer>
-        <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
-                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
-                Padding="28,12">
+        <Border Grid.Row="1" Classes="actionBar" IsVisible="{Binding !Empty}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBlock Text="{Binding Status}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                <StackPanel Grid.Column="1" Classes="actions">
                     <Button Command="{Binding ShowDetailCommand}" ToolTip.Tip="查看单个 Mod 的详情">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <LucideIcon Kind="Info" Size="15" />

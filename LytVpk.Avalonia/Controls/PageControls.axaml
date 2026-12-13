@@ -1,0 +1,56 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:controls="using:LytVpk.Avalonia.Controls">
+    <ControlTheme x:Key="{x:Type controls:PageHeader}" TargetType="controls:PageHeader">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <TextBlock Classes="pageTitle" Text="{TemplateBinding Title}" VerticalAlignment="Center" />
+                    <ContentPresenter x:Name="PART_ContentPresenter" Grid.Column="1" VerticalAlignment="Center"
+                                      Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type controls:OptionRow}" TargetType="controls:OptionRow">
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Border Background="{DynamicResource TintBrush}" CornerRadius="8" Width="36" Height="36"
+                            VerticalAlignment="Center">
+                        <LucideIcon Kind="{TemplateBinding Icon}" Size="18" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                        <TextBlock Text="{TemplateBinding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Classes="secondary description" Text="{TemplateBinding Description}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ContentPresenter x:Name="PART_ContentPresenter" Grid.Column="2" VerticalAlignment="Center"
+                                      Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+        <Style Selector="^.path /template/ TextBlock.description">
+            <Setter Property="MaxLines" Value="1" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="ToolTip.Tip" Value="{Binding $self.Text}" />
+        </Style>
+    </ControlTheme>
+
+    <ControlTheme x:Key="{x:Type controls:EmptyState}" TargetType="controls:EmptyState">
+        <Setter Property="MinHeight" Value="218" />
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6"
+                            Margin="20,32" MaxWidth="380">
+                    <Border Background="{DynamicResource TintBrush}" CornerRadius="12" Width="52" Height="52"
+                            HorizontalAlignment="Center" Margin="0,0,0,6">
+                        <LucideIcon Kind="{TemplateBinding Icon}" Size="24" Foreground="{DynamicResource AccentTextBrush}" />
+                    </Border>
+                    <TextBlock Text="{TemplateBinding Title}" Classes="sectionTitle" TextAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="{TemplateBinding Description}" Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </ControlTheme>
+</ResourceDictionary>

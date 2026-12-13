@@ -55,6 +55,7 @@ internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : Observa
 
 internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : ObservableObject {
     private const int PageSize = 50;
+    private const string WatchListHint = "在物品详情页点击「稍后再看」，就能在这里找到它。";
     private static readonly string[] SortValues = ["trend", "recent", "top", "subs", "relevance"];
     private static readonly string?[] Tags = [null, "Survivors", "Infected", "Campaigns", "Weapons", "Sounds"];
     private int _page = 1;
@@ -69,9 +70,10 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     [ObservableProperty] public partial int SortIndex { get; set; }
     [ObservableProperty] public partial int TypeIndex { get; set; }
     [ObservableProperty] public partial int CategoryIndex { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(WatchToggle), nameof(PageTitle))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(WatchToggle), nameof(PageTitle), nameof(EmptyTitle))]
     public partial bool IsWatchList { get; private set; }
     public string PageTitle => IsWatchList ? "稍后再看" : "创意工坊";
+    public string EmptyTitle => IsWatchList ? "还没有暂存的物品" : "暂无搜索结果";
     public string WatchToggle => IsWatchList ? "返回搜索" : "稍后再看";
     [ObservableProperty] public partial string ListHint { get; private set; } = "输入关键词搜索，或点击搜索查看热门物品。";
     [ObservableProperty] public partial string PageLabel { get; private set; } = "";
@@ -154,7 +156,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             _search = search;
             IsWatchList = false;
             _page = page;
-            SetList(result.Items, "没有找到符合条件的工坊物品。");
+            SetList(result.Items, "试试其他关键词或放宽筛选条件。");
             var totalPages = Math.Max(1, (result.Total + (long)PageSize - 1) / PageSize);
             PageLabel = $"第 {page} 页 / 共 {totalPages} 页";
             CanPrevious = page > 1;
@@ -178,7 +180,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         IsWatchList = true;
         PageLabel = "";
         CanPrevious = CanNext = false;
-        SetList(workspace.State.WatchLater, "没有暂存的工坊物品。");
+        SetList(workspace.State.WatchLater, WatchListHint);
     }
 
     private void SetList(IReadOnlyList<WorkshopItem> items, string empty) {
@@ -361,7 +363,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             workspace.State.SaveWatchLater(list);
             SyncWatchButton();
             if (IsWatchList)
-                SetList(list, "没有暂存的工坊物品。");
+                SetList(list, WatchListHint);
             workspace.SetStatus(removed == 0 ? "已加入稍后再看。" : "已移除稍后再看。");
             return Task.CompletedTask;
         });

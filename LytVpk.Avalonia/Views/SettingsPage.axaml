@@ -1,115 +1,76 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:controls="using:LytVpk.Avalonia.Controls"
              x:Class="LytVpk.Avalonia.Views.SettingsPage" x:DataType="vm:SettingsViewModel">
-    <ScrollViewer>
-        <StackPanel Margin="28,24" Spacing="18">
-            <TextBlock Text="设置" Classes="pageTitle" />
-            <TextBlock Text="应用与工坊" Classes="sectionTitle" />
-            <Border Classes="card" Padding="16">
-                <StackPanel Spacing="14">
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon">
-                            <LucideIcon Kind="Palette" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="应用主题" FontWeight="SemiBold" />
-                            <TextBlock Text="选择统一的外观，或跟随系统外观。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ComboBox Grid.Column="2" Width="158" VerticalAlignment="Center"
-                                  SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}" AutomationProperties.Name="应用主题">
-                            <ComboBoxItem Content="跟随系统" /><ComboBoxItem Content="浅色" /><ComboBoxItem Content="深色" />
-                        </ComboBox>
-                    </Grid>
-                    <Separator />
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon">
-                            <LucideIcon Kind="Droplet" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="系统主题色" FontWeight="SemiBold" />
-                            <TextBlock Text="跟随 Windows 系统强调色，关闭后使用默认蓝色。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="2" VerticalAlignment="Center"
-                                      IsChecked="{Binding UseSystemAccentColor, Mode=TwoWay}"
-                                      OffContent="关" OnContent="开" AutomationProperties.Name="系统主题色" />
-                    </Grid>
-                    <Separator />
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon">
-                            <LucideIcon Kind="Globe" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="创意工坊 API" FontWeight="SemiBold" />
-                            <TextBlock Text="选择用于工坊查询和链接解析的线路。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ComboBox Grid.Column="2" Width="158" VerticalAlignment="Center"
-                                  SelectedIndex="{Binding ApiLineIndex, Mode=TwoWay}"
-                                  AutomationProperties.Name="创意工坊 API 线路">
-                            <ComboBoxItem Content="主线路" /><ComboBoxItem Content="备用线路" />
-                        </ComboBox>
-                    </Grid>
-                    <Separator />
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon">
-                            <LucideIcon Kind="FileText" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="工坊信息存储" FontWeight="SemiBold" />
-                            <TextBlock Text="在下载的 VPK 旁记录物品标题和来源。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="2" VerticalAlignment="Center" IsEnabled="{Binding !Workspace.IsModLibraryBusy}"
-                                      IsChecked="{Binding KeepWorkshopMetadata, Mode=TwoWay}"
-                                      OffContent="关" OnContent="开" AutomationProperties.Name="工坊信息存储" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-            <TextBlock Text="存储" Classes="sectionTitle" />
-            <Border Classes="card" Padding="16">
-                <StackPanel Spacing="14">
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon">
-                            <LucideIcon Kind="FolderOpen" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="快照保存目录" FontWeight="SemiBold" />
-                            <TextBlock Text="{Binding SnapshotFolder}" Classes="secondary" TextTrimming="CharacterEllipsis"
-                                       ToolTip.Tip="{Binding SnapshotFolder}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
-                            <Button Content="更改" Command="{Binding PickSnapshotCommand}" />
-                            <Button Content="恢复默认" Command="{Binding ResetSnapshotCommand}" />
-                        </StackPanel>
-                    </Grid>
-                    <Separator />
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon">
-                            <LucideIcon Kind="Trash" />
-                        </Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="优先永久删除" FontWeight="SemiBold" />
-                            <TextBlock Text="删除 Mod 时直接永久删除而非移到回收站，操作前仍会弹出确认框。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <ToggleSwitch Grid.Column="2" VerticalAlignment="Center"
-                                      IsChecked="{Binding PreferPermanentDelete, Mode=TwoWay}"
-                                      OffContent="关" OnContent="开" AutomationProperties.Name="优先永久删除" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-            <TextBlock Text="关于 LytVPK" Classes="sectionTitle" />
-            <Border Classes="card" Padding="16">
-                <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                    <Border Classes="optionIcon">
-                        <LucideIcon Kind="Info" />
-                    </Border>
-                    <StackPanel Grid.Column="1" Classes="optionText">
-                        <TextBlock Text="LytVPK 求生工具箱" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding Version}" Classes="secondary" />
-                        <TextBlock Text="原项目由 LaoYutang 开发 · GPL-3.0-only" Classes="secondary" TextWrapping="Wrap" />
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+        <StackPanel Classes="page">
+            <controls:PageHeader Title="设置" />
+            <StackPanel Classes="section">
+                <TextBlock Text="应用与工坊" Classes="sectionTitle" />
+                <Border Classes="card padded">
+                    <StackPanel Spacing="14">
+                        <controls:OptionRow Icon="Palette" Title="应用主题"
+                                            Description="选择统一的外观，或跟随系统外观。">
+                            <ComboBox Width="158"
+                                      SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}" AutomationProperties.Name="应用主题">
+                                <ComboBoxItem Content="跟随系统" /><ComboBoxItem Content="浅色" /><ComboBoxItem Content="深色" />
+                            </ComboBox>
+                        </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="Droplet" Title="系统主题色"
+                                            Description="使用系统强调色，关闭后使用默认蓝色。">
+                            <ToggleSwitch IsChecked="{Binding UseSystemAccentColor, Mode=TwoWay}"
+                                          OffContent="关" OnContent="开" AutomationProperties.Name="系统主题色" />
+                        </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="Globe" Title="创意工坊 API"
+                                            Description="选择用于工坊查询和链接解析的线路。">
+                            <ComboBox Width="158"
+                                      SelectedIndex="{Binding ApiLineIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="创意工坊 API 线路">
+                                <ComboBoxItem Content="主线路" /><ComboBoxItem Content="备用线路" />
+                            </ComboBox>
+                        </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="FileText" Title="工坊信息存储"
+                                            Description="在下载的 VPK 旁记录物品标题和来源。">
+                            <ToggleSwitch IsEnabled="{Binding !Workspace.IsModLibraryBusy}"
+                                          IsChecked="{Binding KeepWorkshopMetadata, Mode=TwoWay}"
+                                          OffContent="关" OnContent="开" AutomationProperties.Name="工坊信息存储" />
+                        </controls:OptionRow>
                     </StackPanel>
-                    <Button Grid.Column="2" VerticalAlignment="Center" Content="原项目" Command="{Binding SourceCommand}" />
-                </Grid>
-            </Border>
+                </Border>
+            </StackPanel>
+            <StackPanel Classes="section">
+                <TextBlock Text="存储" Classes="sectionTitle" />
+                <Border Classes="card padded">
+                    <StackPanel Spacing="14">
+                        <controls:OptionRow Classes="path" Icon="FolderOpen" Title="快照保存目录"
+                                            Description="{Binding SnapshotFolder}">
+                            <StackPanel Classes="actions">
+                                <Button Content="更改" Command="{Binding PickSnapshotCommand}" />
+                                <Button Content="恢复默认" Command="{Binding ResetSnapshotCommand}" />
+                            </StackPanel>
+                        </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="Trash" Title="优先永久删除"
+                                            Description="删除 Mod 时直接永久删除而非移到回收站，操作前仍会弹出确认框。">
+                            <ToggleSwitch IsChecked="{Binding PreferPermanentDelete, Mode=TwoWay}"
+                                          OffContent="关" OnContent="开" AutomationProperties.Name="优先永久删除" />
+                        </controls:OptionRow>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Classes="section">
+                <TextBlock Text="关于 LytVPK" Classes="sectionTitle" />
+                <Border Classes="card padded">
+                    <controls:OptionRow Icon="Info" Title="LytVPK 求生工具箱"
+                                        Description="{Binding Version, StringFormat='{}{0} · 原项目由 LaoYutang 开发 · GPL-3.0-only'}">
+                        <Button Content="原项目" Command="{Binding SourceCommand}" />
+                    </controls:OptionRow>
+                </Border>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

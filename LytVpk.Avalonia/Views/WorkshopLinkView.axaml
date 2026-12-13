@@ -4,15 +4,15 @@
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              xmlns:controls="using:LytVpk.Avalonia.Controls"
              x:Class="LytVpk.Avalonia.Views.WorkshopLinkView" x:DataType="vm:DownloadsViewModel" x:Name="LinkView">
-    <StackPanel Spacing="12" Margin="0,12,0,0">
-        <Border Classes="card" Padding="14">
+    <StackPanel Spacing="16" Margin="0,12,0,0">
+        <Border Classes="card padded">
             <StackPanel Spacing="8">
                 <TextBlock Text="创意工坊链接" FontWeight="SemiBold" />
                 <TextBox Text="{Binding WorkshopInput, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
                          MinHeight="60" Height="68" IsEnabled="{Binding !ParseWorkshopLinksCommand.IsRunning}"
                          PlaceholderText="粘贴 Steam 创意工坊链接或 ID，多个物品可分行输入"
                          AutomationProperties.Name="待解析的工坊链接" />
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                <StackPanel Classes="actions" HorizontalAlignment="Right">
                     <Button Content="粘贴" Command="{Binding PasteWorkshopLinksCommand}" />
                     <Button Content="在 Steam 中打开" Command="{Binding OpenParsedWorkshopCommand}" />
                     <Button Content="解析" Classes="accent" Command="{Binding ParseWorkshopLinksCommand}" />
@@ -20,22 +20,15 @@
             </StackPanel>
         </Border>
 
-        <Border Classes="card" IsVisible="{Binding !HasParsedGroups}" MinHeight="200">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="7" Margin="20,40" MaxWidth="340">
-                <Border Background="{DynamicResource TintBrush}" CornerRadius="14" Width="62" Height="62"
-                        HorizontalAlignment="Center" Margin="0,0,0,6">
-                    <LucideIcon Kind="Link" Foreground="{DynamicResource AccentTextBrush}" Size="28" />
-                </Border>
-                <TextBlock Text="粘贴链接开始解析" Classes="sectionTitle" TextAlignment="Center" />
-                <TextBlock Text="支持 Steam 创意工坊单品链接、合集链接或纯数字 ID，多条内容可按行批量输入。"
-                           Classes="secondary" TextAlignment="Center" TextWrapping="Wrap" />
-            </StackPanel>
+        <Border Classes="card" IsVisible="{Binding !HasParsedGroups}">
+            <controls:EmptyState Icon="Link" Title="粘贴链接开始解析"
+                                 Description="支持工坊物品、合集链接和数字 ID，可分行批量输入。" />
         </Border>
 
         <StackPanel Classes="reveal" Classes.shown="{Binding HasParsedGroups}" IsVisible="{Binding HasParsedGroups}" Spacing="8">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                 <TextBlock Text="{Binding ParseSummary}" Classes="secondary" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                <StackPanel Grid.Column="1" Classes="actions">
                     <Button Content="复制全部链接" Command="{Binding CopyAllLinksCommand}" IsEnabled="{Binding HasParsedFiles}" />
                     <Button Content="全部下载" Classes="accent" Command="{Binding DownloadAllCommand}" IsEnabled="{Binding HasParsedFiles}" />
                 </StackPanel>
@@ -53,10 +46,7 @@
             </Grid>
             <Border Classes="card" ClipToBounds="True" MinHeight="120">
                 <Panel>
-                    <ListBox ItemsSource="{Binding SelectedFiles}" IsVisible="{Binding HasSelectedFiles}"
-                             Background="Transparent" BorderThickness="0" Padding="6"
-                             ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                    <ListBox Classes="dataList" ItemsSource="{Binding SelectedFiles}" IsVisible="{Binding HasSelectedFiles}"
                              AutomationProperties.Name="可下载的 VPK 文件">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="svc:WorkshopItem">

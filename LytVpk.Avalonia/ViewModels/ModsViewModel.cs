@@ -22,14 +22,14 @@ internal sealed partial class ModsViewModel : ObservableObject {
     [ObservableProperty] public partial int LocationIndex { get; set; }
     [ObservableProperty] public partial int CategoryIndex { get; set; }
     [ObservableProperty] public partial int SortIndex { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Cards)), NotifyPropertyChangedFor(nameof(List))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Cards)), NotifyPropertyChangedFor(nameof(List), nameof(ShowListHeader))]
     public partial int ViewIndex { get; set; }
     [ObservableProperty] public partial string Folder { get; private set; } = "";
     [ObservableProperty] public partial bool HasFolder { get; private set; }
     [ObservableProperty] public partial string Status { get; private set; } = "";
     [ObservableProperty] public partial string EmptyTitle { get; private set; } = "";
     [ObservableProperty] public partial string EmptyText { get; private set; } = "";
-    [ObservableProperty] public partial bool Empty { get; private set; } = true;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowListHeader))] public partial bool Empty { get; private set; } = true;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDetail), nameof(ShowMove), nameof(ShowWorkshop))]
     [NotifyCanExecuteChangedFor(nameof(ShowDetailCommand))]
     public partial ModItem? Detail { get; private set; }
@@ -45,6 +45,7 @@ internal sealed partial class ModsViewModel : ObservableObject {
     public bool ShowWorkshop => WorkshopService.TryParseId(Detail?.WorkshopId) is not null;
     public bool Cards => ViewIndex == 1;
     public bool List => !Cards;
+    public bool ShowListHeader => List && !Empty;
 
     internal ModsViewModel(WorkspaceViewModel workspace) {
         _workspace = workspace;

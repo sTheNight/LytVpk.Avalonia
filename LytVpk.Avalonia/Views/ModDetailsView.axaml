@@ -5,12 +5,6 @@
              x:Class="LytVpk.Avalonia.Views.ModDetailsView"
              x:DataType="vm:ModDetailsViewModel">
     <UserControl.Styles>
-        <Style Selector="Border.fluentGroup">
-            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="6" />
-        </Style>
         <Style Selector="Border.fluentTag">
             <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
@@ -36,20 +30,6 @@
             <Setter Property="FontSize" Value="14" />
             <Setter Property="LineHeight" Value="20" />
             <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style Selector="Button.subtleCopy">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="6" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-        </Style>
-        <Style Selector="Button.subtleCopy:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -117,7 +97,7 @@
                 <!-- Properties Group (SettingsCard Style) -->
                 <StackPanel Spacing="8">
                     <TextBlock Text="属性" Classes="bodyStrong" />
-                    <Border Classes="fluentGroup">
+                    <Border Classes="card">
                         <StackPanel>
                             <!-- Summary Metrics Row -->
                             <UniformGrid Columns="3" Margin="16,12">
@@ -145,7 +125,7 @@
                                 <TextBlock Text="文件名" Classes="caption" VerticalAlignment="Center" />
                                 <SelectableTextBlock Grid.Column="1" Text="{Binding Item.Name}" FontSize="13"
                                                      LineHeight="19" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="subtleCopy" Command="{Binding CopyFileNameCommand}"
+                                <Button Grid.Column="2" Classes="iconAction" Command="{Binding CopyFileNameCommand}"
                                         ToolTip.Tip="复制文件名" AutomationProperties.Name="复制文件名">
                                     <LucideIcon Kind="Copy" Size="14" />
                                 </Button>
@@ -159,7 +139,7 @@
                                 <SelectableTextBlock Grid.Column="1" Text="{Binding DirectoryPath}" FontSize="12"
                                                      LineHeight="18" Foreground="{DynamicResource MutedBrush}"
                                                      TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="subtleCopy" Command="{Binding CopyPathCommand}"
+                                <Button Grid.Column="2" Classes="iconAction" Command="{Binding CopyPathCommand}"
                                         ToolTip.Tip="复制完整路径" AutomationProperties.Name="复制完整路径">
                                     <LucideIcon Kind="Copy" Size="14" />
                                 </Button>
@@ -172,7 +152,7 @@
                                 <TextBlock Text="工坊 ID" Classes="caption" VerticalAlignment="Center" />
                                 <SelectableTextBlock Grid.Column="1" Text="{Binding WorkshopId}" FontSize="13"
                                                      LineHeight="19" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="subtleCopy" Command="{Binding CopyWorkshopIdCommand}"
+                                <Button Grid.Column="2" Classes="iconAction" Command="{Binding CopyWorkshopIdCommand}"
                                         ToolTip.Tip="复制工坊 ID" AutomationProperties.Name="复制工坊 ID">
                                     <LucideIcon Kind="Copy" Size="14" />
                                 </Button>
@@ -209,7 +189,7 @@
                         <ToggleButton x:Name="ShowRawDescription" Grid.Column="1" Content="原文"
                                       Classes="descriptionAction" ToolTip.Tip="切换简介原文" />
                     </Grid>
-                    <Border Classes="fluentGroup" Padding="16,12">
+                    <Border Classes="card" Padding="16,12">
                         <controls:RichDescription Markup="{Binding Item.Description}"
                                                   IsRaw="{Binding #ShowRawDescription.IsChecked}" />
                     </Border>
@@ -218,11 +198,9 @@
         </ScrollViewer>
 
         <!-- Fluent ContentDialog CommandSpace -->
-        <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
-                Padding="24,16">
+        <Border Grid.Row="2" Classes="dialogFooter">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <StackPanel Classes="actions">
                     <Button IsVisible="{Binding CanDisable}" Command="{Binding DisableModCommand}"
                             ToolTip.Tip="将此 Mod 移至禁用目录">
                         <TextBlock Text="禁用模组" />

@@ -62,23 +62,24 @@
     </UserControl.Styles>
     <Grid ClipToBounds="True">
         <ScrollViewer x:Name="ListScroll" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="28,24" Spacing="16">
-                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                    <TextBlock Text="{Binding PageTitle}" Classes="pageTitle" />
-                    <Button Grid.Column="1" Command="{Binding ToggleWatchCommand}" VerticalAlignment="Center"
-                            IsEnabled="{Binding !Workspace.IsWorkshopBusy}">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <LucideIcon Kind="Bookmark" />
-                            <TextBlock Text="{Binding WatchToggle}" />
-                        </StackPanel>
-                    </Button>
-                    <Button Grid.Column="2" Command="{Binding OpenHomeCommand}" VerticalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <TextBlock Text="Steam 工坊" />
-                            <LucideIcon Kind="ExternalLink" Size="14" />
-                        </StackPanel>
-                    </Button>
-                </Grid>
+            <StackPanel Classes="page">
+                <controls:PageHeader Title="{Binding PageTitle}">
+                    <StackPanel Classes="actions">
+                        <Button Command="{Binding ToggleWatchCommand}"
+                                IsEnabled="{Binding !Workspace.IsWorkshopBusy}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon Kind="Bookmark" />
+                                <TextBlock Text="{Binding WatchToggle}" />
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding OpenHomeCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="Steam 工坊" />
+                                <LucideIcon Kind="ExternalLink" Size="14" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </controls:PageHeader>
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding !IsWatchList}">
                     <TextBox Text="{Binding Query, Mode=TwoWay}" PlaceholderText="搜索关键词，或粘贴工坊链接 / ID"
                              AutomationProperties.Name="工坊搜索">
@@ -120,11 +121,10 @@
                     <TextBlock Grid.Column="1" Text="{Binding PageLabel}" Classes="secondary" VerticalAlignment="Center" />
                 </Grid>
                 <ItemsControl x:Name="WorkshopResults" ItemsSource="{Binding Results}" IsVisible="{Binding !Empty}"
-                              Loaded="OnResultsLoaded" SizeChanged="OnResultsSizeChanged"
                               AutomationProperties.Name="工坊物品宫格">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
-                            <UniformGrid Columns="4" ColumnSpacing="12" RowSpacing="12" VerticalAlignment="Top" />
+                            <controls:AdaptiveUniformGrid MinItemWidth="211" ColumnSpacing="12" RowSpacing="12" VerticalAlignment="Top" />
                         </ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
@@ -176,13 +176,12 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <Border IsVisible="{Binding Empty}" Classes="card" MinHeight="220">
-                    <Grid VerticalAlignment="Center" HorizontalAlignment="Center" Margin="20,40" MaxWidth="300">
-                        <StackPanel Spacing="9" IsVisible="{Binding !Workspace.IsWorkshopBusy}">
-                            <LucideIcon Kind="Image" Size="32" Foreground="{DynamicResource AccentTextBrush}" />
-                            <TextBlock Text="{Binding ListHint}" Classes="secondary" TextWrapping="Wrap" TextAlignment="Center" />
-                        </StackPanel>
-                        <TextBlock IsVisible="{Binding Workspace.IsWorkshopBusy}" Classes="secondary" Text="正在加载工坊物品…" />
-                    </Grid>
+                    <Panel>
+                        <controls:EmptyState IsVisible="{Binding !Workspace.IsWorkshopBusy}" Icon="Search"
+                                             Title="{Binding EmptyTitle}" Description="{Binding ListHint}" />
+                        <TextBlock IsVisible="{Binding Workspace.IsWorkshopBusy}" Classes="secondary" Text="正在加载工坊物品…"
+                                   VerticalAlignment="Center" HorizontalAlignment="Center" />
+                    </Panel>
                 </Border>
                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding HasPages}">
                     <TextBlock Text="{Binding PageLabel}" Classes="secondary" VerticalAlignment="Center" />

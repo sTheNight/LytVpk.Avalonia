@@ -6,6 +6,9 @@
     <Application.Resources>
         <ResourceDictionary>
             <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI, Inter, Noto Sans, Adwaita Sans, Cantarell, PingFang SC, Microsoft YaHei UI, Noto Sans CJK SC, sans-serif</FontFamily>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://LytVpk.Avalonia/Controls/PageControls.axaml" />
+            </ResourceDictionary.MergedDictionaries>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="ShellBrush" Color="#EDF1F5" />
@@ -75,23 +78,67 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
         </Style>
-        <Style Selector="Grid.optionRow">
-            <Setter Property="ColumnSpacing" Value="12" />
+        <Style Selector="StackPanel.page">
+            <Setter Property="Margin" Value="28,24" />
+            <Setter Property="Spacing" Value="16" />
         </Style>
-        <Style Selector="Grid.optionRow > StackPanel.optionText">
+        <Style Selector="StackPanel.section">
+            <Setter Property="Spacing" Value="8" />
+        </Style>
+        <Style Selector="StackPanel.actions">
+            <Setter Property="Orientation" Value="Horizontal" />
+            <Setter Property="Spacing" Value="8" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Spacing" Value="3" />
         </Style>
-        <Style Selector="Border.optionIcon">
+        <Style Selector="Border.card.padded">
+            <Setter Property="Padding" Value="16" />
+        </Style>
+        <Style Selector="Button.iconAction">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="6" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+        </Style>
+        <Style Selector="Button.iconAction:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="ListBox.dataList">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="5,4" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        </Style>
+        <Style Selector="Border.rowIcon">
             <Setter Property="Width" Value="34" />
             <Setter Property="Height" Value="34" />
-            <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Background" Value="{DynamicResource TintBrush}" />
-            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="CornerRadius" Value="6" />
         </Style>
-        <Style Selector="Border.optionIcon LucideIcon">
+        <Style Selector="Border.rowIcon LucideIcon">
             <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-            <Setter Property="Size" Value="18" />
+        </Style>
+        <Style Selector="Border.tableHeader">
+            <Setter Property="Background" Value="{DynamicResource ShellBrush}" />
+            <Setter Property="Padding" Value="24,10" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="Border.tableHeader TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.actionBar">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Padding" Value="28,12" />
+            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
+            <Setter Property="BorderThickness" Value="0,1,0,0" />
         </Style>
         <Style Selector="LucideIcon">
             <Setter Property="Size" Value="16" />

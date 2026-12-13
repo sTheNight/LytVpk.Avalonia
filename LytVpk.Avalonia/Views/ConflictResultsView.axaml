@@ -6,30 +6,10 @@
              x:DataType="vm:ConflictResultsViewModel"
              x:Name="ConflictsRoot">
     <UserControl.Styles>
-        <Style Selector="Border.fluentGroup">
-            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="6" />
-        </Style>
         <Style Selector="ListBox.conflictMods ListBoxItem" x:DataType="vm:ConflictModEntry">
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
             <Setter Property="Padding" Value="10,7" />
             <Setter Property="CornerRadius" Value="4" />
-        </Style>
-        <Style Selector="Button.subtleDetail">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Padding" Value="6" />
-            <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-        </Style>
-        <Style Selector="Button.subtleDetail:pointerover /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
         </Style>
     </UserControl.Styles>
 
@@ -53,7 +33,7 @@
                     <ItemsControl ItemsSource="{Binding Results}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ConflictRow">
-                                <Border Classes="fluentGroup" Margin="0,0,0,10">
+                                <Border Classes="card" Margin="0,0,0,10">
                                     <StackPanel>
                                         <Grid Margin="14,10" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                             <LucideIcon Kind="Layers" Size="14" Foreground="{DynamicResource AccentTextBrush}"
@@ -87,7 +67,7 @@
                                                                 VerticalAlignment="Center">
                                                             <TextBlock Text="{Binding Item.StatusLabel}" />
                                                         </Border>
-                                                        <Button Grid.Column="3" Classes="subtleDetail"
+                                                        <Button Grid.Column="3" Classes="iconAction"
                                                                 Command="{Binding #ConflictsRoot.((vm:ConflictResultsViewModel)DataContext).OpenModDetailCommand}"
                                                                 CommandParameter="{Binding}"
                                                                 ToolTip.Tip="查看详情" AutomationProperties.Name="查看详情">
@@ -115,10 +95,8 @@
             </ScrollViewer>
 
             <!-- Footer -->
-            <Border Grid.Row="2" Background="{DynamicResource CardBrush}"
-                    BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,1,0,0"
-                    Padding="24,16">
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Border Grid.Row="2" Classes="dialogFooter">
+                <StackPanel Classes="actions" HorizontalAlignment="Right">
                     <Button IsVisible="{Binding CanDisableSelected}" Content="{Binding DisableSelectedLabel}"
                             Command="{Binding DisableSelectedCommand}" ToolTip.Tip="将所选本地 Mod 移至禁用目录" />
                     <Button x:Name="CloseButton" Content="关闭" Classes="accent dialogAction"

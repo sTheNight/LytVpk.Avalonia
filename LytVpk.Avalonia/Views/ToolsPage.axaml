@@ -1,73 +1,54 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:controls="using:LytVpk.Avalonia.Controls"
              x:Class="LytVpk.Avalonia.Views.ToolsPage" x:DataType="vm:ToolsViewModel">
-    <ScrollViewer>
-        <StackPanel Margin="28,24" Spacing="18">
-            <TextBlock Text="工具箱" Classes="pageTitle" />
-            <TextBlock Text="诊断与管理" Classes="sectionTitle" />
-            <Border Classes="card" Padding="16">
-                <StackPanel Spacing="14">
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon"><LucideIcon Kind="Layers" /></Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="资源冲突" FontWeight="SemiBold" />
-                            <TextBlock Text="查找已启用 Mod 中路径相同的资源。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Grid.Column="2" Content="检查冲突" Command="{Binding ConflictsCommand}" VerticalAlignment="Center" />
-                    </Grid>
-                    <Separator />
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon"><LucideIcon Kind="ShieldCheck" /></Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="VPK 完整性检查" FontWeight="SemiBold" />
-                            <TextBlock Text="读取全部资源并校验 CRC，找出损坏或缺失的条目。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Grid.Column="2" Content="校验文件" Command="{Binding CheckCommand}" VerticalAlignment="Center" />
-                    </Grid>
-                    <Separator />
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon"><LucideIcon Kind="Box" /></Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="模型面数统计" FontWeight="SemiBold" />
-                            <TextBlock Text="对启用的 Mod 统计 LOD0 顶点数和三角形数。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Grid.Column="2" Content="统计模型" Command="{Binding ModelsCommand}" VerticalAlignment="Center" />
-                    </Grid>
-                    <Separator />
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon"><LucideIcon Kind="Bug" /></Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="崩溃转储查看器" FontWeight="SemiBold" />
-                            <TextBlock Text="查看 .mdmp / .dmp 中的异常、线程、模块、内存范围和流目录。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Grid.Column="2" Content="打开转储" Command="{Binding DumpCommand}" VerticalAlignment="Center" />
-                    </Grid>
-                    <Separator />
-                    <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                        <Border Classes="optionIcon"><LucideIcon Kind="ListOrdered" /></Border>
-                        <StackPanel Grid.Column="1" Classes="optionText">
-                            <TextBlock Text="加载顺序" FontWeight="SemiBold" />
-                            <TextBlock Text="编辑 addonlist.txt 中的 VPK 顺序。" Classes="secondary" TextWrapping="Wrap" />
-                        </StackPanel>
-                        <Button Grid.Column="2" Content="编辑顺序" Command="{Binding LoadOrderCommand}" VerticalAlignment="Center" />
-                    </Grid>
-                </StackPanel>
-            </Border>
-            <TextBlock Text="备份与恢复" Classes="sectionTitle" />
-            <Border Classes="card" Padding="16">
-                <Grid Classes="optionRow" ColumnDefinitions="Auto,*,Auto">
-                    <Border Classes="optionIcon"><LucideIcon Kind="Archive" /></Border>
-                    <StackPanel Grid.Column="1" Classes="optionText">
-                        <TextBlock Text="Mod 快照" FontWeight="SemiBold" />
-                        <TextBlock Text="备份当前 addons 与加载顺序，或将快照恢复到新目录。" Classes="secondary" TextWrapping="Wrap" />
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+        <StackPanel Classes="page">
+            <controls:PageHeader Title="工具箱" />
+            <StackPanel Classes="section">
+                <TextBlock Text="诊断与管理" Classes="sectionTitle" />
+                <Border Classes="card padded">
+                    <StackPanel Spacing="14">
+                        <controls:OptionRow Icon="Layers" Title="资源冲突"
+                                            Description="查找已启用 Mod 中路径相同的资源。">
+                            <Button Content="检查冲突" Command="{Binding ConflictsCommand}" />
+                        </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="ShieldCheck" Title="VPK 完整性检查"
+                                            Description="读取全部资源并校验 CRC，找出损坏或缺失的条目。">
+                            <Button Content="校验文件" Command="{Binding CheckCommand}" />
+                        </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="Box" Title="模型面数统计"
+                                            Description="对启用的 Mod 统计 LOD0 顶点数和三角形数。">
+                            <Button Content="统计模型" Command="{Binding ModelsCommand}" />
+                        </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="Bug" Title="崩溃转储查看器"
+                                            Description="查看 .mdmp / .dmp 中的异常、线程、模块、内存范围和流目录。">
+                            <Button Content="打开转储" Command="{Binding DumpCommand}" />
+                        </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="ListOrdered" Title="加载顺序"
+                                            Description="编辑 addonlist.txt 中的 VPK 顺序。">
+                            <Button Content="编辑顺序" Command="{Binding LoadOrderCommand}" />
+                        </controls:OptionRow>
                     </StackPanel>
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="7">
-                        <Button Content="创建快照" Command="{Binding SnapshotCommand}" />
-                        <Button Content="恢复快照" Command="{Binding RestoreCommand}" />
-                    </StackPanel>
-                </Grid>
-            </Border>
+                </Border>
+            </StackPanel>
+            <StackPanel Classes="section">
+                <TextBlock Text="备份与恢复" Classes="sectionTitle" />
+                <Border Classes="card padded">
+                    <controls:OptionRow Icon="Archive" Title="Mod 快照"
+                                        Description="备份当前 addons 与加载顺序，或将快照恢复到新目录。">
+                        <StackPanel Classes="actions">
+                            <Button Content="创建快照" Command="{Binding SnapshotCommand}" />
+                            <Button Content="恢复快照" Command="{Binding RestoreCommand}" />
+                        </StackPanel>
+                    </controls:OptionRow>
+                </Border>
+            </StackPanel>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
