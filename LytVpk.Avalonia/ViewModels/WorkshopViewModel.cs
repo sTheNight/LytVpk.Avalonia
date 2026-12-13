@@ -39,7 +39,6 @@ internal static class WorkshopCategories {
 
 internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : ObservableObject {
     public WorkshopItem Item { get; } = item;
-    public string ItemType => Item.FileType == 2 ? "合集" : "物品";
     private readonly string[] _categories = WorkshopCategories.FromTags(item.Tags);
     public bool HasCategories => _categories.Length > 0;
     public string CategoryLabel => _categories.Length > 2
@@ -59,7 +58,6 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private static readonly string[] SortValues = ["trend", "recent", "top", "subs", "relevance"];
     private static readonly string?[] Tags = [null, "Survivors", "Infected", "Campaigns", "Weapons", "Sounds"];
     private int _page = 1;
-    private bool _watch;
     private bool _hasRequestedResults;
     private (string Query, string Sort, string Type, string? Tag) _search;
     private CancellationTokenSource? _previewRequest;
@@ -71,13 +69,16 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     [ObservableProperty] public partial int SortIndex { get; set; }
     [ObservableProperty] public partial int TypeIndex { get; set; }
     [ObservableProperty] public partial int CategoryIndex { get; set; }
-    [ObservableProperty] public partial string WatchToggle { get; private set; } = "稍后再看";
-    [ObservableProperty] public partial string ListTitle { get; private set; } = "搜索结果";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(WatchToggle), nameof(PageTitle))]
+    public partial bool IsWatchList { get; private set; }
+    public string PageTitle => IsWatchList ? "稍后再看" : "创意工坊";
+    public string WatchToggle => IsWatchList ? "返回搜索" : "稍后再看";
     [ObservableProperty] public partial string ListHint { get; private set; } = "输入关键词搜索，或点击搜索查看热门物品。";
     [ObservableProperty] public partial string PageLabel { get; private set; } = "";
     [ObservableProperty] public partial string WatchAction { get; private set; } = "稍后再看";
-    [ObservableProperty] public partial bool CanPrevious { get; private set; }
-    [ObservableProperty] public partial bool CanNext { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPages))] public partial bool CanPrevious { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPages))] public partial bool CanNext { get; private set; }
+    public bool HasPages => CanPrevious || CanNext;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty))]
     public partial IReadOnlyList<WorkshopTileViewModel> Results { get; private set; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDetail)), NotifyPropertyChangedFor(nameof(Description)),
@@ -109,7 +110,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private string Line => workspace.State.Settings.ApiLine;
     private string CurrentQuery => Query?.Trim() ?? "";
 
-    internal Task EnsureInitialResultsAsync() => _hasRequestedResults || _watch || HasDetail || workspace.IsWorkshopBusy
+    internal Task EnsureInitialResultsAsync() => _hasRequestedResults || IsWatchList || HasDetail || workspace.IsWorkshopBusy
         ? Task.CompletedTask : SearchResultsAsync();
 
     [RelayCommand]
@@ -131,8 +132,12 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     [RelayCommand]
     private Task SearchAsync() => SearchResultsAsync();
 
-    partial void OnSortIndexChanged(int value) {
-        if (value >= 0 && !_watch && !HasDetail)
+    partial void OnSortIndexChanged(int value) => ApplyFilter(value);
+    partial void OnTypeIndexChanged(int value) => ApplyFilter(value);
+    partial void OnCategoryIndexChanged(int value) => ApplyFilter(value);
+
+    private void ApplyFilter(int value) {
+        if (value >= 0 && !IsWatchList && !HasDetail)
             _ = SearchResultsAsync();
     }
 
@@ -145,11 +150,10 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             _hasRequestedResults = true;
             var search = request ?? _search;
             var result = await WorkshopService.SearchAsync(Line, page, search.Query, search.Sort, search.Type, search.Tag, token);
+            token.ThrowIfCancellationRequested();
             _search = search;
-            _watch = false;
+            IsWatchList = false;
             _page = page;
-            WatchToggle = "稍后再看";
-            ListTitle = "搜索结果";
             SetList(result.Items, "没有找到符合条件的工坊物品。");
             var totalPages = Math.Max(1, (result.Total + (long)PageSize - 1) / PageSize);
             PageLabel = $"第 {page} 页 / 共 {totalPages} 页";
@@ -164,14 +168,14 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
 
     [RelayCommand]
     private async Task ToggleWatchAsync() {
-        if (_watch) {
+        if (IsWatchList) {
+            IsWatchList = false;
+            SetList([], "点击搜索查看工坊物品。");
             await SearchAsync();
             return;
         }
 
-        _watch = true;
-        WatchToggle = "返回搜索";
-        ListTitle = "稍后再看";
+        IsWatchList = true;
         PageLabel = "";
         CanPrevious = CanNext = false;
         SetList(workspace.State.WatchLater, "没有暂存的工坊物品。");
@@ -356,7 +360,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
                 });
             workspace.State.SaveWatchLater(list);
             SyncWatchButton();
-            if (_watch)
+            if (IsWatchList)
                 SetList(list, "没有暂存的工坊物品。");
             workspace.SetStatus(removed == 0 ? "已加入稍后再看。" : "已移除稍后再看。");
             return Task.CompletedTask;

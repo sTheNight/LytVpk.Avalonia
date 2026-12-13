@@ -34,7 +34,7 @@ internal sealed record WorkshopItem {
     [JsonIgnore]
     public string? Description => !string.IsNullOrWhiteSpace(DetailDescription) ? DetailDescription
         : !string.IsNullOrWhiteSpace(FileDescription) ? FileDescription : null;
-    [JsonIgnore] public string Caption => $"{(FileType == 2 ? "合集" : "工坊物品")}  ·  {Id}";
+    [JsonIgnore] public string ItemType => FileType == 2 ? "合集" : "物品";
     [JsonIgnore] public string Label => string.IsNullOrWhiteSpace(Title) ? Id : Title.Trim();
     [JsonIgnore] public string DownloadFileName => string.IsNullOrWhiteSpace(FileName) ? $"{Id}.vpk" : Path.GetFileName(FileName);
     [JsonIgnore] public string DownloadSize => FileSize is >= 0 ? Files.FormatSize(FileSize.Value) : "大小未知";
