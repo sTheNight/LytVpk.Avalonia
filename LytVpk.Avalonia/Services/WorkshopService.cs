@@ -64,12 +64,68 @@ internal static class WorkshopService {
     private sealed record WorkshopResponse([property: JsonPropertyName("publishedfiledetails")] WorkshopItem[]? Items, int Total);
     private const int GameId = 550;
     private const ulong SteamId64Base = 76561197960265728UL;
-    private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(22) };
+    private static HttpClient _client = NetworkConfig.CreateHttpClient(NetworkConfig.ProxySystem, null);
+    private static System.Net.IPAddress? _preferredCdnIp;
+    private static string? _preferredCdnIpCategory;
+    private static string? _customApiUrl;
+    private static bool _manualProxyActive;
+    private static long _networkGeneration;
+    private static HttpClient Client => Volatile.Read(ref _client);
     private static readonly ConcurrentDictionary<string, string> CreatorNames = new(StringComparer.Ordinal);
     private sealed record MiniProfileResponse([property: JsonPropertyName("persona_name")] string? PersonaName);
 
-    private static string BaseUrl(string line) => line == "backup"
-        ? "https://lytvpk-backup.laoyutang.cn" : "https://l4d2-workshop-api.laoyutang.cn/v1";
+    public static void ConfigureNetwork(AppSettings settings) {
+        var generation = Interlocked.Increment(ref _networkGeneration);
+        var proxyActive = NetworkConfig.IsManualProxy(settings.ProxyMode) &&
+                          NetworkConfig.TryParseProxyUrl(settings.ProxyUrl, out _, out _);
+        var optimizeEnabled = settings.IpOptimizeEnabled != false;
+
+        Volatile.Write(ref _customApiUrl, settings.CustomApiUrl);
+        Volatile.Write(ref _manualProxyActive, proxyActive);
+
+        System.Net.IPAddress? effectiveIp = null;
+        if (proxyActive) {
+            // Upstream behavior: when proxy is active, pause IP optimization completely and route all traffic via proxy.
+            Volatile.Write(ref _preferredCdnIp, null);
+            Volatile.Write(ref _preferredCdnIpCategory, null);
+        } else if (optimizeEnabled) {
+            effectiveIp = Volatile.Read(ref _preferredCdnIp);
+        }
+
+        var next = NetworkConfig.CreateHttpClient(settings.ProxyMode, settings.ProxyUrl, effectiveIp);
+        if (generation == Volatile.Read(ref _networkGeneration))
+            Volatile.Write(ref _client, next);
+    }
+
+    public static (string? Ip, string? Category) PreferredCdnIp =>
+        (Volatile.Read(ref _preferredCdnIp)?.ToString(), Volatile.Read(ref _preferredCdnIpCategory));
+
+    public static async Task<IReadOnlyList<IpProbeResult>> ProbeCdnIpsAsync(AppSettings settings, CancellationToken token) {
+        if (NetworkConfig.IsManualProxy(settings.ProxyMode))
+            throw new InvalidOperationException("手动代理模式下已暂停 IP 优选。");
+
+        var generation = Volatile.Read(ref _networkGeneration);
+        var candidates = await NetworkConfig.FetchIpPoolAsync(settings.ApiLine, settings.CustomApiUrl,
+            settings.ProxyMode, settings.ProxyUrl, token).ConfigureAwait(false);
+        var results = await NetworkConfig.ProbeIpsAsync(candidates, token).ConfigureAwait(false);
+        var best = results.Where(r => r.Ok).OrderBy(r => r.ElapsedMs).FirstOrDefault();
+
+        if (best is not null &&
+            generation == Volatile.Read(ref _networkGeneration) &&
+            !NetworkConfig.IsManualProxy(settings.ProxyMode) &&
+            settings.IpOptimizeEnabled != false &&
+            System.Net.IPAddress.TryParse(best.Option.Ip, out var ip)) {
+            Volatile.Write(ref _preferredCdnIp, ip);
+            Volatile.Write(ref _preferredCdnIpCategory, best.Option.Category);
+            var next = NetworkConfig.CreateHttpClient(settings.ProxyMode, settings.ProxyUrl, ip);
+            Volatile.Write(ref _client, next);
+        }
+
+        return results;
+    }
+
+    private static string BaseUrl(string line) =>
+        NetworkConfig.ResolveWorkshopBaseUrl(line, Volatile.Read(ref _customApiUrl), Volatile.Read(ref _manualProxyActive));
 
     public static string BrowserUrl(string id) => $"https://steamcommunity.com/sharedfiles/filedetails/?id={id}";
     public static string ProfileUrl(string steamId64) => $"https://steamcommunity.com/profiles/{steamId64}";
@@ -302,7 +358,7 @@ internal static class WorkshopService {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
         request.CancelAfter(TimeSpan.FromSeconds(15));
         try {
-            var bytes = await PreviewAsync(url, request.Token).ConfigureAwait(false);
+            var bytes = await PreviewAsync(url, width, request.Token).ConfigureAwait(false);
             if (bytes is null || request.IsCancellationRequested)
                 return null;
             using var input = new MemoryStream(bytes);
@@ -313,11 +369,13 @@ internal static class WorkshopService {
         }
     }
 
-    private static async Task<byte[]?> PreviewAsync(string? value, CancellationToken token) {
+    private static async Task<byte[]?> PreviewAsync(string? value, int width, CancellationToken token) {
         const int maxLength = 5 * 1024 * 1024;
-        if (!TryHttps(value, out var url))
+        if (!TryHttps(value, out var original))
             return null;
-        using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+
+        var target = NetworkConfig.ApplySteamThumbnailParams(original, width);
+        using var response = await Client.GetAsync(target, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > maxLength ||
             response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
             return null;
@@ -330,7 +388,7 @@ internal static class WorkshopService {
                 return null;
             buffer.Write(chunk, 0, count);
         }
-        return buffer.ToArray();
+        return buffer.Length > 0 ? buffer.ToArray() : null;
     }
 
     internal static bool TryHttps(string? value, out Uri uri) {

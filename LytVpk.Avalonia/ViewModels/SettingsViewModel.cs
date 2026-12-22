@@ -8,14 +8,29 @@ namespace LytVpk.Avalonia.ViewModels;
 internal sealed partial class SettingsViewModel : ObservableObject {
     private readonly WorkspaceViewModel _workspace;
     private static readonly AppTheme[] Themes = [new SystemTheme(), new LightTheme(), new DarkTheme()];
+    private static readonly string[] ApiLines = [NetworkConfig.ApiPrimary, NetworkConfig.ApiBackup, NetworkConfig.ApiCustom];
+    private static readonly string[] ProxyModes = [NetworkConfig.ProxySystem, NetworkConfig.ProxyDirect, NetworkConfig.ProxyManual];
     private bool _loading;
 
     [ObservableProperty] public partial int ThemeIndex { get; set; }
     [ObservableProperty] public partial bool UseSystemAccentColor { get; set; }
-    [ObservableProperty] public partial int ApiLineIndex { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCustomApi))] public partial int ApiLineIndex { get; set; }
+    [ObservableProperty] public partial string CustomApiUrl { get; set; } = "";
+    [ObservableProperty] public partial string CustomApiStatus { get; private set; } = "需实现 /list、/detail、/parse（可选 /ips）接口。";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsManualProxy)), NotifyPropertyChangedFor(nameof(CanOptimizeIp))]
+    public partial int ProxyModeIndex { get; set; }
+    [ObservableProperty] public partial string ProxyUrl { get; set; } = "";
+    [ObservableProperty] public partial string ProxyStatus { get; private set; } = "填写 HTTP / SOCKS5 代理地址，例如 http://127.0.0.1:7890。";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanProbeIp))] public partial bool IpOptimizeEnabled { get; set; }
+    [ObservableProperty] public partial string IpOptimizeStatus { get; private set; } = "从上游 IP 池测速优选 Steam CDN 节点（非代理模式生效）。";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanProbeIp))] public partial bool IsProbingIps { get; private set; }
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
     [ObservableProperty] public partial bool PreferPermanentDelete { get; set; }
     [ObservableProperty] public partial string SnapshotFolder { get; private set; }
+    public bool IsCustomApi => ApiLineIndex == 2;
+    public bool IsManualProxy => ProxyModeIndex == 2;
+    public bool CanOptimizeIp => !IsManualProxy;
+    public bool CanProbeIp => !IsManualProxy && IpOptimizeEnabled && !IsProbingIps;
     public WorkspaceViewModel Workspace => _workspace;
     public string Version => $"{BuildInfo.AppVersion} ({BuildInfo.GitCommit})";
 
@@ -34,7 +49,24 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             SystemTheme => 0
         };
         UseSystemAccentColor = settings.UseSystemAccentColor != false;
-        ApiLineIndex = settings.ApiLine == "backup" ? 1 : 0;
+        ApiLineIndex = NetworkConfig.NormalizeApiLine(settings.ApiLine) switch {
+            NetworkConfig.ApiBackup => 1,
+            NetworkConfig.ApiCustom => 2,
+            _ => 0
+        };
+        CustomApiUrl = settings.CustomApiUrl ?? "";
+        CustomApiStatus = NetworkConfig.NormalizeApiLine(settings.ApiLine) == NetworkConfig.ApiCustom &&
+                          NetworkConfig.TryParseApiBaseUrl(settings.CustomApiUrl, out var savedApi, out _)
+            ? $"当前自定义 API：{savedApi}"
+            : "需实现 /list、/detail、/parse（可选 /ips）接口。";
+        ProxyModeIndex = NetworkConfig.NormalizeProxyMode(settings.ProxyMode) switch {
+            NetworkConfig.ProxyDirect => 1,
+            NetworkConfig.ProxyManual => 2,
+            _ => 0
+        };
+        ProxyUrl = settings.ProxyUrl ?? "";
+        IpOptimizeEnabled = settings.IpOptimizeEnabled != false;
+        RefreshIpOptimizeStatus();
         KeepWorkshopMetadata = settings.WorkshopMetaEnabled != false;
         PreferPermanentDelete = settings.PreferPermanentDelete == true;
         SnapshotFolder = _workspace.State.SnapshotDirectory;
@@ -61,13 +93,153 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     }
 
     partial void OnApiLineIndexChanged(int value) {
-        if (_loading || value is not (0 or 1))
+        if (_loading || value < 0 || value >= ApiLines.Length)
             return;
 
         var settings = _workspace.State.Settings;
-        var line = value == 1 ? "backup" : "primary";
-        if (line != settings.ApiLine)
-            TrySave(settings with { ApiLine = line });
+        var line = ApiLines[value];
+        if (line == NetworkConfig.ApiCustom) {
+            if (NetworkConfig.TryParseApiBaseUrl(CustomApiUrl, out var normalized, out _)) {
+                CustomApiUrl = normalized!;
+                var updated = settings with { ApiLine = line, CustomApiUrl = normalized };
+                if (TrySave(updated)) {
+                    WorkshopService.ConfigureNetwork(updated);
+                    CustomApiStatus = $"当前自定义 API：{normalized}";
+                }
+            } else {
+                CustomApiStatus = "请输入有效 API 地址后点击「应用」。";
+            }
+            return;
+        }
+
+        if (line != settings.ApiLine) {
+            var next = settings with { ApiLine = line };
+            if (TrySave(next)) {
+                WorkshopService.ConfigureNetwork(next);
+                CustomApiStatus = "需实现 /list、/detail、/parse（可选 /ips）接口。";
+            }
+        }
+    }
+
+    [RelayCommand]
+    private void ApplyCustomApi() {
+        if (!NetworkConfig.TryParseApiBaseUrl(CustomApiUrl, out var normalized, out var error)) {
+            CustomApiStatus = error ?? "API 地址无效。";
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning, "API 地址无效", CustomApiStatus);
+            return;
+        }
+
+        CustomApiUrl = normalized!;
+        var next = _workspace.State.Settings with { ApiLine = NetworkConfig.ApiCustom, CustomApiUrl = normalized };
+        if (TrySave(next)) {
+            WorkshopService.ConfigureNetwork(next);
+            CustomApiStatus = $"当前自定义 API：{normalized}";
+            _workspace.SetStatus($"已应用自定义 API：{normalized}");
+        }
+    }
+
+    partial void OnProxyModeIndexChanged(int value) {
+        if (_loading || value < 0 || value >= ProxyModes.Length)
+            return;
+
+        var mode = ProxyModes[value];
+        var settings = _workspace.State.Settings;
+        if (mode == NetworkConfig.ProxyManual) {
+            if (NetworkConfig.TryParseProxyUrl(ProxyUrl, out var uri, out _)) {
+                var normalized = uri!.AbsoluteUri.TrimEnd('/');
+                ProxyUrl = normalized;
+                var updated = settings with { ProxyMode = mode, ProxyUrl = normalized };
+                if (TrySave(updated)) {
+                    WorkshopService.ConfigureNetwork(updated);
+                    ProxyStatus = $"已启用手动代理：{normalized}";
+                }
+            } else {
+                ProxyStatus = "请输入有效代理地址后点击「应用」。";
+            }
+            RefreshIpOptimizeStatus();
+            return;
+        }
+
+        var next = settings with { ProxyMode = mode };
+        if (mode != settings.ProxyMode && TrySave(next)) {
+            WorkshopService.ConfigureNetwork(next);
+            ProxyStatus = "填写 HTTP / SOCKS5 代理地址，例如 http://127.0.0.1:7890。";
+        }
+        RefreshIpOptimizeStatus();
+    }
+
+    partial void OnIpOptimizeEnabledChanged(bool value) {
+        var settings = _workspace.State.Settings;
+        if (_loading || value == (settings.IpOptimizeEnabled != false))
+            return;
+
+        var next = settings with { IpOptimizeEnabled = value };
+        if (TrySave(next)) {
+            WorkshopService.ConfigureNetwork(next);
+            RefreshIpOptimizeStatus();
+        }
+    }
+
+    private void RefreshIpOptimizeStatus() {
+        if (IsManualProxy) {
+            IpOptimizeStatus = "手动代理模式下已暂停 IP 优选，所有请求统一走代理。";
+            return;
+        }
+
+        if (!IpOptimizeEnabled) {
+            IpOptimizeStatus = "已关闭 Steam CDN IP 优选。";
+            return;
+        }
+
+        var (ip, category) = WorkshopService.PreferredCdnIp;
+        IpOptimizeStatus = ip is not null
+            ? $"当前优选：{ip}（{category ?? "内置"}）"
+            : "从上游 IP 池测速优选 Steam CDN 节点（非代理模式生效）。";
+    }
+
+    [RelayCommand]
+    private void ApplyProxy() {
+        if (!NetworkConfig.TryParseProxyUrl(ProxyUrl, out var uri, out var error)) {
+            ProxyStatus = error ?? "代理地址无效。";
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning, "代理地址无效", ProxyStatus);
+            return;
+        }
+
+        var normalized = uri!.AbsoluteUri.TrimEnd('/');
+        ProxyUrl = normalized;
+        var next = _workspace.State.Settings with { ProxyMode = NetworkConfig.ProxyManual, ProxyUrl = normalized };
+        if (TrySave(next)) {
+            WorkshopService.ConfigureNetwork(next);
+            ProxyStatus = $"已启用手动代理：{normalized}";
+            RefreshIpOptimizeStatus();
+            _workspace.SetStatus($"已应用代理：{normalized}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task ProbeCdnIpsAsync() {
+        if (IsProbingIps || IsManualProxy || !IpOptimizeEnabled)
+            return;
+
+        IsProbingIps = true;
+        IpOptimizeStatus = "正在拉取 IP 池并测速…";
+        try {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            var results = await WorkshopService.ProbeCdnIpsAsync(_workspace.State.Settings, cts.Token);
+            var best = results.Where(r => r.Ok).OrderBy(r => r.ElapsedMs).FirstOrDefault();
+            var okCount = results.Count(r => r.Ok);
+            if (best is not null) {
+                IpOptimizeStatus = $"当前优选：{best.Option.Ip}（{best.Option.Category} · {best.ElapsedMs}ms，可用 {okCount}/{results.Count}）";
+                _workspace.SetStatus($"Steam CDN IP 优选完成：{best.Option.Ip} ({best.ElapsedMs}ms)。");
+            } else {
+                IpOptimizeStatus = "所有候选节点测速均失败，请重试或切换代理模式。";
+                _workspace.SetStatus("Steam CDN IP 优选失败：无可用节点。");
+            }
+        } catch (Exception exception) {
+            IpOptimizeStatus = $"测速失败：{exception.Message}";
+        } finally {
+            IsProbingIps = false;
+        }
     }
 
     partial void OnKeepWorkshopMetadataChanged(bool value) {

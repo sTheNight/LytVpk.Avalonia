@@ -24,20 +24,78 @@
                                           OffContent="关" OnContent="开" AutomationProperties.Name="系统主题色" />
                         </controls:OptionRow>
                         <Separator />
-                        <controls:OptionRow Icon="Globe" Title="创意工坊 API"
-                                            Description="选择用于工坊查询和链接解析的线路。">
-                            <ComboBox Width="158"
-                                      SelectedIndex="{Binding ApiLineIndex, Mode=TwoWay}"
-                                      AutomationProperties.Name="创意工坊 API 线路">
-                                <ComboBoxItem Content="主线路" /><ComboBoxItem Content="备用线路" />
-                            </ComboBox>
-                        </controls:OptionRow>
-                        <Separator />
                         <controls:OptionRow Icon="FileText" Title="工坊信息存储"
                                             Description="在下载的 VPK 旁记录物品标题和来源。">
                             <ToggleSwitch IsEnabled="{Binding !Workspace.IsModLibraryBusy}"
                                           IsChecked="{Binding KeepWorkshopMetadata, Mode=TwoWay}"
                                           OffContent="关" OnContent="开" AutomationProperties.Name="工坊信息存储" />
+                        </controls:OptionRow>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <StackPanel Classes="section">
+                <TextBlock Text="网络与图片" Classes="sectionTitle" />
+                <Border Classes="card padded">
+                    <StackPanel Spacing="14">
+                        <controls:OptionRow Icon="Globe" Title="创意工坊 API"
+                                            Description="选择用于工坊查询和链接解析的线路；手动代理下默认走主线路。">
+                            <ComboBox Width="158"
+                                      SelectedIndex="{Binding ApiLineIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="创意工坊 API 线路">
+                                <ComboBoxItem Content="主线路" /><ComboBoxItem Content="备用线路" /><ComboBoxItem Content="自定义" />
+                            </ComboBox>
+                        </controls:OptionRow>
+                        <StackPanel Spacing="14" IsVisible="{Binding IsCustomApi}">
+                            <Separator />
+                            <controls:OptionRow Classes="path" Icon="Link" Title="自定义 API 地址"
+                                                Description="{Binding CustomApiStatus}">
+                                <StackPanel Classes="actions">
+                                    <TextBox Width="250" Text="{Binding CustomApiUrl, Mode=TwoWay}"
+                                             PlaceholderText="https://api.example.com/v1"
+                                             AutomationProperties.Name="自定义 API 地址">
+                                        <TextBox.KeyBindings>
+                                            <KeyBinding Gesture="Enter" Command="{Binding ApplyCustomApiCommand}" />
+                                        </TextBox.KeyBindings>
+                                    </TextBox>
+                                    <Button Content="应用" Classes="accent" Command="{Binding ApplyCustomApiCommand}" />
+                                </StackPanel>
+                            </controls:OptionRow>
+                        </StackPanel>
+                        <Separator />
+                        <controls:OptionRow Icon="Network" Title="网络代理"
+                                            Description="作用于工坊查询、下载与图片加载。">
+                            <ComboBox Width="158"
+                                      SelectedIndex="{Binding ProxyModeIndex, Mode=TwoWay}"
+                                      AutomationProperties.Name="网络代理模式">
+                                <ComboBoxItem Content="跟随系统" /><ComboBoxItem Content="直连" /><ComboBoxItem Content="手动配置" />
+                            </ComboBox>
+                        </controls:OptionRow>
+                        <StackPanel Spacing="14" IsVisible="{Binding IsManualProxy}">
+                            <Separator />
+                            <controls:OptionRow Classes="path" Icon="Server" Title="代理地址"
+                                                Description="{Binding ProxyStatus}">
+                                <StackPanel Classes="actions">
+                                    <TextBox Width="230" Text="{Binding ProxyUrl, Mode=TwoWay}"
+                                             PlaceholderText="http://127.0.0.1:7890"
+                                             AutomationProperties.Name="代理地址">
+                                        <TextBox.KeyBindings>
+                                            <KeyBinding Gesture="Enter" Command="{Binding ApplyProxyCommand}" />
+                                        </TextBox.KeyBindings>
+                                    </TextBox>
+                                    <Button Content="应用" Classes="accent" Command="{Binding ApplyProxyCommand}" />
+                                </StackPanel>
+                            </controls:OptionRow>
+                        </StackPanel>
+                        <Separator />
+                        <controls:OptionRow Icon="Zap" Title="Steam CDN IP 优选"
+                                            Description="{Binding IpOptimizeStatus}">
+                            <StackPanel Classes="actions">
+                                <Button Content="测速优选" Command="{Binding ProbeCdnIpsCommand}"
+                                        IsEnabled="{Binding CanProbeIp}" />
+                                <ToggleSwitch IsChecked="{Binding IpOptimizeEnabled, Mode=TwoWay}"
+                                              IsEnabled="{Binding CanOptimizeIp}"
+                                              OffContent="关" OnContent="开" AutomationProperties.Name="Steam CDN IP 优选" />
+                            </StackPanel>
                         </controls:OptionRow>
                     </StackPanel>
                 </Border>

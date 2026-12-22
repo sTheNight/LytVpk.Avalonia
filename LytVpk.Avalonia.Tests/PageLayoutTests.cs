@@ -112,6 +112,34 @@ public class PageLayoutTests {
     }
 
     [AvaloniaFact]
+    public void ModsListVirtualizesItemsInBoundedViewport() {
+        var page = new ModsPage();
+        var window = new Window { Content = page, Width = 1050, Height = 760 };
+        try {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var list = page.GetVisualDescendants().OfType<ListBox>()
+                .Single(box => !box.Classes.Contains("modCards"));
+            Assert.Equal(global::Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                ScrollViewer.GetVerticalScrollBarVisibility(list));
+            Assert.True(list.Bounds.Height > 0 && list.Bounds.Height < window.Height);
+
+            list.ItemTemplate = null;
+            list.ItemsSource = Enumerable.Range(0, 200).Select(i => $"Mod {i}").ToArray();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.IsType<VirtualizingStackPanel>(list.ItemsPanelRoot);
+            var realized = list.GetVisualDescendants().OfType<ListBoxItem>().Count();
+            Assert.InRange(realized, 1, 50);
+        } finally {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void MainWindowTemplateProvidesTheRequestedCaptionButtons() {
         var window = new MainWindow();
         try {

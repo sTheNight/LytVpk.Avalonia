@@ -44,39 +44,38 @@
         </Style>
     </UserControl.Styles>
     <Grid RowDefinitions="*,Auto" DragDrop.AllowDrop="True">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-            <StackPanel Classes="page">
-                <controls:PageHeader Title="Mod 管理">
-                    <StackPanel Classes="actions">
-                        <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="重新扫描 · F5">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <LucideIcon Kind="RefreshCw" />
-                                <TextBlock Text="刷新" />
-                            </StackPanel>
-                        </Button>
-                        <Button Classes="accent" Command="{Binding ImportCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="导入 VPK、ZIP、RAR 或 7z">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <LucideIcon Kind="Download" />
-                                <TextBlock Text="导入 Mod" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </controls:PageHeader>
-                <Border Classes="card padded">
-                    <controls:OptionRow Classes="path" Icon="FolderOpen" Title="当前 addons 目录" Description="{Binding Folder}">
-                        <StackPanel Classes="actions">
-                            <Button Content="自动查找" Command="{Binding DetectCommand}" />
-                            <Button Content="选择目录" Command="{Binding PickFolderCommand}" />
-                            <ComboBox PlaceholderText="最近" ItemsSource="{Binding Recent}" SelectedItem="{Binding RecentChoice, Mode=TwoWay}"
-                                      AutomationProperties.Name="最近使用的目录">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate x:DataType="svc:DirectoryEntry"><TextBlock Text="{Binding Path}" /></DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
+        <Grid Margin="28,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
+            <controls:PageHeader Title="Mod 管理">
+                <StackPanel Classes="actions">
+                    <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="重新扫描 · F5">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <LucideIcon Kind="RefreshCw" />
+                            <TextBlock Text="刷新" />
                         </StackPanel>
-                    </controls:OptionRow>
-                </Border>
-                <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="8">
+                    </Button>
+                    <Button Classes="accent" Command="{Binding ImportCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="导入 VPK、ZIP、RAR 或 7z">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <LucideIcon Kind="Download" />
+                            <TextBlock Text="导入 Mod" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </controls:PageHeader>
+            <Border Grid.Row="1" Classes="card padded">
+                <controls:OptionRow Classes="path" Icon="FolderOpen" Title="当前 addons 目录" Description="{Binding Folder}">
+                    <StackPanel Classes="actions">
+                        <Button Content="自动查找" Command="{Binding DetectCommand}" />
+                        <Button Content="选择目录" Command="{Binding PickFolderCommand}" />
+                        <ComboBox PlaceholderText="最近" ItemsSource="{Binding Recent}" SelectedItem="{Binding RecentChoice, Mode=TwoWay}"
+                                  AutomationProperties.Name="最近使用的目录">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="svc:DirectoryEntry"><TextBlock Text="{Binding Path}" /></DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </controls:OptionRow>
+            </Border>
+            <FlexPanel Grid.Row="2" Wrap="Wrap" AlignItems="Center" ColumnSpacing="12" RowSpacing="8">
                     <TextBox x:Name="SearchBox" MinHeight="36" Flex.Basis="230" Flex.Grow="1000" PlaceholderText="搜索名称、文件或标签" Text="{Binding Search, Mode=TwoWay}"
                              AutomationProperties.Name="搜索 Mod" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" Flex.Grow="1" Flex.Shrink="0">
@@ -116,7 +115,7 @@
                         </Border>
                     </Grid>
                 </FlexPanel>
-                <Border Classes="card" ClipToBounds="True" DragDrop.AllowDrop="True" MinHeight="220">
+                <Border Grid.Row="3" Classes="card" ClipToBounds="True" DragDrop.AllowDrop="True">
                     <Grid RowDefinitions="Auto,*">
                         <Border Classes="tableHeader" IsVisible="{Binding ShowListHeader}">
                             <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10">
@@ -128,7 +127,8 @@
                         </Border>
                         <ListBox Grid.Row="1" Classes="dataList modItems reveal" Classes.shown="{Binding List}" IsVisible="{Binding List}"
                                  ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
-                                 SelectionMode="Multiple" AutomationProperties.Name="Mod 列表">
+                                 SelectionMode="Multiple" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 AutomationProperties.Name="Mod 列表">
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="svc:ModItem">
                                     <Grid ColumnDefinitions="*,108,96,80" ColumnSpacing="10" Margin="3,4">
@@ -152,7 +152,8 @@
                         </ListBox>
                         <ListBox Grid.Row="1" Classes="dataList modItems modCards reveal" Classes.shown="{Binding Cards}" IsVisible="{Binding Cards}" Padding="12"
                                  ItemsSource="{Binding Results}" SelectedItems="{Binding Selection}"
-                                 SelectionMode="Multiple" AutomationProperties.Name="Mod 卡片">
+                                 SelectionMode="Multiple" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 AutomationProperties.Name="Mod 卡片">
                             <ListBox.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <controls:AdaptiveUniformGrid ColumnSpacing="12" RowSpacing="12" VerticalAlignment="Top" />
@@ -192,8 +193,7 @@
                                                  Title="{Binding EmptyTitle}" Description="{Binding EmptyText}" />
                     </Grid>
                 </Border>
-            </StackPanel>
-        </ScrollViewer>
+        </Grid>
         <Border Grid.Row="1" Classes="actionBar" IsVisible="{Binding !Empty}">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <TextBlock Text="{Binding Status}" Classes="secondary" VerticalAlignment="Center" TextWrapping="Wrap" />

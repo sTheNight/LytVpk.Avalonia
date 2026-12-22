@@ -85,6 +85,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
     internal WorkspaceViewModel(StateStore state, IDesktopDialogs desktop) {
         State = state;
         Desktop = desktop;
+        WorkshopService.ConfigureNetwork(state.Settings);
         Status = Message = state.ReadWarning ?? "就绪";
         Addons = ModLibrary.NormalizeFolder(state.Settings.LastActiveDirectory)
             ?? ModLibrary.NormalizeFolder(state.Settings.DefaultDirectory);

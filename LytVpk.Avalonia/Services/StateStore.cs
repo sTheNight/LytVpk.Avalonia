@@ -68,6 +68,10 @@ internal sealed record AppSettings {
     public AppTheme Theme { get; init; } = new SystemTheme();
     public bool? UseSystemAccentColor { get; init; }
     public string ApiLine { get; init; } = "primary";
+    public string? CustomApiUrl { get; init; }
+    public string ProxyMode { get; init; } = "system";
+    public string? ProxyUrl { get; init; }
+    public bool? IpOptimizeEnabled { get; init; }
     public string? SnapshotDirectory { get; init; }
     public bool? WorkshopMetaEnabled { get; init; }
     public bool? PreferPermanentDelete { get; init; }
