@@ -15,14 +15,16 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     [ObservableProperty] public partial int ThemeIndex { get; set; }
     [ObservableProperty] public partial bool UseSystemAccentColor { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCustomApi))] public partial int ApiLineIndex { get; set; }
+    [ObservableProperty] public partial string ApiDescription { get; private set; } = "主线路";
     [ObservableProperty] public partial string CustomApiUrl { get; set; } = "";
-    [ObservableProperty] public partial string CustomApiStatus { get; private set; } = "需实现 /list、/detail、/parse（可选 /ips）接口。";
+    [ObservableProperty] public partial string CustomApiStatus { get; private set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsManualProxy)), NotifyPropertyChangedFor(nameof(CanOptimizeIp))]
     public partial int ProxyModeIndex { get; set; }
+    [ObservableProperty] public partial string ProxyDescription { get; private set; } = "跟随系统";
     [ObservableProperty] public partial string ProxyUrl { get; set; } = "";
-    [ObservableProperty] public partial string ProxyStatus { get; private set; } = "填写 HTTP / SOCKS5 代理地址，例如 http://127.0.0.1:7890。";
+    [ObservableProperty] public partial string ProxyStatus { get; private set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanProbeIp))] public partial bool IpOptimizeEnabled { get; set; }
-    [ObservableProperty] public partial string IpOptimizeStatus { get; private set; } = "从上游 IP 池测速优选 Steam CDN 节点（非代理模式生效）。";
+    [ObservableProperty] public partial string IpOptimizeStatus { get; private set; } = "Steam CDN 节点测速";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanProbeIp))] public partial bool IsProbingIps { get; private set; }
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
     [ObservableProperty] public partial bool PreferPermanentDelete { get; set; }
@@ -55,10 +57,6 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             _ => 0
         };
         CustomApiUrl = settings.CustomApiUrl ?? "";
-        CustomApiStatus = NetworkConfig.NormalizeApiLine(settings.ApiLine) == NetworkConfig.ApiCustom &&
-                          NetworkConfig.TryParseApiBaseUrl(settings.CustomApiUrl, out var savedApi, out _)
-            ? $"当前自定义 API：{savedApi}"
-            : "需实现 /list、/detail、/parse（可选 /ips）接口。";
         ProxyModeIndex = NetworkConfig.NormalizeProxyMode(settings.ProxyMode) switch {
             NetworkConfig.ProxyDirect => 1,
             NetworkConfig.ProxyManual => 2,
@@ -66,6 +64,8 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         };
         ProxyUrl = settings.ProxyUrl ?? "";
         IpOptimizeEnabled = settings.IpOptimizeEnabled != false;
+        RefreshApiStatus();
+        RefreshProxyStatus();
         RefreshIpOptimizeStatus();
         KeepWorkshopMetadata = settings.WorkshopMetaEnabled != false;
         PreferPermanentDelete = settings.PreferPermanentDelete == true;
@@ -104,9 +104,10 @@ internal sealed partial class SettingsViewModel : ObservableObject {
                 var updated = settings with { ApiLine = line, CustomApiUrl = normalized };
                 if (TrySave(updated)) {
                     WorkshopService.ConfigureNetwork(updated);
-                    CustomApiStatus = $"当前自定义 API：{normalized}";
+                    RefreshApiStatus();
                 }
             } else {
+                RefreshApiStatus();
                 CustomApiStatus = "请输入有效 API 地址后点击「应用」。";
             }
             return;
@@ -116,7 +117,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             var next = settings with { ApiLine = line };
             if (TrySave(next)) {
                 WorkshopService.ConfigureNetwork(next);
-                CustomApiStatus = "需实现 /list、/detail、/parse（可选 /ips）接口。";
+                RefreshApiStatus();
             }
         }
     }
@@ -133,8 +134,9 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         var next = _workspace.State.Settings with { ApiLine = NetworkConfig.ApiCustom, CustomApiUrl = normalized };
         if (TrySave(next)) {
             WorkshopService.ConfigureNetwork(next);
-            CustomApiStatus = $"当前自定义 API：{normalized}";
+            RefreshApiStatus();
             _workspace.SetStatus($"已应用自定义 API：{normalized}");
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已应用自定义 API", normalized);
         }
     }
 
@@ -151,9 +153,10 @@ internal sealed partial class SettingsViewModel : ObservableObject {
                 var updated = settings with { ProxyMode = mode, ProxyUrl = normalized };
                 if (TrySave(updated)) {
                     WorkshopService.ConfigureNetwork(updated);
-                    ProxyStatus = $"已启用手动代理：{normalized}";
+                    RefreshProxyStatus();
                 }
             } else {
+                RefreshProxyStatus();
                 ProxyStatus = "请输入有效代理地址后点击「应用」。";
             }
             RefreshIpOptimizeStatus();
@@ -163,7 +166,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         var next = settings with { ProxyMode = mode };
         if (mode != settings.ProxyMode && TrySave(next)) {
             WorkshopService.ConfigureNetwork(next);
-            ProxyStatus = "填写 HTTP / SOCKS5 代理地址，例如 http://127.0.0.1:7890。";
+            RefreshProxyStatus();
         }
         RefreshIpOptimizeStatus();
     }
@@ -180,21 +183,65 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         }
     }
 
+    private void RefreshApiStatus() {
+        var settings = _workspace.State.Settings;
+        var savedLine = NetworkConfig.NormalizeApiLine(settings.ApiLine);
+        var savedCustom = savedLine == NetworkConfig.ApiCustom &&
+                          NetworkConfig.TryParseApiBaseUrl(settings.CustomApiUrl, out var url, out _)
+            ? url
+            : null;
+        var activeLabel = savedLine switch {
+            NetworkConfig.ApiBackup => "备用线路",
+            NetworkConfig.ApiCustom when savedCustom is not null => savedCustom,
+            _ => "主线路"
+        };
+
+        if (IsCustomApi && savedCustom is null) {
+            ApiDescription = $"未生效（当前：{activeLabel}）";
+            CustomApiStatus = "请输入并应用 API 地址";
+        } else {
+            ApiDescription = activeLabel;
+            CustomApiStatus = "";
+        }
+    }
+
+    private void RefreshProxyStatus() {
+        var settings = _workspace.State.Settings;
+        var savedMode = NetworkConfig.NormalizeProxyMode(settings.ProxyMode);
+        var savedProxy = savedMode == NetworkConfig.ProxyManual &&
+                         NetworkConfig.TryParseProxyUrl(settings.ProxyUrl, out var uri, out _)
+            ? uri!.AbsoluteUri.TrimEnd('/')
+            : null;
+        var activeLabel = savedMode switch {
+            NetworkConfig.ProxyDirect => "直连",
+            NetworkConfig.ProxyManual when savedProxy is not null => savedProxy,
+            _ => "跟随系统"
+        };
+
+        if (IsManualProxy && savedProxy is null) {
+            ProxyDescription = $"未生效（当前：{activeLabel}）";
+            ProxyStatus = "请输入并应用代理地址";
+        } else {
+            ProxyDescription = activeLabel;
+            ProxyStatus = "";
+        }
+    }
+
     private void RefreshIpOptimizeStatus() {
         if (IsManualProxy) {
-            IpOptimizeStatus = "手动代理模式下已暂停 IP 优选，所有请求统一走代理。";
+            IpOptimizeStatus = "手动代理下已暂停";
             return;
         }
 
         if (!IpOptimizeEnabled) {
-            IpOptimizeStatus = "已关闭 Steam CDN IP 优选。";
+            IpOptimizeStatus = "已关闭";
             return;
         }
 
         var (ip, category) = WorkshopService.PreferredCdnIp;
         IpOptimizeStatus = ip is not null
-            ? $"当前优选：{ip}（{category ?? "内置"}）"
-            : "从上游 IP 池测速优选 Steam CDN 节点（非代理模式生效）。";
+            ? $"{ip}（{category ?? "内置"}）"
+            : "Steam CDN 节点测速";
     }
 
     [RelayCommand]
@@ -210,9 +257,10 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         var next = _workspace.State.Settings with { ProxyMode = NetworkConfig.ProxyManual, ProxyUrl = normalized };
         if (TrySave(next)) {
             WorkshopService.ConfigureNetwork(next);
-            ProxyStatus = $"已启用手动代理：{normalized}";
+            RefreshProxyStatus();
             RefreshIpOptimizeStatus();
             _workspace.SetStatus($"已应用代理：{normalized}");
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已应用代理", normalized);
         }
     }
 
@@ -222,17 +270,17 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             return;
 
         IsProbingIps = true;
-        IpOptimizeStatus = "正在拉取 IP 池并测速…";
+        IpOptimizeStatus = "测速中…";
         try {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
             var results = await WorkshopService.ProbeCdnIpsAsync(_workspace.State.Settings, cts.Token);
             var best = results.Where(r => r.Ok).OrderBy(r => r.ElapsedMs).FirstOrDefault();
             var okCount = results.Count(r => r.Ok);
             if (best is not null) {
-                IpOptimizeStatus = $"当前优选：{best.Option.Ip}（{best.Option.Category} · {best.ElapsedMs}ms，可用 {okCount}/{results.Count}）";
+                IpOptimizeStatus = $"{best.Option.Ip} · {best.ElapsedMs}ms（{okCount}/{results.Count}）";
                 _workspace.SetStatus($"Steam CDN IP 优选完成：{best.Option.Ip} ({best.ElapsedMs}ms)。");
             } else {
-                IpOptimizeStatus = "所有候选节点测速均失败，请重试或切换代理模式。";
+                IpOptimizeStatus = "无可用节点";
                 _workspace.SetStatus("Steam CDN IP 优选失败：无可用节点。");
             }
         } catch (Exception exception) {
