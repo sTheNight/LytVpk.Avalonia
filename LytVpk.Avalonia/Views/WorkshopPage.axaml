@@ -108,13 +108,24 @@
                         <ComboBoxItem Content="物品" />
                         <ComboBoxItem Content="合集" />
                     </ComboBox>
-                    <ComboBox SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}" MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
-                        <ComboBoxItem Content="全部分类" />
-                        <ComboBoxItem Content="幸存者" />
-                        <ComboBoxItem Content="感染者" />
-                        <ComboBoxItem Content="战役" />
-                        <ComboBoxItem Content="武器" />
-                        <ComboBoxItem Content="音效" />
+                    <ComboBox ItemsSource="{Binding CategoryGroups}"
+                              SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}"
+                              MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WorkshopCategoryGroup">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox ItemsSource="{Binding SubCategories}"
+                              SelectedItem="{Binding SelectedSubCategory, Mode=TwoWay}"
+                              IsVisible="{Binding HasSubCategories}"
+                              MinWidth="120" AutomationProperties.Name="按工坊子标签筛选">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:WorkshopTagOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
                     </ComboBox>
                     <TextBlock Flex.Grow="1" Text="{Binding PageLabel}" Classes="secondary" TextAlignment="Right" />
                 </FlexPanel>

@@ -5,7 +5,77 @@ using LytVpk.Avalonia.Services;
 
 namespace LytVpk.Avalonia.ViewModels;
 
+internal sealed record WorkshopTagOption(string Label, string? Tag);
+internal sealed record WorkshopCategoryGroup(string Label, IReadOnlyList<WorkshopTagOption> Items);
+
 internal static class WorkshopCategories {
+    public static IReadOnlyList<WorkshopCategoryGroup> Groups { get; } = [
+        new("全部分类", []),
+        new("幸存者", [
+            new("全部", "Survivors"),
+            new("Bill", "Bill"),
+            new("Francis", "Francis"),
+            new("Louis", "Louis"),
+            new("Zoey", "Zoey"),
+            new("Coach", "Coach"),
+            new("Ellis", "Ellis"),
+            new("Nick", "Nick"),
+            new("Rochelle", "Rochelle")
+        ]),
+        new("感染者", [
+            new("全部", "Infected"),
+            new("特感", "Special Infected"),
+            new("Tank", "Tank"),
+            new("Witch", "Witch"),
+            new("Hunter", "Hunter"),
+            new("Smoker", "Smoker"),
+            new("Boomer", "Boomer"),
+            new("Charger", "Charger"),
+            new("Jockey", "Jockey"),
+            new("Spitter", "Spitter"),
+            new("普通感染者", "Common Infected")
+        ]),
+        new("模式 & 战役", [
+            new("战役", "Campaigns"),
+            new("合作", "Co-op"),
+            new("生存", "Survival"),
+            new("对抗", "Versus"),
+            new("清道夫", "Scavenge"),
+            new("写实", "Realism"),
+            new("写实对抗", "Realism Versus"),
+            new("突变", "Mutations"),
+            new("单人", "Single Player")
+        ]),
+        new("武器", [
+            new("全部", "Weapons"),
+            new("步枪", "Rifle"),
+            new("冲锋枪", "SMG"),
+            new("散弹枪", "Shotgun"),
+            new("狙击枪", "Sniper"),
+            new("手枪", "Pistol"),
+            new("近战", "Melee"),
+            new("榴弹", "Grenade Launcher"),
+            new("M60", "M60"),
+            new("投掷物", "Throwable")
+        ]),
+        new("物品", [
+            new("全部", "Items"),
+            new("治疗包", "Medkit"),
+            new("电击器", "Defibrillator"),
+            new("肾上腺素", "Adrenaline"),
+            new("止痛药", "Pills")
+        ]),
+        new("其他资源", [
+            new("UI", "UI"),
+            new("音效", "Sounds"),
+            new("脚本", "Scripts"),
+            new("模型", "Models"),
+            new("纹理", "Textures"),
+            new("杂项", "Miscellaneous"),
+            new("其他", "Other")
+        ])
+    ];
+
     public static string[] FromTags(WorkshopTag[]? tags) {
         if (tags is not { Length: > 0 })
             return [];
@@ -17,8 +87,27 @@ internal static class WorkshopCategories {
             "Special Infected" => "特殊感染者",
             "Common Infected" => "普通感染者",
             "Campaigns" => "战役",
+            "Co-op" => "合作",
+            "Survival" => "生存",
+            "Versus" => "对抗",
+            "Scavenge" => "清道夫",
+            "Realism" => "写实",
+            "Realism Versus" => "写实对抗",
+            "Single Player" => "单人",
             "Weapons" => "武器",
+            "Rifle" => "步枪",
+            "SMG" => "冲锋枪",
+            "Shotgun" => "散弹枪",
+            "Sniper" => "狙击枪",
+            "Pistol" => "手枪",
+            "Melee" => "近战",
+            "Grenade Launcher" => "榴弹",
+            "Throwable" => "投掷物",
             "Items" => "道具",
+            "Medkit" => "治疗包",
+            "Defibrillator" => "电击器",
+            "Adrenaline" => "肾上腺素",
+            "Pills" => "止痛药",
             "Sounds" => "音效",
             "Models" => "模型",
             "Textures" => "贴图",
@@ -57,19 +146,24 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private const int PageSize = 50;
     private const string WatchListHint = "在物品详情页点击「稍后再看」，就能在这里找到它。";
     private static readonly string[] SortValues = ["trend", "recent", "top", "subs", "relevance"];
-    private static readonly string?[] Tags = [null, "Survivors", "Infected", "Campaigns", "Weapons", "Sounds"];
     private int _page = 1;
     private bool _hasRequestedResults;
+    private bool _updatingCategory;
     private (string Query, string Sort, string Type, string? Tag) _search;
     private CancellationTokenSource? _previewRequest;
     private CancellationTokenSource? _coverRequest;
     private CancellationTokenSource? _authorRequest;
     private CancellationTokenSource? _listAuthorRequest;
 
+    public IReadOnlyList<WorkshopCategoryGroup> CategoryGroups => WorkshopCategories.Groups;
     [ObservableProperty] public partial string? Query { get; set; }
     [ObservableProperty] public partial int SortIndex { get; set; }
     [ObservableProperty] public partial int TypeIndex { get; set; }
     [ObservableProperty] public partial int CategoryIndex { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSubCategories))]
+    public partial IReadOnlyList<WorkshopTagOption> SubCategories { get; private set; } = [];
+    [ObservableProperty] public partial WorkshopTagOption? SelectedSubCategory { get; set; }
+    public bool HasSubCategories => SubCategories.Count > 0;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(WatchToggle), nameof(PageTitle), nameof(EmptyTitle))]
     public partial bool IsWatchList { get; private set; }
     public string PageTitle => IsWatchList ? "稍后再看" : "创意工坊";
@@ -136,16 +230,34 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
 
     partial void OnSortIndexChanged(int value) => ApplyFilter(value);
     partial void OnTypeIndexChanged(int value) => ApplyFilter(value);
-    partial void OnCategoryIndexChanged(int value) => ApplyFilter(value);
+    partial void OnCategoryIndexChanged(int value) {
+        var group = value >= 0 && value < CategoryGroups.Count ? CategoryGroups[value] : CategoryGroups[0];
+        _updatingCategory = true;
+        try {
+            SubCategories = group.Items;
+            SelectedSubCategory = group.Items.Count > 0 ? group.Items[0] : null;
+        } finally {
+            _updatingCategory = false;
+        }
+        ApplyFilter(value);
+    }
+
+    partial void OnSelectedSubCategoryChanged(WorkshopTagOption? value) {
+        if (_updatingCategory || value is null)
+            return;
+        ApplyFilter(0);
+    }
 
     private void ApplyFilter(int value) {
         if (value >= 0 && !IsWatchList && !HasDetail)
             _ = SearchResultsAsync();
     }
 
+    private string? SelectedTag => SelectedSubCategory?.Tag;
+
     private Task SearchResultsAsync() => LoadPageAsync(1, (CurrentQuery,
         SortValues[Math.Clamp(SortIndex, 0, SortValues.Length - 1)], TypeIndex == 1 ? "1" : "0",
-        Tags[Math.Clamp(CategoryIndex, 0, Tags.Length - 1)]));
+        SelectedTag));
 
     private Task LoadPageAsync(int page, (string Query, string Sort, string Type, string? Tag)? request = null) =>
         workspace.RunAsync(TaskScope.Workshop, "正在读取创意工坊…", async token => {
