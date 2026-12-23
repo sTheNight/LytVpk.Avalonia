@@ -131,6 +131,7 @@ internal static partial class NetworkConfig {
 
         if (!Uri.TryCreate(value, UriKind.Absolute, out var parsed) ||
             string.IsNullOrWhiteSpace(parsed.Host) ||
+            string.IsNullOrEmpty(parsed.GetComponents(UriComponents.Port, UriFormat.Unescaped)) ||
             parsed.Port is <= 0 or > 65535) {
             error = "代理地址格式无效，请包含协议、主机和端口。";
             return false;

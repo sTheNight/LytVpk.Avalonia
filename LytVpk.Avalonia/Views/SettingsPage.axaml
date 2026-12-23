@@ -13,8 +13,14 @@
                         <controls:OptionRow Icon="Palette" Title="应用主题"
                                             Description="浅色、深色或跟随系统">
                             <ComboBox Width="158"
-                                      SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}" AutomationProperties.Name="应用主题">
-                                <ComboBoxItem Content="跟随系统" /><ComboBoxItem Content="浅色" /><ComboBoxItem Content="深色" />
+                                      ItemsSource="{Binding ThemeOptions}"
+                                      SelectedItem="{Binding SelectedTheme, Mode=TwoWay}"
+                                      AutomationProperties.Name="应用主题">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ThemeOption">
+                                        <TextBlock Text="{Binding Label}" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
                             </ComboBox>
                         </controls:OptionRow>
                         <Separator />
@@ -41,9 +47,14 @@
                             <controls:OptionRow Icon="Globe" Title="创意工坊 API"
                                                 Description="{Binding ApiDescription}">
                                 <ComboBox Width="158"
-                                          SelectedIndex="{Binding ApiLineIndex, Mode=TwoWay}"
+                                          ItemsSource="{Binding ApiLineOptions}"
+                                          SelectedItem="{Binding SelectedApiLine, Mode=TwoWay}"
                                           AutomationProperties.Name="创意工坊 API 线路">
-                                    <ComboBoxItem Content="主线路" /><ComboBoxItem Content="备用线路" /><ComboBoxItem Content="自定义" />
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SelectOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
                                 </ComboBox>
                             </controls:OptionRow>
                             <StackPanel Margin="48,0,0,0" Spacing="6" IsVisible="{Binding IsCustomApi}">
@@ -67,9 +78,14 @@
                             <controls:OptionRow Icon="Network" Title="网络代理"
                                                 Description="{Binding ProxyDescription}">
                                 <ComboBox Width="158"
-                                          SelectedIndex="{Binding ProxyModeIndex, Mode=TwoWay}"
+                                          ItemsSource="{Binding ProxyModeOptions}"
+                                          SelectedItem="{Binding SelectedProxyMode, Mode=TwoWay}"
                                           AutomationProperties.Name="网络代理模式">
-                                    <ComboBoxItem Content="跟随系统" /><ComboBoxItem Content="直连" /><ComboBoxItem Content="手动配置" />
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SelectOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
                                 </ComboBox>
                             </controls:OptionRow>
                             <StackPanel Margin="48,0,0,0" Spacing="6" IsVisible="{Binding IsManualProxy}">

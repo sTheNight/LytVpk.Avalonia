@@ -96,20 +96,26 @@
                     <Button Flex.Shrink="0" Content="ID 直达" Command="{Binding DirectCommand}" />
                 </FlexPanel>
                 <FlexPanel Wrap="Wrap" AlignItems="Center" ColumnSpacing="8" RowSpacing="8" IsVisible="{Binding !IsWatchList}">
-                    <ComboBox SelectedIndex="{Binding SortIndex, Mode=TwoWay}"
+                    <ComboBox ItemsSource="{Binding SortOptions}"
+                              SelectedItem="{Binding SelectedSort, Mode=TwoWay}"
                               MinWidth="112" AutomationProperties.Name="工坊排序">
-                        <ComboBoxItem Content="热门趋势" />
-                        <ComboBoxItem Content="最近更新" />
-                        <ComboBoxItem Content="评分最高" />
-                        <ComboBoxItem Content="订阅最多" />
-                        <ComboBoxItem Content="相关性" />
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SelectOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
                     </ComboBox>
-                    <ComboBox SelectedIndex="{Binding TypeIndex, Mode=TwoWay}" MinWidth="93" AutomationProperties.Name="工坊物品类型">
-                        <ComboBoxItem Content="物品" />
-                        <ComboBoxItem Content="合集" />
+                    <ComboBox ItemsSource="{Binding TypeOptions}"
+                              SelectedItem="{Binding SelectedType, Mode=TwoWay}"
+                              MinWidth="93" AutomationProperties.Name="工坊物品类型">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SelectOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
                     </ComboBox>
                     <ComboBox ItemsSource="{Binding CategoryGroups}"
-                              SelectedIndex="{Binding CategoryIndex, Mode=TwoWay}"
+                              SelectedItem="{Binding SelectedCategory, Mode=TwoWay}"
                               MinWidth="120" AutomationProperties.Name="按工坊分类筛选">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:WorkshopCategoryGroup">

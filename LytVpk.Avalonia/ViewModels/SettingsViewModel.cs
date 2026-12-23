@@ -5,21 +5,39 @@ using LytVpk.Avalonia.Services;
 
 namespace LytVpk.Avalonia.ViewModels;
 
+internal sealed record ThemeOption(string Label, AppTheme Value);
+
 internal sealed partial class SettingsViewModel : ObservableObject {
     private readonly WorkspaceViewModel _workspace;
-    private static readonly AppTheme[] Themes = [new SystemTheme(), new LightTheme(), new DarkTheme()];
-    private static readonly string[] ApiLines = [NetworkConfig.ApiPrimary, NetworkConfig.ApiBackup, NetworkConfig.ApiCustom];
-    private static readonly string[] ProxyModes = [NetworkConfig.ProxySystem, NetworkConfig.ProxyDirect, NetworkConfig.ProxyManual];
+    private static readonly IReadOnlyList<ThemeOption> ThemeList = [
+        new("跟随系统", new SystemTheme()),
+        new("浅色", new LightTheme()),
+        new("深色", new DarkTheme())
+    ];
+    private static readonly IReadOnlyList<SelectOption> ApiLineList = [
+        new("主线路", NetworkConfig.ApiPrimary),
+        new("备用线路", NetworkConfig.ApiBackup),
+        new("自定义", NetworkConfig.ApiCustom)
+    ];
+    private static readonly IReadOnlyList<SelectOption> ProxyModeList = [
+        new("跟随系统", NetworkConfig.ProxySystem),
+        new("直连", NetworkConfig.ProxyDirect),
+        new("手动配置", NetworkConfig.ProxyManual)
+    ];
     private bool _loading;
 
-    [ObservableProperty] public partial int ThemeIndex { get; set; }
+    public IReadOnlyList<ThemeOption> ThemeOptions => ThemeList;
+    public IReadOnlyList<SelectOption> ApiLineOptions => ApiLineList;
+    public IReadOnlyList<SelectOption> ProxyModeOptions => ProxyModeList;
+
+    [ObservableProperty] public partial ThemeOption? SelectedTheme { get; set; }
     [ObservableProperty] public partial bool UseSystemAccentColor { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCustomApi))] public partial int ApiLineIndex { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCustomApi))] public partial SelectOption? SelectedApiLine { get; set; }
     [ObservableProperty] public partial string ApiDescription { get; private set; } = "主线路";
     [ObservableProperty] public partial string CustomApiUrl { get; set; } = "";
     [ObservableProperty] public partial string CustomApiStatus { get; private set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsManualProxy)), NotifyPropertyChangedFor(nameof(CanOptimizeIp))]
-    public partial int ProxyModeIndex { get; set; }
+    public partial SelectOption? SelectedProxyMode { get; set; }
     [ObservableProperty] public partial string ProxyDescription { get; private set; } = "跟随系统";
     [ObservableProperty] public partial string ProxyUrl { get; set; } = "";
     [ObservableProperty] public partial string ProxyStatus { get; private set; } = "";
@@ -29,8 +47,8 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
     [ObservableProperty] public partial bool PreferPermanentDelete { get; set; }
     [ObservableProperty] public partial string SnapshotFolder { get; private set; }
-    public bool IsCustomApi => ApiLineIndex == 2;
-    public bool IsManualProxy => ProxyModeIndex == 2;
+    public bool IsCustomApi => SelectedApiLine?.Value == NetworkConfig.ApiCustom;
+    public bool IsManualProxy => SelectedProxyMode?.Value == NetworkConfig.ProxyManual;
     public bool CanOptimizeIp => !IsManualProxy;
     public bool CanProbeIp => !IsManualProxy && IpOptimizeEnabled && !IsProbingIps;
     public WorkspaceViewModel Workspace => _workspace;
@@ -45,42 +63,29 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     private void Reload() {
         _loading = true;
         var settings = _workspace.State.Settings;
-        ThemeIndex = settings.Theme switch {
-            LightTheme => 1,
-            DarkTheme => 2,
-            SystemTheme => 0
-        };
+        SelectedTheme = ThemeList.FirstOrDefault(o => Equals(o.Value.Value, settings.Theme.Value)) ?? ThemeList[0];
         UseSystemAccentColor = settings.UseSystemAccentColor != false;
-        ApiLineIndex = NetworkConfig.NormalizeApiLine(settings.ApiLine) switch {
-            NetworkConfig.ApiBackup => 1,
-            NetworkConfig.ApiCustom => 2,
-            _ => 0
-        };
+        var apiLine = NetworkConfig.NormalizeApiLine(settings.ApiLine);
+        SelectedApiLine = ApiLineList.FirstOrDefault(o => o.Value == apiLine) ?? ApiLineList[0];
         CustomApiUrl = settings.CustomApiUrl ?? "";
-        ProxyModeIndex = NetworkConfig.NormalizeProxyMode(settings.ProxyMode) switch {
-            NetworkConfig.ProxyDirect => 1,
-            NetworkConfig.ProxyManual => 2,
-            _ => 0
-        };
+        var proxyMode = NetworkConfig.NormalizeProxyMode(settings.ProxyMode);
+        SelectedProxyMode = ProxyModeList.FirstOrDefault(o => o.Value == proxyMode) ?? ProxyModeList[0];
         ProxyUrl = settings.ProxyUrl ?? "";
         IpOptimizeEnabled = settings.IpOptimizeEnabled != false;
-        RefreshApiStatus();
-        RefreshProxyStatus();
-        RefreshIpOptimizeStatus();
+        RefreshNetworkStatuses();
         KeepWorkshopMetadata = settings.WorkshopMetaEnabled != false;
         PreferPermanentDelete = settings.PreferPermanentDelete == true;
         SnapshotFolder = _workspace.State.SnapshotDirectory;
         _loading = false;
     }
 
-    partial void OnThemeIndexChanged(int value) {
-        if (_loading || value < 0 || value >= Themes.Length)
+    partial void OnSelectedThemeChanged(ThemeOption? value) {
+        if (_loading || value is null)
             return;
 
         var settings = _workspace.State.Settings;
-        var theme = Themes[value];
-        if (!Equals(theme.Value, settings.Theme.Value) && TrySave(settings with { Theme = theme }))
-            App.ApplyTheme(theme);
+        if (!Equals(value.Value.Value, settings.Theme.Value) && TrySave(settings with { Theme = value.Value }))
+            App.ApplyTheme(value.Value);
     }
 
     partial void OnUseSystemAccentColorChanged(bool value) {
@@ -92,39 +97,27 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             App.ApplySystemAccent(value);
     }
 
-    partial void OnApiLineIndexChanged(int value) {
-        if (_loading || value < 0 || value >= ApiLines.Length)
+    partial void OnSelectedApiLineChanged(SelectOption? value) {
+        if (_loading || value is null)
             return;
 
         var settings = _workspace.State.Settings;
-        var line = ApiLines[value];
-        if (line == NetworkConfig.ApiCustom) {
-            if (NetworkConfig.TryParseApiBaseUrl(CustomApiUrl, out var normalized, out _)) {
-                CustomApiUrl = normalized!;
-                var updated = settings with { ApiLine = line, CustomApiUrl = normalized };
-                if (TrySave(updated)) {
-                    WorkshopService.ConfigureNetwork(updated);
-                    RefreshApiStatus();
-                }
-            } else {
-                RefreshApiStatus();
-                CustomApiStatus = "请输入有效 API 地址后点击「应用」。";
-            }
-            return;
-        }
-
-        if (line != settings.ApiLine) {
-            var next = settings with { ApiLine = line };
-            if (TrySave(next)) {
-                WorkshopService.ConfigureNetwork(next);
-                RefreshApiStatus();
-            }
-        }
+        ApplyNetworkModeSelection(
+            value.Value,
+            NetworkConfig.ApiCustom,
+            settings.ApiLine,
+            () => TryNormalizeApiUrl(CustomApiUrl, out var url, out _) ? url : null,
+            url => {
+                CustomApiUrl = url;
+                return settings with { ApiLine = NetworkConfig.ApiCustom, CustomApiUrl = url };
+            },
+            () => settings with { ApiLine = value.Value },
+            () => CustomApiStatus = "请输入并应用 API 地址");
     }
 
     [RelayCommand]
     private void ApplyCustomApi() {
-        if (!NetworkConfig.TryParseApiBaseUrl(CustomApiUrl, out var normalized, out var error)) {
+        if (!TryNormalizeApiUrl(CustomApiUrl, out var normalized, out var error)) {
             CustomApiStatus = error ?? "API 地址无效。";
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning, "API 地址无效", CustomApiStatus);
             return;
@@ -132,43 +125,38 @@ internal sealed partial class SettingsViewModel : ObservableObject {
 
         CustomApiUrl = normalized!;
         var next = _workspace.State.Settings with { ApiLine = NetworkConfig.ApiCustom, CustomApiUrl = normalized };
-        if (TrySave(next)) {
-            WorkshopService.ConfigureNetwork(next);
-            RefreshApiStatus();
-            _workspace.SetStatus($"已应用自定义 API：{normalized}");
-            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已应用自定义 API", normalized);
-        }
+        ApplyAndNotify(next, "已应用自定义 API", normalized!);
     }
 
-    partial void OnProxyModeIndexChanged(int value) {
-        if (_loading || value < 0 || value >= ProxyModes.Length)
+    partial void OnSelectedProxyModeChanged(SelectOption? value) {
+        if (_loading || value is null)
             return;
 
-        var mode = ProxyModes[value];
         var settings = _workspace.State.Settings;
-        if (mode == NetworkConfig.ProxyManual) {
-            if (NetworkConfig.TryParseProxyUrl(ProxyUrl, out var uri, out _)) {
-                var normalized = uri!.AbsoluteUri.TrimEnd('/');
-                ProxyUrl = normalized;
-                var updated = settings with { ProxyMode = mode, ProxyUrl = normalized };
-                if (TrySave(updated)) {
-                    WorkshopService.ConfigureNetwork(updated);
-                    RefreshProxyStatus();
-                }
-            } else {
-                RefreshProxyStatus();
-                ProxyStatus = "请输入有效代理地址后点击「应用」。";
-            }
-            RefreshIpOptimizeStatus();
+        ApplyNetworkModeSelection(
+            value.Value,
+            NetworkConfig.ProxyManual,
+            settings.ProxyMode,
+            () => TryNormalizeProxyUrl(ProxyUrl, out var url, out _) ? url : null,
+            url => {
+                ProxyUrl = url;
+                return settings with { ProxyMode = NetworkConfig.ProxyManual, ProxyUrl = url };
+            },
+            () => settings with { ProxyMode = value.Value },
+            () => ProxyStatus = "请输入并应用代理地址");
+    }
+
+    [RelayCommand]
+    private void ApplyProxy() {
+        if (!TryNormalizeProxyUrl(ProxyUrl, out var normalized, out var error)) {
+            ProxyStatus = error ?? "代理地址无效。";
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning, "代理地址无效", ProxyStatus);
             return;
         }
 
-        var next = settings with { ProxyMode = mode };
-        if (mode != settings.ProxyMode && TrySave(next)) {
-            WorkshopService.ConfigureNetwork(next);
-            RefreshProxyStatus();
-        }
-        RefreshIpOptimizeStatus();
+        ProxyUrl = normalized!;
+        var next = _workspace.State.Settings with { ProxyMode = NetworkConfig.ProxyManual, ProxyUrl = normalized };
+        ApplyAndNotify(next, "已应用代理", normalized!);
     }
 
     partial void OnIpOptimizeEnabledChanged(bool value) {
@@ -183,48 +171,88 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         }
     }
 
-    private void RefreshApiStatus() {
+    private void ApplyNetworkModeSelection(
+        string selectedMode,
+        string customMode,
+        string savedMode,
+        Func<string?> tryNormalizeDraft,
+        Func<string, AppSettings> buildCustomSettings,
+        Func<AppSettings> buildPresetSettings,
+        Action setMissingPrompt) {
+        if (selectedMode == customMode) {
+            if (tryNormalizeDraft() is { } normalized) {
+                SaveNetwork(buildCustomSettings(normalized));
+            } else {
+                RefreshNetworkStatuses();
+                setMissingPrompt();
+            }
+            return;
+        }
+
+        if (selectedMode != savedMode)
+            SaveNetwork(buildPresetSettings());
+        else
+            RefreshNetworkStatuses();
+    }
+
+    private void SaveNetwork(AppSettings next) {
+        if (TrySave(next)) {
+            WorkshopService.ConfigureNetwork(next);
+            RefreshNetworkStatuses();
+        }
+    }
+
+    private void ApplyAndNotify(AppSettings next, string title, string value) {
+        if (!TrySave(next))
+            return;
+
+        WorkshopService.ConfigureNetwork(next);
+        RefreshNetworkStatuses();
+        _workspace.SetStatus($"{title}：{value}");
+        _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, title, value);
+    }
+
+    private static bool TryNormalizeApiUrl(string? raw, out string? normalized, out string? error) =>
+        NetworkConfig.TryParseApiBaseUrl(raw, out normalized, out error);
+
+    private static bool TryNormalizeProxyUrl(string? raw, out string? normalized, out string? error) {
+        if (NetworkConfig.TryParseProxyUrl(raw, out var uri, out error)) {
+            normalized = uri!.AbsoluteUri.TrimEnd('/');
+            return true;
+        }
+        normalized = null;
+        return false;
+    }
+
+    private void RefreshNetworkStatuses() {
         var settings = _workspace.State.Settings;
         var savedLine = NetworkConfig.NormalizeApiLine(settings.ApiLine);
         var savedCustom = savedLine == NetworkConfig.ApiCustom &&
-                          NetworkConfig.TryParseApiBaseUrl(settings.CustomApiUrl, out var url, out _)
-            ? url
+                          TryNormalizeApiUrl(settings.CustomApiUrl, out var apiUrl, out _)
+            ? apiUrl
             : null;
-        var activeLabel = savedLine switch {
+        var activeApi = savedLine switch {
             NetworkConfig.ApiBackup => "备用线路",
             NetworkConfig.ApiCustom when savedCustom is not null => savedCustom,
             _ => "主线路"
         };
+        ApiDescription = IsCustomApi && savedCustom is null ? $"未生效（当前：{activeApi}）" : activeApi;
+        CustomApiStatus = IsCustomApi && savedCustom is null ? "请输入并应用 API 地址" : "";
 
-        if (IsCustomApi && savedCustom is null) {
-            ApiDescription = $"未生效（当前：{activeLabel}）";
-            CustomApiStatus = "请输入并应用 API 地址";
-        } else {
-            ApiDescription = activeLabel;
-            CustomApiStatus = "";
-        }
-    }
-
-    private void RefreshProxyStatus() {
-        var settings = _workspace.State.Settings;
         var savedMode = NetworkConfig.NormalizeProxyMode(settings.ProxyMode);
         var savedProxy = savedMode == NetworkConfig.ProxyManual &&
-                         NetworkConfig.TryParseProxyUrl(settings.ProxyUrl, out var uri, out _)
-            ? uri!.AbsoluteUri.TrimEnd('/')
+                         TryNormalizeProxyUrl(settings.ProxyUrl, out var proxyUrl, out _)
+            ? proxyUrl
             : null;
-        var activeLabel = savedMode switch {
+        var activeProxy = savedMode switch {
             NetworkConfig.ProxyDirect => "直连",
             NetworkConfig.ProxyManual when savedProxy is not null => savedProxy,
             _ => "跟随系统"
         };
+        ProxyDescription = IsManualProxy && savedProxy is null ? $"未生效（当前：{activeProxy}）" : activeProxy;
+        ProxyStatus = IsManualProxy && savedProxy is null ? "请输入并应用代理地址" : "";
 
-        if (IsManualProxy && savedProxy is null) {
-            ProxyDescription = $"未生效（当前：{activeLabel}）";
-            ProxyStatus = "请输入并应用代理地址";
-        } else {
-            ProxyDescription = activeLabel;
-            ProxyStatus = "";
-        }
+        RefreshIpOptimizeStatus();
     }
 
     private void RefreshIpOptimizeStatus() {
@@ -242,26 +270,6 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         IpOptimizeStatus = ip is not null
             ? $"{ip}（{category ?? "内置"}）"
             : "Steam CDN 节点测速";
-    }
-
-    [RelayCommand]
-    private void ApplyProxy() {
-        if (!NetworkConfig.TryParseProxyUrl(ProxyUrl, out var uri, out var error)) {
-            ProxyStatus = error ?? "代理地址无效。";
-            _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning, "代理地址无效", ProxyStatus);
-            return;
-        }
-
-        var normalized = uri!.AbsoluteUri.TrimEnd('/');
-        ProxyUrl = normalized;
-        var next = _workspace.State.Settings with { ProxyMode = NetworkConfig.ProxyManual, ProxyUrl = normalized };
-        if (TrySave(next)) {
-            WorkshopService.ConfigureNetwork(next);
-            RefreshProxyStatus();
-            RefreshIpOptimizeStatus();
-            _workspace.SetStatus($"已应用代理：{normalized}");
-            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已应用代理", normalized);
-        }
     }
 
     [RelayCommand]

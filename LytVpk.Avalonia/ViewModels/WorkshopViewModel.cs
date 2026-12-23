@@ -5,126 +5,7 @@ using LytVpk.Avalonia.Services;
 
 namespace LytVpk.Avalonia.ViewModels;
 
-internal sealed record WorkshopTagOption(string Label, string? Tag);
-internal sealed record WorkshopCategoryGroup(string Label, IReadOnlyList<WorkshopTagOption> Items);
-
-internal static class WorkshopCategories {
-    public static IReadOnlyList<WorkshopCategoryGroup> Groups { get; } = [
-        new("全部分类", []),
-        new("幸存者", [
-            new("全部", "Survivors"),
-            new("Bill", "Bill"),
-            new("Francis", "Francis"),
-            new("Louis", "Louis"),
-            new("Zoey", "Zoey"),
-            new("Coach", "Coach"),
-            new("Ellis", "Ellis"),
-            new("Nick", "Nick"),
-            new("Rochelle", "Rochelle")
-        ]),
-        new("感染者", [
-            new("全部", "Infected"),
-            new("特感", "Special Infected"),
-            new("Tank", "Tank"),
-            new("Witch", "Witch"),
-            new("Hunter", "Hunter"),
-            new("Smoker", "Smoker"),
-            new("Boomer", "Boomer"),
-            new("Charger", "Charger"),
-            new("Jockey", "Jockey"),
-            new("Spitter", "Spitter"),
-            new("普通感染者", "Common Infected")
-        ]),
-        new("模式 & 战役", [
-            new("战役", "Campaigns"),
-            new("合作", "Co-op"),
-            new("生存", "Survival"),
-            new("对抗", "Versus"),
-            new("清道夫", "Scavenge"),
-            new("写实", "Realism"),
-            new("写实对抗", "Realism Versus"),
-            new("突变", "Mutations"),
-            new("单人", "Single Player")
-        ]),
-        new("武器", [
-            new("全部", "Weapons"),
-            new("步枪", "Rifle"),
-            new("冲锋枪", "SMG"),
-            new("散弹枪", "Shotgun"),
-            new("狙击枪", "Sniper"),
-            new("手枪", "Pistol"),
-            new("近战", "Melee"),
-            new("榴弹", "Grenade Launcher"),
-            new("M60", "M60"),
-            new("投掷物", "Throwable")
-        ]),
-        new("物品", [
-            new("全部", "Items"),
-            new("治疗包", "Medkit"),
-            new("电击器", "Defibrillator"),
-            new("肾上腺素", "Adrenaline"),
-            new("止痛药", "Pills")
-        ]),
-        new("其他资源", [
-            new("UI", "UI"),
-            new("音效", "Sounds"),
-            new("脚本", "Scripts"),
-            new("模型", "Models"),
-            new("纹理", "Textures"),
-            new("杂项", "Miscellaneous"),
-            new("其他", "Other")
-        ])
-    ];
-
-    public static string[] FromTags(WorkshopTag[]? tags) {
-        if (tags is not { Length: > 0 })
-            return [];
-
-        var names = tags.Select(t => t.Tag).Where(t => !string.IsNullOrWhiteSpace(t)).ToArray();
-        var categories = names.Select(tag => tag switch {
-            "Survivors" => "幸存者",
-            "Infected" => "感染者",
-            "Special Infected" => "特殊感染者",
-            "Common Infected" => "普通感染者",
-            "Campaigns" => "战役",
-            "Co-op" => "合作",
-            "Survival" => "生存",
-            "Versus" => "对抗",
-            "Scavenge" => "清道夫",
-            "Realism" => "写实",
-            "Realism Versus" => "写实对抗",
-            "Single Player" => "单人",
-            "Weapons" => "武器",
-            "Rifle" => "步枪",
-            "SMG" => "冲锋枪",
-            "Shotgun" => "散弹枪",
-            "Sniper" => "狙击枪",
-            "Pistol" => "手枪",
-            "Melee" => "近战",
-            "Grenade Launcher" => "榴弹",
-            "Throwable" => "投掷物",
-            "Items" => "道具",
-            "Medkit" => "治疗包",
-            "Defibrillator" => "电击器",
-            "Adrenaline" => "肾上腺素",
-            "Pills" => "止痛药",
-            "Sounds" => "音效",
-            "Models" => "模型",
-            "Textures" => "贴图",
-            "Scripts" => "脚本",
-            "UI" => "界面",
-            "Mutations" => "突变模式",
-            "Miscellaneous" or "Other" => "其他",
-            _ => null
-        }).OfType<string>().Distinct().OrderBy(name => name switch {
-            "战役" => -1,
-            "其他" => 2,
-            "模型" or "贴图" or "音效" => 1,
-            _ => 0
-        }).ToArray();
-        return categories.Length > 0 ? categories : names;
-    }
-}
+internal sealed record SelectOption(string Label, string Value);
 
 internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : ObservableObject {
     public WorkshopItem Item { get; } = item;
@@ -145,7 +26,17 @@ internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : Observa
 internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : ObservableObject {
     private const int PageSize = 50;
     private const string WatchListHint = "在物品详情页点击「稍后再看」，就能在这里找到它。";
-    private static readonly string[] SortValues = ["trend", "recent", "top", "subs", "relevance"];
+    private static readonly IReadOnlyList<SelectOption> SortList = [
+        new("热门趋势", "trend"),
+        new("最近更新", "recent"),
+        new("评分最高", "top"),
+        new("订阅最多", "subs"),
+        new("相关性", "relevance")
+    ];
+    private static readonly IReadOnlyList<SelectOption> TypeList = [
+        new("物品", "0"),
+        new("合集", "1")
+    ];
     private int _page = 1;
     private bool _hasRequestedResults;
     private bool _updatingCategory;
@@ -155,11 +46,13 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private CancellationTokenSource? _authorRequest;
     private CancellationTokenSource? _listAuthorRequest;
 
+    public IReadOnlyList<SelectOption> SortOptions => SortList;
+    public IReadOnlyList<SelectOption> TypeOptions => TypeList;
     public IReadOnlyList<WorkshopCategoryGroup> CategoryGroups => WorkshopCategories.Groups;
     [ObservableProperty] public partial string? Query { get; set; }
-    [ObservableProperty] public partial int SortIndex { get; set; }
-    [ObservableProperty] public partial int TypeIndex { get; set; }
-    [ObservableProperty] public partial int CategoryIndex { get; set; }
+    [ObservableProperty] public partial SelectOption? SelectedSort { get; set; } = SortList[0];
+    [ObservableProperty] public partial SelectOption? SelectedType { get; set; } = TypeList[0];
+    [ObservableProperty] public partial WorkshopCategoryGroup? SelectedCategory { get; set; } = WorkshopCategories.Groups[0];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSubCategories))]
     public partial IReadOnlyList<WorkshopTagOption> SubCategories { get; private set; } = [];
     [ObservableProperty] public partial WorkshopTagOption? SelectedSubCategory { get; set; }
@@ -228,10 +121,10 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     [RelayCommand]
     private Task SearchAsync() => SearchResultsAsync();
 
-    partial void OnSortIndexChanged(int value) => ApplyFilter(value);
-    partial void OnTypeIndexChanged(int value) => ApplyFilter(value);
-    partial void OnCategoryIndexChanged(int value) {
-        var group = value >= 0 && value < CategoryGroups.Count ? CategoryGroups[value] : CategoryGroups[0];
+    partial void OnSelectedSortChanged(SelectOption? value) => ApplyFilter(value is not null);
+    partial void OnSelectedTypeChanged(SelectOption? value) => ApplyFilter(value is not null);
+    partial void OnSelectedCategoryChanged(WorkshopCategoryGroup? value) {
+        var group = value ?? CategoryGroups[0];
         _updatingCategory = true;
         try {
             SubCategories = group.Items;
@@ -239,24 +132,25 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         } finally {
             _updatingCategory = false;
         }
-        ApplyFilter(value);
+        ApplyFilter(value is not null);
     }
 
     partial void OnSelectedSubCategoryChanged(WorkshopTagOption? value) {
-        if (_updatingCategory || value is null)
-            return;
-        ApplyFilter(0);
+        if (!_updatingCategory)
+            ApplyFilter(value is not null);
     }
 
-    private void ApplyFilter(int value) {
-        if (value >= 0 && !IsWatchList && !HasDetail)
+    private void ApplyFilter(bool hasSelection) {
+        if (hasSelection && !IsWatchList && !HasDetail)
             _ = SearchResultsAsync();
     }
 
     private string? SelectedTag => SelectedSubCategory?.Tag;
 
-    private Task SearchResultsAsync() => LoadPageAsync(1, (CurrentQuery,
-        SortValues[Math.Clamp(SortIndex, 0, SortValues.Length - 1)], TypeIndex == 1 ? "1" : "0",
+    private Task SearchResultsAsync() => LoadPageAsync(1, (
+        CurrentQuery,
+        SelectedSort?.Value ?? SortList[0].Value,
+        SelectedType?.Value ?? TypeList[0].Value,
         SelectedTag));
 
     private Task LoadPageAsync(int page, (string Query, string Sort, string Type, string? Tag)? request = null) =>
