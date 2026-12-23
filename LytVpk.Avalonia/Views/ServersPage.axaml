@@ -93,7 +93,7 @@
                             </ListBox.ItemTemplate>
                         </ListBox>
                         <controls:EmptyState Grid.Row="1" IsVisible="{Binding Empty}" Icon="Server"
-                                                 Title="尚未收藏服务器" Description="添加 IP 地址或域名，即可在这里快速连接。" />
+                                                 Title="尚未收藏服务器" Description="添加 IP 或域名快速连接" />
                     </Grid>
                 </Border>
             </StackPanel>

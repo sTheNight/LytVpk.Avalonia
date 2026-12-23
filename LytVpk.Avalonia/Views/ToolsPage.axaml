@@ -11,27 +11,27 @@
                 <Border Classes="card padded">
                     <StackPanel Spacing="14">
                         <controls:OptionRow Icon="Layers" Title="资源冲突"
-                                            Description="查找已启用 Mod 中路径相同的资源。">
+                                            Description="检测重复资源路径">
                             <Button Content="检查冲突" Command="{Binding ConflictsCommand}" />
                         </controls:OptionRow>
                         <Separator />
                         <controls:OptionRow Icon="ShieldCheck" Title="VPK 完整性检查"
-                                            Description="读取全部资源并校验 CRC，找出损坏或缺失的条目。">
+                                            Description="校验 VPK 资源 CRC">
                             <Button Content="校验文件" Command="{Binding CheckCommand}" />
                         </controls:OptionRow>
                         <Separator />
                         <controls:OptionRow Icon="Box" Title="模型面数统计"
-                                            Description="对启用的 Mod 统计 LOD0 顶点数和三角形数。">
+                                            Description="统计 LOD0 顶点与三角面">
                             <Button Content="统计模型" Command="{Binding ModelsCommand}" />
                         </controls:OptionRow>
                         <Separator />
                         <controls:OptionRow Icon="Bug" Title="崩溃转储查看器"
-                                            Description="查看 .mdmp / .dmp 中的异常、线程、模块、内存范围和流目录。">
+                                            Description="解析 .mdmp / .dmp 异常信息">
                             <Button Content="打开转储" Command="{Binding DumpCommand}" />
                         </controls:OptionRow>
                         <Separator />
                         <controls:OptionRow Icon="ListOrdered" Title="加载顺序"
-                                            Description="编辑 addonlist.txt 中的 VPK 顺序。">
+                                            Description="调整 addonlist.txt 顺序">
                             <Button Content="编辑顺序" Command="{Binding LoadOrderCommand}" />
                         </controls:OptionRow>
                     </StackPanel>
@@ -41,7 +41,7 @@
                 <TextBlock Text="备份与恢复" Classes="sectionTitle" />
                 <Border Classes="card padded">
                     <controls:OptionRow Icon="Archive" Title="Mod 快照"
-                                        Description="备份当前 addons 与加载顺序，或将快照恢复到新目录。">
+                                        Description="备份或恢复 addons 快照">
                         <StackPanel Classes="actions">
                             <Button Content="创建快照" Command="{Binding SnapshotCommand}" />
                             <Button Content="恢复快照" Command="{Binding RestoreCommand}" />

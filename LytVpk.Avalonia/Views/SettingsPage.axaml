@@ -11,7 +11,7 @@
                 <Border Classes="card padded">
                     <StackPanel Spacing="14">
                         <controls:OptionRow Icon="Palette" Title="应用主题"
-                                            Description="选择统一的外观，或跟随系统外观。">
+                                            Description="浅色、深色或跟随系统">
                             <ComboBox Width="158"
                                       SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}" AutomationProperties.Name="应用主题">
                                 <ComboBoxItem Content="跟随系统" /><ComboBoxItem Content="浅色" /><ComboBoxItem Content="深色" />
@@ -19,13 +19,13 @@
                         </controls:OptionRow>
                         <Separator />
                         <controls:OptionRow Icon="Droplet" Title="系统主题色"
-                                            Description="使用系统强调色，关闭后使用默认蓝色。">
+                                            Description="跟随系统强调色">
                             <ToggleSwitch IsChecked="{Binding UseSystemAccentColor, Mode=TwoWay}"
                                           OffContent="关" OnContent="开" AutomationProperties.Name="系统主题色" />
                         </controls:OptionRow>
                         <Separator />
                         <controls:OptionRow Icon="FileText" Title="工坊信息存储"
-                                            Description="在下载的 VPK 旁记录物品标题和来源。">
+                                            Description="保存工坊元数据（.meta）">
                             <ToggleSwitch IsEnabled="{Binding !Workspace.IsModLibraryBusy}"
                                           IsChecked="{Binding KeepWorkshopMetadata, Mode=TwoWay}"
                                           OffContent="关" OnContent="开" AutomationProperties.Name="工坊信息存储" />
@@ -115,7 +115,7 @@
                         </controls:OptionRow>
                         <Separator />
                         <controls:OptionRow Icon="Trash" Title="优先永久删除"
-                                            Description="删除 Mod 时直接永久删除而非移到回收站，操作前仍会弹出确认框。">
+                                            Description="跳过回收站，直接删除">
                             <ToggleSwitch IsChecked="{Binding PreferPermanentDelete, Mode=TwoWay}"
                                           OffContent="关" OnContent="开" AutomationProperties.Name="优先永久删除" />
                         </controls:OptionRow>

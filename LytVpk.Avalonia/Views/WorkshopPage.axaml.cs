@@ -55,7 +55,6 @@ public partial class WorkshopPage : UserControl {
             var wasDetail = _detailId is not null;
             _detailId = workshop.Detail?.Id;
             DetailScroll.ScrollToHome();
-            ShowRawDescription.IsChecked = false;
             if (!wasDetail && workshop.HasDetail)
                 Navigate(true);
         }

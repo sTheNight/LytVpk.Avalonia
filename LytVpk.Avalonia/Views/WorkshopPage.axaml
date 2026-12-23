@@ -291,13 +291,8 @@
                         </Border>
                         <Border Classes="card" Padding="20">
                             <StackPanel Spacing="12">
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBlock Text="简介" Classes="sectionTitle" VerticalAlignment="Center" />
-                                    <ToggleButton x:Name="ShowRawDescription" Grid.Column="1" Content="原文"
-                                                  Classes="descriptionAction" ToolTip.Tip="切换简介原文" />
-                                </Grid>
-                                <controls:RichDescription Markup="{Binding Description}"
-                                                          IsRaw="{Binding #ShowRawDescription.IsChecked}" />
+                                <TextBlock Text="简介" Classes="sectionTitle" VerticalAlignment="Center" />
+                                <controls:RichDescription Markup="{Binding Description}" />
                                 <TextBlock IsVisible="{Binding HasChildren}" Text="合集物品" Classes="sectionTitle" Margin="0,6,0,0" />
                                 <ItemsControl ItemsSource="{Binding Children}" IsVisible="{Binding HasChildren}">
                                     <ItemsControl.ItemTemplate>

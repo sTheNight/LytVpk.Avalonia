@@ -22,7 +22,7 @@
 
         <Border Classes="card" IsVisible="{Binding !HasParsedGroups}">
             <controls:EmptyState Icon="Link" Title="粘贴链接开始解析"
-                                 Description="支持工坊物品、合集链接和数字 ID，可分行批量输入。" />
+                                 Description="支持物品、合集链接或数字 ID" />
         </Border>
 
         <StackPanel Classes="reveal" Classes.shown="{Binding HasParsedGroups}" IsVisible="{Binding HasParsedGroups}" Spacing="8">
