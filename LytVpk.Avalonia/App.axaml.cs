@@ -46,9 +46,9 @@ public sealed partial class App : Application {
     internal static void ApplyTheme(AppTheme theme) {
         if (Current is { } app) {
             app.RequestedThemeVariant = theme switch {
-                LightTheme => ThemeVariant.Light,
-                DarkTheme => ThemeVariant.Dark,
-                SystemTheme => ThemeVariant.Default
+                AppTheme.Light => ThemeVariant.Light,
+                AppTheme.Dark => ThemeVariant.Dark,
+                _ => ThemeVariant.Default
             };
         }
     }

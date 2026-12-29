@@ -10,9 +10,9 @@ internal sealed record ThemeOption(string Label, AppTheme Value);
 internal sealed partial class SettingsViewModel : ObservableObject {
     private readonly WorkspaceViewModel _workspace;
     private static readonly IReadOnlyList<ThemeOption> ThemeList = [
-        new("跟随系统", new SystemTheme()),
-        new("浅色", new LightTheme()),
-        new("深色", new DarkTheme())
+        new("跟随系统", AppTheme.System),
+        new("浅色", AppTheme.Light),
+        new("深色", AppTheme.Dark)
     ];
     private static readonly IReadOnlyList<SelectOption> ApiLineList = [
         new("主线路", NetworkConfig.ApiPrimary),
@@ -63,7 +63,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     private void Reload() {
         _loading = true;
         var settings = _workspace.State.Settings;
-        SelectedTheme = ThemeList.FirstOrDefault(o => Equals(o.Value.Value, settings.Theme.Value)) ?? ThemeList[0];
+        SelectedTheme = ThemeList.FirstOrDefault(o => o.Value == settings.Theme) ?? ThemeList[0];
         UseSystemAccentColor = settings.UseSystemAccentColor != false;
         var apiLine = NetworkConfig.NormalizeApiLine(settings.ApiLine);
         SelectedApiLine = ApiLineList.FirstOrDefault(o => o.Value == apiLine) ?? ApiLineList[0];
@@ -84,7 +84,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             return;
 
         var settings = _workspace.State.Settings;
-        if (!Equals(value.Value.Value, settings.Theme.Value) && TrySave(settings with { Theme = value.Value }))
+        if (value.Value != settings.Theme && TrySave(settings with { Theme = value.Value }))
             App.ApplyTheme(value.Value);
     }
 

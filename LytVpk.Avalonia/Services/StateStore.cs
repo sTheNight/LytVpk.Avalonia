@@ -3,20 +3,20 @@ using System.Text.Json.Serialization;
 
 namespace LytVpk.Avalonia.Services;
 
-internal sealed record SystemTheme;
-internal sealed record LightTheme;
-internal sealed record DarkTheme;
-
 [JsonConverter(typeof(AppThemeJsonConverter))]
-internal union AppTheme(SystemTheme, LightTheme, DarkTheme);
+internal enum AppTheme {
+    System,
+    Light,
+    Dark
+}
 
 internal sealed class AppThemeJsonConverter : JsonConverter<AppTheme> {
     public override AppTheme Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) {
         if (reader.TokenType == JsonTokenType.String) {
             return reader.GetString()?.Trim().ToLowerInvariant() switch {
-                "light" => new LightTheme(),
-                "dark" => new DarkTheme(),
-                _ => new SystemTheme()
+                "light" => AppTheme.Light,
+                "dark" => AppTheme.Dark,
+                _ => AppTheme.System
             };
         }
 
@@ -35,21 +35,21 @@ internal sealed class AppThemeJsonConverter : JsonConverter<AppTheme> {
             }
 
             return kind?.Trim().ToLowerInvariant() switch {
-                "light" => new LightTheme(),
-                "dark" => new DarkTheme(),
-                _ => new SystemTheme()
+                "light" => AppTheme.Light,
+                "dark" => AppTheme.Dark,
+                _ => AppTheme.System
             };
         }
 
         reader.Skip();
-        return new SystemTheme();
+        return AppTheme.System;
     }
 
     public override void Write(Utf8JsonWriter writer, AppTheme value, JsonSerializerOptions options) {
         var text = value switch {
-            LightTheme => "light",
-            DarkTheme => "dark",
-            SystemTheme => "system"
+            AppTheme.Light => "light",
+            AppTheme.Dark => "dark",
+            _ => "system"
         };
         writer.WriteStringValue(text);
     }
@@ -65,7 +65,7 @@ internal sealed record AppSettings {
     public string? DefaultDirectory { get; init; }
     public string? LastActiveDirectory { get; init; }
     public List<DirectoryEntry>? SavedDirectories { get; init; } = [];
-    public AppTheme Theme { get; init; } = new SystemTheme();
+    public AppTheme Theme { get; init; } = AppTheme.System;
     public bool? UseSystemAccentColor { get; init; }
     public string ApiLine { get; init; } = "primary";
     public string? CustomApiUrl { get; init; }
