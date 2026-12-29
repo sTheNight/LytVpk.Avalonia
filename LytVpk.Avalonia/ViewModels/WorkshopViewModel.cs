@@ -15,10 +15,6 @@ internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : Observa
         ? $"{_categories[0]} +{_categories.Length - 1}" : string.Join(" · ", _categories);
     public string CategoryTip => string.Join("、", _categories);
 
-    public bool HasCover => Cover is not null;
-
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCover))]
-    public partial Bitmap? Cover { get; set; }
     [ObservableProperty]
     public partial string? Author { get; set; } = WorkshopService.TryGetCachedCreatorName(item.Creator) ?? item.Author;
 }
@@ -42,7 +38,6 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private bool _updatingCategory;
     private (string Query, string Sort, string Type, string? Tag) _search;
     private CancellationTokenSource? _previewRequest;
-    private CancellationTokenSource? _coverRequest;
     private CancellationTokenSource? _authorRequest;
     private CancellationTokenSource? _listAuthorRequest;
 
@@ -190,20 +185,11 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     }
 
     private void SetList(IReadOnlyList<WorkshopItem> items, string empty) {
-        _coverRequest?.Cancel();
         _listAuthorRequest?.Cancel();
-        var previous = Results;
         Results = items.Select(item => new WorkshopTileViewModel(item)).ToArray();
         ListHint = empty;
-        foreach (var tile in previous) {
-            var bitmap = tile.Cover;
-            tile.Cover = null;
-            bitmap?.Dispose();
-        }
-        if (Results.Count > 0) {
-            _ = LoadCoversAsync(Results);
+        if (Results.Count > 0)
             _ = LoadTileAuthorsAsync(Results);
-        }
     }
 
     private async Task LoadTileAuthorsAsync(IReadOnlyList<WorkshopTileViewModel> tiles) {
@@ -223,27 +209,6 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         } catch (OperationCanceledException) when (request.IsCancellationRequested) { } finally {
             if (ReferenceEquals(_listAuthorRequest, request))
                 _listAuthorRequest = null;
-        }
-    }
-
-    private async Task LoadCoversAsync(IReadOnlyList<WorkshopTileViewModel> tiles) {
-        using var request = new CancellationTokenSource();
-        using var slots = new SemaphoreSlim(5);
-        _coverRequest = request;
-        try {
-            await Task.WhenAll(tiles.Where(tile => !string.IsNullOrEmpty(tile.Item.PreviewUrl)).Select(async tile => {
-                await slots.WaitAsync(request.Token);
-                try {
-                    var bitmap = await WorkshopService.LoadPreviewAsync(tile.Item.PreviewUrl, 480, request.Token);
-                    if (request.IsCancellationRequested)
-                        bitmap?.Dispose();
-                    else
-                        tile.Cover = bitmap;
-                } finally { slots.Release(); }
-            }));
-        } catch (OperationCanceledException) when (request.IsCancellationRequested) { } finally {
-            if (ReferenceEquals(_coverRequest, request))
-                _coverRequest = null;
         }
     }
 

@@ -1,4 +1,5 @@
 ﻿using Avalonia.Media.Imaging;
+using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Json;
@@ -358,10 +359,9 @@ internal static class WorkshopService {
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
         request.CancelAfter(TimeSpan.FromSeconds(15));
         try {
-            var bytes = await PreviewAsync(url, width, request.Token).ConfigureAwait(false);
-            if (bytes is null || request.IsCancellationRequested)
+            await using var input = await PreviewAsync(url, width, request.Token).ConfigureAwait(false);
+            if (input is null || request.IsCancellationRequested)
                 return null;
-            using var input = new MemoryStream(bytes);
             return width > 0 ? Bitmap.DecodeToWidth(input, width) : new Bitmap(input);
         } catch (Exception exception) when (exception is OperationCanceledException or HttpRequestException or
                                              IOException or InvalidOperationException or ArgumentException) {
@@ -369,26 +369,42 @@ internal static class WorkshopService {
         }
     }
 
-    private static async Task<byte[]?> PreviewAsync(string? value, int width, CancellationToken token) {
+    private static async Task<MemoryStream?> PreviewAsync(string? value, int width, CancellationToken token) {
         const int maxLength = 5 * 1024 * 1024;
         if (!TryHttps(value, out var original))
             return null;
 
         var target = NetworkConfig.ApplySteamThumbnailParams(original, width);
         using var response = await Client.GetAsync(target, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > maxLength ||
+        var contentLength = response.Content.Headers.ContentLength;
+        if (!response.IsSuccessStatusCode || contentLength > maxLength ||
             response.Content.Headers.ContentType?.MediaType?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
             return null;
         await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-        using var buffer = new MemoryStream();
-        var chunk = new byte[16384];
-        int count;
-        while ((count = await input.ReadAsync(chunk, token).ConfigureAwait(false)) > 0) {
-            if (buffer.Length + count > maxLength)
+        var capacity = contentLength is > 0 and <= maxLength ? (int)contentLength.Value : 0;
+        var buffer = capacity > 0 ? new MemoryStream(capacity) : new MemoryStream();
+        var chunk = ArrayPool<byte>.Shared.Rent(16384);
+        try {
+            int count;
+            while ((count = await input.ReadAsync(chunk, token).ConfigureAwait(false)) > 0) {
+                if (buffer.Length + count > maxLength) {
+                    await buffer.DisposeAsync();
+                    return null;
+                }
+                buffer.Write(chunk, 0, count);
+            }
+            if (buffer.Length == 0) {
+                await buffer.DisposeAsync();
                 return null;
-            buffer.Write(chunk, 0, count);
+            }
+            buffer.Position = 0;
+            return buffer;
+        } catch {
+            await buffer.DisposeAsync();
+            throw;
+        } finally {
+            ArrayPool<byte>.Shared.Return(chunk);
         }
-        return buffer.Length > 0 ? buffer.ToArray() : null;
     }
 
     internal static bool TryHttps(string? value, out Uri uri) {

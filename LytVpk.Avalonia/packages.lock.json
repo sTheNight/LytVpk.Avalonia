@@ -2,6 +2,15 @@
   "version": 1,
   "dependencies": {
     "net11.0": {
+      "Avalonia.Controls.ItemsRepeater": {
+        "type": "Direct",
+        "requested": "[12.0.0, )",
+        "resolved": "12.0.0",
+        "contentHash": "Xf54lAaLU29x50Gl6pHK3UUgGrewkH/Jb6YLSkz/bxj+h1pSutNEsw+1qZ7dcsaRipB9sNLTGzSsQCKBmTD9aQ==",
+        "dependencies": {
+          "Avalonia": "12.0.0"
+        }
+      },
       "Avalonia.Desktop": {
         "type": "Direct",
         "requested": "[12.2.2, )",
@@ -40,18 +49,11 @@
           "Avalonia": "11.3.17"
         }
       },
-      "ProDiagnostics": {
+      "Microsoft.NET.ILLink.Tasks": {
         "type": "Direct",
-        "requested": "[12.2.0.1, )",
-        "resolved": "12.2.0.1",
-        "contentHash": "rKv1cyu+ZXCBcccgQLiDGkTTkUb7NfBimqtPENvXETC3+b5wEiFnRxQ7fp2T5fVwSCt/HjWa3sCXGpsASKgGGg==",
-        "dependencies": {
-          "Avalonia": "12.2.0",
-          "Avalonia.Controls.ColorPicker": "12.2.0",
-          "Avalonia.Themes.Simple": "12.2.0",
-          "ProDataGrid.FormulaEngine": "12.2.0.1",
-          "ProDataGrid.FormulaEngine.Excel": "12.2.0.1"
-        }
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "ip8/LkbVXCEuHXMQnySmDfEk0ggxwmpE91sv5gyiDr0V9YHocO2Sy0GqrT6RYunyuIMpIjse5To5t3mom8NtSg=="
       },
       "SharpCompress": {
         "type": "Direct",
@@ -88,14 +90,6 @@
         "type": "Transitive",
         "resolved": "12.0.0",
         "contentHash": "mHSNmYzSl5TyclIJYDGqygGTTIf6tWOTr0ugKZ76kgRJT65JjmaWyzCB+tfVDVAIgMqpGY2hhQmkBM4rebqf4Q=="
-      },
-      "Avalonia.Controls.ColorPicker": {
-        "type": "Transitive",
-        "resolved": "12.2.0",
-        "contentHash": "B6Xwidq2+m0WHE4KReMemtvjAc6vSAYZ0RLgYZFvBD9ZqyphqHwe4vrgbvL+E1OXbZDZ50VmT0beWRsBXaSyAw==",
-        "dependencies": {
-          "Avalonia": "12.2.0"
-        }
       },
       "Avalonia.FreeDesktop": {
         "type": "Transitive",
@@ -147,14 +141,6 @@
           "SkiaSharp": "3.119.4",
           "SkiaSharp.NativeAssets.Linux": "3.119.4",
           "SkiaSharp.NativeAssets.WebAssembly": "3.119.4"
-        }
-      },
-      "Avalonia.Themes.Simple": {
-        "type": "Transitive",
-        "resolved": "12.2.0",
-        "contentHash": "VkS0Nqp7Z+6ahIL0exV6FgyuMG0gLIHRoe5LseWDJ0R/QHh7nI9V7R/PWuuucf7YGr1b+ms/M+6ewOIptbUYxg==",
-        "dependencies": {
-          "Avalonia": "12.2.0"
         }
       },
       "Avalonia.Win32": {
@@ -211,19 +197,6 @@
         "resolved": "0.11.7",
         "contentHash": "zCwrbHqXE77aR5+fMh+WVDBfnAFSqwsC69pM9iutyuuxGWXAB0KeAhhX7akWsqRcXSbgRNvRsVweXP2zVeVaEg=="
       },
-      "ProDataGrid.FormulaEngine": {
-        "type": "Transitive",
-        "resolved": "12.2.0.1",
-        "contentHash": "nfCM+y+yWSKFo35sykVOXfvi855vlUou1uoVGO9DbHl4WzgJeJgiRzH73Q8TEjyFCedHljD1n/3oZ6e7PFQ9VQ=="
-      },
-      "ProDataGrid.FormulaEngine.Excel": {
-        "type": "Transitive",
-        "resolved": "12.2.0.1",
-        "contentHash": "0/oDMXO9KvuUJmh+xBFuSPZSjqrLOZF36lcwCdXcqCMnYvTOOwAY4ZXVhCkSsMjztHoe33tkclXoGWzz6wg/Xw==",
-        "dependencies": {
-          "ProDataGrid.FormulaEngine": "12.2.0.1"
-        }
-      },
       "SkiaSharp": {
         "type": "Transitive",
         "resolved": "3.119.4",
@@ -265,6 +238,51 @@
         "type": "Transitive",
         "resolved": "0.94.1",
         "contentHash": "11YMr7FnAbL83bQmVxlhbIKHvSLxjO81D12Ej0QMSGXMDTxNA9MTOa4MQxx43nv5el/efuPHwzyrj6a5ha2gug=="
+      }
+    },
+    "net11.0/linux-x64": {
+      "Avalonia.Angle.Windows.Natives": {
+        "type": "Transitive",
+        "resolved": "2.1.27548.20260419",
+        "contentHash": "l17nI3XVDN3oMnpjf2pnmJg0YTwK4m6NLsn/itAjDMdObTFxN77D5F1M9sRMSfViSY3KKcse1ROczwgoWLJsnA=="
+      },
+      "Avalonia.Native": {
+        "type": "Transitive",
+        "resolved": "12.2.2",
+        "contentHash": "IlhQHJfcuzU/kMPInk0HCOcFjgbkKKXuktbE1PZzTSswhb3vQi+CUU4LUhi7ZI4wMIqaPILIznG8zL9/IDD6zQ==",
+        "dependencies": {
+          "Avalonia": "12.2.2"
+        }
+      },
+      "HarfBuzzSharp.NativeAssets.Linux": {
+        "type": "Transitive",
+        "resolved": "8.3.1.3",
+        "contentHash": "RI6A1LgmooU30+4QIyFt5rmBCzP0VzTR+587IJSGvYIsHHWlahFufihYxtraLfsIhW7I8dn6+xX+DZGygOPKWQ=="
+      },
+      "HarfBuzzSharp.NativeAssets.macOS": {
+        "type": "Transitive",
+        "resolved": "8.3.1.3",
+        "contentHash": "KPTq0xnslkI6nAo0jh3ptcQPJvZZr7MWYXa2jUe4SnHc9q+JlHElmNXp0sfFoiTgoCX7WOYpYsurypuH9Gehxw=="
+      },
+      "HarfBuzzSharp.NativeAssets.Win32": {
+        "type": "Transitive",
+        "resolved": "8.3.1.3",
+        "contentHash": "bx8CE8Js+XGX8PUxAHCBDEORt5aaBYtMN4Hr9QFs57Xithh6yjUyYqksizH6eRDhJkwsGI+SXWmPmMm8lZC9Pw=="
+      },
+      "SkiaSharp.NativeAssets.Linux": {
+        "type": "Transitive",
+        "resolved": "3.119.4",
+        "contentHash": "UAyVzbqNfZsZbKbzj68zXLyUyF/SbTKmzTfOO6qDu++dtIUMMTzPBe8oOuzU/DiewpfKoUUlOSsJmqWc6blxBw=="
+      },
+      "SkiaSharp.NativeAssets.macOS": {
+        "type": "Transitive",
+        "resolved": "3.119.4",
+        "contentHash": "fgBOWEqbY012x7gMfJU4ezgz6dfhJb30Z6YdW35h85Zoe39+a8YNbAAwL29ihPfWoppg5AjvyKNzD1oCvlqWwA=="
+      },
+      "SkiaSharp.NativeAssets.Win32": {
+        "type": "Transitive",
+        "resolved": "3.119.4",
+        "contentHash": "XOpbx/4CReO2wYsq2s6rbvdauc6dntG4Zv499sHGTJ87bwZaFXszFkwql3+FIZMc8kUPeaj3Mx2ezIJmo8a1Kg=="
       }
     }
   }

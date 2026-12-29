@@ -16,20 +16,19 @@
     <InternalsVisibleTo Include="LytVpk.Avalonia.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Avalonia.Controls.ItemsRepeater" Version="12.0.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageReference Include="Avalonia.Themes.Fluent2" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Lucide.Avalonia" Version="0.2.37" />
-    <PackageReference Include="ProDiagnostics" Version="12.2.0.1" />
+    <PackageReference Include="ProDiagnostics" Version="12.2.0.1" Condition="'$(Configuration)' == 'Debug'" />
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="SmoothScroll.Avalonia" Version="12.0.0.15" />
     <AvaloniaResource Include="Assets/AppIcon.png" />
     <EmbeddedResource Include="../LICENSE" LogicalName="LytVpk.License" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="../LytVpk.Avalonia.Generators/LytVpk.Avalonia.Generators.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../LytVpk.Avalonia.Generators/LytVpk.Avalonia.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <CompilerVisibleProperty Include="RootNamespace" />
     <CompilerVisibleProperty Include="Version" />
     <CompilerVisibleProperty Include="TargetFramework" />
@@ -38,13 +37,7 @@
     <CompilerVisibleProperty Include="BuildGitCommit" />
   </ItemGroup>
   <Target Name="CollectBuildInfoProperties" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;CoreCompile">
-    <Exec Command="git rev-parse --short HEAD"
-          WorkingDirectory="$(MSBuildProjectDirectory)"
-          ConsoleToMSBuild="true"
-          StandardOutputImportance="Low"
-          StandardErrorImportance="Low"
-          IgnoreExitCode="true"
-          EchoOff="true">
+    <Exec Command="git rev-parse --short HEAD" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="Low" StandardErrorImportance="Low" IgnoreExitCode="true" EchoOff="true">
       <Output TaskParameter="ConsoleOutput" PropertyName="_GitShortHash" />
       <Output TaskParameter="ExitCode" PropertyName="_GitExitCode" />
     </Exec>

@@ -140,6 +140,33 @@ public class PageLayoutTests {
     }
 
     [AvaloniaFact]
+    public void WorkshopGridVirtualizesItemsInBoundedViewport() {
+        var page = new WorkshopPage();
+        var window = new Window { Content = page, Width = 1050, Height = 760 };
+        try {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var repeater = page.FindControl<ItemsRepeater>("WorkshopResults")!;
+            repeater.IsVisible = true;
+            repeater.ItemsSource = Enumerable.Range(1, 50)
+                .Select(i => new LytVpk.Avalonia.ViewModels.WorkshopTileViewModel(
+                    new LytVpk.Avalonia.Services.WorkshopItem { Id = i.ToString(), Title = $"Workshop Item {i}" }))
+                .ToArray();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            Assert.IsType<global::Avalonia.Layout.UniformGridLayout>(repeater.Layout);
+            var realized = repeater.GetVisualDescendants().OfType<Button>()
+                .Count(button => button.Classes.Contains("workshopTile"));
+            Assert.InRange(realized, 1, 30);
+        } finally {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void MainWindowTemplateProvidesTheRequestedCaptionButtons() {
         var window = new MainWindow();
         try {

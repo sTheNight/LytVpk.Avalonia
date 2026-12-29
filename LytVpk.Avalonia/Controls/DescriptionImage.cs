@@ -117,7 +117,7 @@ internal sealed class DescriptionImage : Panel {
         try {
             await LoadSlots.WaitAsync(request.Token);
             try {
-                var bitmap = await WorkshopService.LoadPreviewAsync(_uri.AbsoluteUri, 0, request.Token);
+                var bitmap = await WorkshopService.LoadPreviewAsync(_uri.AbsoluteUri, 640, request.Token);
                 if (request.IsCancellationRequested) {
                     bitmap?.Dispose();
                     return;

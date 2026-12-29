@@ -2,11 +2,9 @@
 using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.VisualTree;
 using LytVpk.Avalonia.Animation;
 using LytVpk.Avalonia.ViewModels;
 using System.ComponentModel;
@@ -84,10 +82,10 @@ public partial class WorkshopPage : UserControl {
     }
 
     private async void OnTileLoaded(object? sender, RoutedEventArgs args) {
-        if (sender is not Button tile || tile.FindAncestorOfType<ContentPresenter>() is not { } container)
+        if (sender is not Button tile)
             return;
 
-        var index = WorkshopResults.IndexFromContainer(container);
+        var index = WorkshopResults.GetElementIndex(tile);
         if (index is < 0 or >= 12)
             return;
 
@@ -115,7 +113,7 @@ public partial class WorkshopPage : UserControl {
                     }
                 }
             };
-            await entrance.RunAsync(container, lifetime.Token);
+            await entrance.RunAsync(tile, lifetime.Token);
         } catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { } finally {
             tile.Unloaded -= OnUnloaded;
         }

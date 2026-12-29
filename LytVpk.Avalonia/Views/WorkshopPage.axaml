@@ -45,7 +45,14 @@
             <Setter Property="Opacity" Value="1" />
             <Setter Property="RenderTransform" Value="translateX(0px)" />
         </Style>
-        <Style Selector="Image.tileCover">
+        <Style Selector="controls|WorkshopCover.tileCover Border">
+            <Setter Property="CornerRadius" Value="0" />
+        </Style>
+        <Style Selector="controls|WorkshopCover.tileCover LucideIcon">
+            <Setter Property="Size" Value="32" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        </Style>
+        <Style Selector="controls|WorkshopCover.tileCover Image">
             <Setter Property="RenderTransform" Value="scale(1)" />
             <Setter Property="Transitions">
                 <Transitions>
@@ -53,10 +60,10 @@
                 </Transitions>
             </Setter>
         </Style>
-        <Style Selector="Button.workshopTile:pointerover Image.tileCover">
+        <Style Selector="Button.workshopTile:pointerover controls|WorkshopCover.tileCover Image">
             <Setter Property="RenderTransform" Value="scale(1.045)" />
         </Style>
-        <Style Selector="Button.workshopTile:pressed Image.tileCover">
+        <Style Selector="Button.workshopTile:pressed controls|WorkshopCover.tileCover Image">
             <Setter Property="RenderTransform" Value="scale(1.015)" />
         </Style>
     </UserControl.Styles>
@@ -135,14 +142,13 @@
                     </ComboBox>
                     <TextBlock Flex.Grow="1" Text="{Binding PageLabel}" Classes="secondary" TextAlignment="Right" />
                 </FlexPanel>
-                <ItemsControl x:Name="WorkshopResults" ItemsSource="{Binding Results}" IsVisible="{Binding !Empty}"
-                              AutomationProperties.Name="工坊物品宫格">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <controls:AdaptiveUniformGrid MinItemWidth="211" ColumnSpacing="12" RowSpacing="12" VerticalAlignment="Top" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
+                <ItemsRepeater x:Name="WorkshopResults" ItemsSource="{Binding Results}" IsVisible="{Binding !Empty}"
+                               AutomationProperties.Name="工坊物品宫格">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout MinItemWidth="211" MinItemHeight="240" MinColumnSpacing="12" MinRowSpacing="12"
+                                           ItemsStretch="Fill" Orientation="Horizontal" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
                         <DataTemplate x:DataType="vm:WorkshopTileViewModel">
                             <Button Classes="workshopTile" Loaded="OnTileLoaded" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
                                     Command="{Binding #WorkshopView.((vm:WorkshopViewModel)DataContext).OpenDetailCommand}"
@@ -151,9 +157,7 @@
                                 <Grid RowDefinitions="132,*" ClipToBounds="True">
                                     <Border Background="{DynamicResource TintBrush}" CornerRadius="7,7,0,0" ClipToBounds="True">
                                         <Grid>
-                                            <LucideIcon IsVisible="{Binding !HasCover}" Kind="Image"
-                                                        Size="32" Foreground="{DynamicResource AccentTextBrush}" />
-                                            <Image Classes="tileCover" IsVisible="{Binding HasCover}" Source="{Binding Cover}" Stretch="UniformToFill" />
+                                            <controls:WorkshopCover Classes="tileCover" PreviewUrl="{Binding Item.PreviewUrl}" />
                                             <Border Classes="openCue" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                                                     CornerRadius="14" Width="28" Height="28" Margin="8" Background="#D920262E"
                                                     IsHitTestVisible="False">
@@ -188,8 +192,8 @@
                                 </Grid>
                             </Button>
                         </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
                 <Border IsVisible="{Binding Empty}" Classes="card" MinHeight="220">
                     <Panel>
                         <controls:EmptyState IsVisible="{Binding !Workspace.IsWorkshopBusy}" Icon="Search"
