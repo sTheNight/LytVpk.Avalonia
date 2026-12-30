@@ -8,8 +8,6 @@ namespace LytVpk.Avalonia.ViewModels;
 
 internal enum DesktopNotificationType { Information, Success, Warning, Error }
 
-internal enum TaskScope { None, ModLibrary, Workshop, Servers, Downloads }
-
 internal interface IDesktopDialogs {
     Task<string?> FolderAsync(string title);
     Task<string[]> OpenAsync(string title, string[] patterns, bool multiple = false);
@@ -28,31 +26,13 @@ internal interface IDesktopDialogs {
 
 internal sealed record ServerInput(string Name, string Address, int Weight);
 
-internal sealed partial class ActiveTaskItem(TaskScope scope, string message) : ObservableObject {
-    public TaskScope Scope { get; } = scope;
-    public CancellationTokenSource Cancellation { get; } = new();
-    public bool Superseded { get; set; }
-
-    [ObservableProperty] public partial string Message { get; set; } = message;
-    [ObservableProperty] public partial bool IsIndeterminate { get; set; } = true;
-    [ObservableProperty] public partial double Progress { get; set; }
-
-    public string ScopeLabel => Scope switch {
-        TaskScope.ModLibrary => "Mod 管理",
-        TaskScope.Workshop => "创意工坊",
-        TaskScope.Servers => "服务器",
-        TaskScope.Downloads => "下载队列",
-        _ => "后台任务"
-    };
-
-    [RelayCommand]
-    private void Cancel() => Cancellation.Cancel();
-}
-
 internal sealed partial class WorkspaceViewModel : ObservableObject {
-    private ActiveTaskItem? _primaryTask;
+    internal const string ModLibraryKey = "mod-library";
 
-    public ObservableCollection<ActiveTaskItem> ActiveTasks { get; } = [];
+    private string _idleStatus;
+
+    internal TaskCoordinator Tasks { get; } = new();
+    public ObservableCollection<ActiveTaskItem> ActiveTasks => Tasks.ActiveTasks;
 
     internal StateStore State { get; }
     internal IDesktopDialogs Desktop { get; }
@@ -78,7 +58,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
     [ObservableProperty] public partial int SelectedPage { get; set; } = 0;
     [ObservableProperty] public partial ObservableObject CurrentPage { get; private set; }
 
-    internal bool HasBlockingTasks => IsModLibraryBusy || IsDownloadsBusy;
+    internal bool HasBlockingTasks => Tasks.HasBlockingTasks;
 
     private readonly ObservableObject[] _pages;
 
@@ -86,9 +66,17 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
         State = state;
         Desktop = desktop;
         WorkshopService.ConfigureNetwork(state.Settings);
-        Status = Message = state.ReadWarning ?? "就绪";
+        _idleStatus = state.ReadWarning ?? "就绪";
+        Status = _idleStatus.Replace('\n', ' ');
+        Message = _idleStatus;
         Addons = ModLibrary.NormalizeFolder(state.Settings.LastActiveDirectory)
             ?? ModLibrary.NormalizeFolder(state.Settings.DefaultDirectory);
+
+        Tasks.StateChanged += SyncTaskState;
+        Tasks.RejectedMessage += OnTaskRejected;
+        Tasks.TaskCancelled += OnTaskCancelled;
+        Tasks.TaskFailed += HandleErrorAsync;
+
         Mods = new(this);
         Workshop = new(this);
         Downloads = new(this);
@@ -109,13 +97,8 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
             _ = EnsureWorkshopLoadedAsync();
     }
 
-    partial void OnBusyChanged(bool value) {
-        if (!value && ReferenceEquals(CurrentPage, Workshop))
-            _ = EnsureWorkshopLoadedAsync();
-    }
-
     private async Task EnsureWorkshopLoadedAsync() {
-        // Let direct navigation open its item and the current operation finish releasing its slot first.
+        // Let direct navigation open its item first before triggering the default search.
         await Task.Yield();
         if (ReferenceEquals(CurrentPage, Workshop))
             await Workshop.EnsureInitialResultsAsync();
@@ -123,7 +106,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
 
     internal async Task InitializeAsync(string[] args) {
         if (Addons is not null)
-            await RunAsync(TaskScope.ModLibrary, "正在扫描 Mod…", Mods.ScanAsync);
+            await Mods.RequestRescanAsync("正在扫描 Mod…");
         if (State.ReadWarning is { } warning)
             SetStatus(warning);
 
@@ -153,126 +136,62 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
         State.SaveSettings(State.Settings with { LastActiveDirectory = normalized, SavedDirectories = saved });
         Addons = normalized;
         Mods.UpdateDirectory();
-        await Mods.ScanAsync(token);
+        await Mods.ScanCoreAsync(token);
     }
 
     internal void SetStatus(string message) {
-        Status = message.Replace('\n', ' ');
-        Message = message;
-    }
-
-    internal void ReportTransfer(TransferProgress transfer) => ReportTransfer(TaskScope.Downloads, transfer);
-
-    internal void ReportTransfer(TaskScope scope, TransferProgress transfer) {
-        if (FindTask(scope) is not { } task)
-            return;
-        task.IsIndeterminate = transfer.Total is not > 0;
-        task.Progress = transfer.Percent;
-        task.Message = transfer.Text;
-        if (ReferenceEquals(_primaryTask, task))
-            SyncProgressFromPrimary();
-    }
-
-    internal void BeginProgress(string message) {
-        IsIndeterminate = true;
-        Progress = 0;
-        SetStatus(message);
-    }
-
-    internal void BeginProgress(TaskScope scope, string message) {
-        if (FindTask(scope) is { } task) {
-            task.IsIndeterminate = true;
-            task.Progress = 0;
-            task.Message = message;
-            if (ReferenceEquals(_primaryTask, task))
-                SyncProgressFromPrimary();
-        } else {
-            BeginProgress(message);
+        _idleStatus = message;
+        if (!Busy) {
+            Status = message.Replace('\n', ' ');
+            Message = message;
         }
     }
 
-    internal Task RunAsync(string message, Func<CancellationToken, Task> operation, string? errorNotificationTitle = null) =>
-        RunAsync(TaskScope.None, message, operation, errorNotificationTitle);
+    internal Task<TaskRunStatus> RunTaskAsync(TaskOptions options, Func<CancellationToken, Task> operation) =>
+        Tasks.RunAsync(options, operation);
 
-    internal async Task RunAsync(TaskScope scope, string message, Func<CancellationToken, Task> operation,
-        string? errorNotificationTitle = null, bool replacePrevious = false) {
-        if (scope == TaskScope.None) {
-            try {
-                await operation(CancellationToken.None);
-            } catch (Exception exception) when (IsHandledException(exception)) {
-                await HandleErrorAsync(exception, errorNotificationTitle);
-            }
-            return;
-        }
+    internal Task<TaskRunStatus> RunTaskAsync(TaskOptions options, Func<ActiveTaskItem, CancellationToken, Task> operation) =>
+        Tasks.RunAsync(options, operation);
 
-        if (FindTask(scope) is { } existing) {
-            if (!replacePrevious) {
-                SetStatus(ScopeBusyMessage(scope));
-                return;
-            }
-            existing.Superseded = true;
-            existing.Cancellation.Cancel();
-            ActiveTasks.Remove(existing);
-        }
-
-        var task = new ActiveTaskItem(scope, message);
-        ActiveTasks.Add(task);
-        _primaryTask = task;
-        RefreshTaskStates();
-        SyncProgressFromPrimary();
-
+    internal async Task RunActionAsync(Func<Task> action, string? errorNotificationTitle = null) {
         try {
-            await operation(task.Cancellation.Token);
-        } catch (OperationCanceledException) when (task.Cancellation.IsCancellationRequested) {
-            if (!task.Superseded) {
-                SetStatus("任务已取消。");
-                Desktop.ShowNotification(DesktopNotificationType.Information, "任务已取消", $"已停止「{task.ScopeLabel}」任务。");
-            }
-        } catch (Exception exception) when (IsHandledException(exception)) {
-            if (!task.Superseded)
-                await HandleErrorAsync(exception, errorNotificationTitle);
-        } finally {
-            ActiveTasks.Remove(task);
-            task.Cancellation.Dispose();
-            if (ReferenceEquals(_primaryTask, task))
-                _primaryTask = ActiveTasks.LastOrDefault();
-            RefreshTaskStates();
-            if (_primaryTask is not null)
-                SyncProgressFromPrimary();
+            await action();
+        } catch (Exception exception) when (TaskCoordinator.IsHandledException(exception)) {
+            await HandleErrorAsync(exception, errorNotificationTitle);
         }
     }
 
-    internal void CancelScope(TaskScope scope) => FindTask(scope)?.Cancellation.Cancel();
-
-    internal void CancelReadOnlyTasks() {
-        foreach (var task in ActiveTasks.Where(item => item.Scope is TaskScope.Workshop or TaskScope.Servers).ToArray()) {
-            task.Superseded = true;
-            task.Cancellation.Cancel();
-        }
-    }
+    internal void CancelNonBlockingTasks() => Tasks.CancelNonBlockingTasks();
 
     [RelayCommand]
-    private void Cancel() => _primaryTask?.Cancellation.Cancel();
+    private void Cancel() => Tasks.CancelPrimary();
 
-    private ActiveTaskItem? FindTask(TaskScope scope) => ActiveTasks.LastOrDefault(item => item.Scope == scope);
+    private void SyncTaskState() {
+        Busy = Tasks.Busy;
+        HasMultipleTasks = Tasks.HasMultipleTasks;
+        IsModLibraryBusy = Tasks.IsModLibraryBusy;
+        IsWorkshopBusy = Tasks.IsWorkshopBusy;
+        IsServersBusy = Tasks.IsServersBusy;
+        IsDownloadsBusy = Tasks.IsDownloadsBusy;
+        IsIndeterminate = Tasks.IsIndeterminate;
+        Progress = Tasks.Progress;
+        CancelPrimaryTip = Tasks.CancelPrimaryTip;
 
-    private void RefreshTaskStates() {
-        Busy = ActiveTasks.Count > 0;
-        HasMultipleTasks = ActiveTasks.Count > 1;
-        IsModLibraryBusy = ActiveTasks.Any(item => item.Scope == TaskScope.ModLibrary);
-        IsWorkshopBusy = ActiveTasks.Any(item => item.Scope == TaskScope.Workshop);
-        IsServersBusy = ActiveTasks.Any(item => item.Scope == TaskScope.Servers);
-        IsDownloadsBusy = ActiveTasks.Any(item => item.Scope == TaskScope.Downloads);
-        CancelPrimaryTip = _primaryTask is { } primary ? $"取消「{primary.ScopeLabel}」任务" : "取消任务";
+        var display = Tasks.PrimaryStatusText ?? _idleStatus;
+        Status = display.Replace('\n', ' ');
+        Message = display;
     }
 
-    private void SyncProgressFromPrimary() {
-        if (_primaryTask is not { } task)
-            return;
-        IsIndeterminate = task.IsIndeterminate;
-        Progress = task.Progress;
-        var suffix = ActiveTasks.Count > 1 ? $"（另有 {ActiveTasks.Count - 1} 个后台任务）" : "";
-        SetStatus(task.Message + suffix);
+    private void OnTaskRejected(string message) {
+        if (!Busy)
+            SetStatus(message);
+        else
+            Desktop.ShowNotification(DesktopNotificationType.Information, "任务进行中", message);
+    }
+
+    private void OnTaskCancelled(ActiveTaskItem task) {
+        SetStatus("任务已取消。");
+        Desktop.ShowNotification(DesktopNotificationType.Information, "任务已取消", $"已停止「{task.ScopeLabel}」任务。");
     }
 
     private async Task HandleErrorAsync(Exception exception, string? errorNotificationTitle) {
@@ -284,28 +203,13 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
             await Desktop.ShowAsync("操作未完成", details);
     }
 
-    private static string ScopeBusyMessage(TaskScope scope) => scope switch {
-        TaskScope.ModLibrary => "当前有 Mod 操作正在运行。",
-        TaskScope.Workshop => "创意工坊正在加载。",
-        TaskScope.Servers => "当前有服务器查询正在运行。",
-        TaskScope.Downloads => "当前有下载或解析任务正在运行。",
-        _ => "当前任务仍在运行。"
-    };
-
-    private static bool IsHandledException(Exception exception) =>
-        exception is IOException or UnauthorizedAccessException or HttpRequestException or
-            InvalidDataException or FormatException or InvalidOperationException or System.Text.Json.JsonException or
-            TimeoutException or OperationCanceledException or System.Net.Sockets.SocketException or Win32Exception or
-            ArgumentException or System.Security.SecurityException;
-
     [RelayCommand]
     private Task LaunchGameAsync() => OpenAsync("steam://run/550");
 
     internal async Task OpenAsync(string target) {
         try {
             await Desktop.OpenExternalAsync(target);
-            if (!Busy)
-                SetStatus("已发送打开请求。");
+            SetStatus("已发送打开请求。");
         } catch (Exception exception) when (exception is Win32Exception or IOException or InvalidOperationException or ArgumentException) {
             Desktop.ShowNotification(DesktopNotificationType.Error, "无法打开目标", exception.Message);
         }

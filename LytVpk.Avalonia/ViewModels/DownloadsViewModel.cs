@@ -27,9 +27,17 @@ internal sealed partial class DownloadTaskViewModel(WorkshopItem item, string ro
 }
 
 internal sealed partial class DownloadsViewModel : ObservableObject {
+    internal const string DownloadQueueKey = "downloads-queue";
+    private const string WorkshopLinkParseKey = "downloads-link-parse";
+    private const string WorkshopResolveKey = "downloads-resolve";
+
     private readonly WorkspaceViewModel _workspace;
     private DownloadTaskViewModel? _current;
-    private CancellationTokenSource? _parseRequest;
+    private bool _isDrainingQueue;
+
+    internal Func<string, WorkshopItem, bool, IProgress<TransferProgress>, CancellationToken, Task<string>> DownloadHandler { get; set; } =
+        WorkshopService.DownloadAsync;
+    internal Task? ActiveDrainTask { get; private set; }
 
     internal DownloadsViewModel(WorkspaceViewModel workspace) {
         _workspace = workspace;
@@ -72,7 +80,7 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
     }
 
     [RelayCommand]
-    private Task PasteWorkshopLinksAsync() => _workspace.RunAsync("正在读取剪贴板…", async _ => {
+    private Task PasteWorkshopLinksAsync() => _workspace.RunActionAsync(async () => {
         var text = await _workspace.Desktop.ReadClipboardAsync();
         if (!string.IsNullOrWhiteSpace(text))
             WorkshopInput = text;
@@ -80,22 +88,21 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
     });
 
     [RelayCommand]
-    private Task ParseWorkshopLinksAsync() => _workspace.RunAsync("正在解析工坊链接…", async _ => {
-        var input = WorkshopInput ?? "";
-        var ids = input.Split(['\r', '\n', '\t', ' ', ',', '，', ';', '；'],
-                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(WorkshopService.TryParseId).ToArray();
-        if (ids.Length == 0 || ids.Any(id => id is null))
-            throw new InvalidDataException("请输入有效的 Steam 创意工坊链接或数字 ID。多个物品可以分行输入。");
+    private Task ParseWorkshopLinksAsync() => _workspace.RunTaskAsync(
+        new TaskOptions(TaskKind.Downloads, "正在解析工坊链接…", Key: WorkshopLinkParseKey,
+            Conflict: TaskConflictPolicy.ReplacePrevious, BlocksExit: false, ErrorNotificationTitle: "解析工坊链接失败"),
+        async token => {
+            var input = WorkshopInput ?? "";
+            var ids = input.Split(['\r', '\n', '\t', ' ', ',', '，', ';', '；'],
+                    StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(WorkshopService.TryParseId).ToArray();
+            if (ids.Length == 0 || ids.Any(id => id is null))
+                throw new InvalidDataException("请输入有效的 Steam 创意工坊链接或数字 ID。多个物品可以分行输入。");
 
-        _parseRequest?.Cancel();
-        using var request = new CancellationTokenSource();
-        _parseRequest = request;
-        try {
             var sources = ids.OfType<string>().Distinct(StringComparer.Ordinal)
                 .Select(id => new WorkshopItem { Id = id }).ToArray();
-            var groups = await WorkshopService.ResolveDownloadsAsync(_workspace.State.Settings.ApiLine, sources, request.Token);
-            request.Token.ThrowIfCancellationRequested();
+            var groups = await WorkshopService.ResolveDownloadsAsync(_workspace.State.Settings.ApiLine, sources, token);
+            token.ThrowIfCancellationRequested();
             if (input != WorkshopInput) {
                 _workspace.SetStatus("输入已修改，请重新解析。");
                 return;
@@ -109,12 +116,7 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
                     HasParsedFiles ? "部分物品无法直接下载" : "没有可直接下载的文件",
                     "可以在 Steam 中查看并订阅这些物品。");
             }
-        } catch (OperationCanceledException) when (request.IsCancellationRequested) {
-        } finally {
-            if (ReferenceEquals(_parseRequest, request))
-                _parseRequest = null;
-        }
-    }, errorNotificationTitle: "解析工坊链接失败");
+        });
 
     [RelayCommand]
     private Task OpenParsedWorkshopAsync() => (SelectedGroup?.Source.Id ?? WorkshopService.TryParseId(WorkshopInput)) is { } id
@@ -126,7 +128,7 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
     [RelayCommand] private Task CopyAllLinksAsync() => CopyLinksAsync(AllParsedFiles());
     [RelayCommand] private Task CopyFileLinkAsync(WorkshopItem? item) => item is null ? Task.CompletedTask : CopyLinksAsync([item]);
 
-    private Task CopyLinksAsync(IEnumerable<WorkshopItem> items) => _workspace.RunAsync("正在复制下载链接…", async _ => {
+    private Task CopyLinksAsync(IEnumerable<WorkshopItem> items) => _workspace.RunActionAsync(async () => {
         var links = items.Select(item => item.FileUrl).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
         if (links.Length == 0)
             return;
@@ -136,19 +138,28 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
         _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已复制下载链接", $"共 {links.Length:N0} 条。");
     }, errorNotificationTitle: "复制下载链接失败");
 
-    internal Task DownloadAsync(WorkshopItem item) =>
-        _workspace.RunAsync("正在解析可下载的工坊物品…", async _ => {
-            var root = _workspace.RequireAddons();
-            var settings = _workspace.State.Settings;
-            var downloads = await WorkshopService.GetDownloadsAsync(settings.ApiLine, item, CancellationToken.None);
-            await EnqueueConfirmedAsync(root, downloads, settings.WorkshopMetaEnabled != false);
-        });
+    internal async Task DownloadAsync(WorkshopItem item) {
+        string? root = null;
+        WorkshopItem[]? downloads = null;
+        var writeMetadata = _workspace.State.Settings.WorkshopMetaEnabled != false;
+
+        var status = await _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.Downloads, "正在解析可下载的工坊物品…", Key: WorkshopResolveKey,
+                Conflict: TaskConflictPolicy.ReplacePrevious, BlocksExit: false),
+            async token => {
+                root = _workspace.RequireAddons();
+                downloads = await WorkshopService.GetDownloadsAsync(_workspace.State.Settings.ApiLine, item, token);
+            });
+
+        if (status == TaskRunStatus.Completed && root is not null && downloads is not null)
+            await EnqueueConfirmedAsync(root, downloads, writeMetadata);
+    }
 
     private Task DownloadResolvedAsync(WorkshopItem[] downloads) => downloads.Length == 0 ? Task.CompletedTask
-        : _workspace.RunAsync("准备下载…", _ => EnqueueConfirmedAsync(_workspace.RequireAddons(), downloads,
+        : _workspace.RunActionAsync(() => EnqueueConfirmedAsync(_workspace.RequireAddons(), downloads,
             _workspace.State.Settings.WorkshopMetaEnabled != false));
 
-    private async Task EnqueueConfirmedAsync(string root, WorkshopItem[] downloads, bool writeMetadata) {
+    internal async Task EnqueueConfirmedAsync(string root, WorkshopItem[] downloads, bool writeMetadata) {
         var existingIds = ActiveTasks.Select(task => task.Item.Id).ToHashSet(StringComparer.Ordinal);
         var pending = downloads.Where(item => !existingIds.Contains(item.Id)).ToArray();
         if (pending.Length == 0) {
@@ -174,55 +185,85 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
             return;
 
         HasActiveTasks = ActiveTasks.Count > 0;
-        if (_workspace.IsDownloadsBusy) {
+        if (_isDrainingQueue) {
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Information, "已加入下载队列",
                 $"新增 {added:N0} 项，当前队列共 {ActiveTasks.Count:N0} 项。");
             return;
         }
 
         SelectedTabIndex = 1;
-        _ = _workspace.RunAsync(TaskScope.Downloads, "准备下载…", ProcessQueueAsync);
+        StartDraining();
     }
 
-    private async Task ProcessQueueAsync(CancellationToken token) {
+    private void StartDraining() {
+        _isDrainingQueue = true;
+        ActiveDrainTask = DrainQueueAsync();
+    }
+
+    private async Task DrainQueueAsync() {
         var errors = new List<string>();
         string? historyWarning = null;
         var success = 0;
+        var cancelledAll = false;
+
         try {
-            while (ActiveTasks.Count > 0) {
-                token.ThrowIfCancellationRequested();
-                var task = ActiveTasks[0];
-                _current = task;
-                PublishProgress(task, new(0, null, task.Title));
-                using var taskCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
-                task.BindCancellation(taskCancellation);
-                try {
-                    var progress = new Progress<TransferProgress>(transfer => PublishProgress(task, transfer));
-                    var path = await WorkshopService.DownloadAsync(task.Root, task.Item, task.WriteMetadata, progress, taskCancellation.Token);
-                    success++;
-                    Record(task, "已完成", path, ref historyWarning);
-                } catch (OperationCanceledException) when (token.IsCancellationRequested) {
-                    Record(task, "已取消", null, ref historyWarning);
-                    throw;
-                } catch (OperationCanceledException) when (taskCancellation.IsCancellationRequested) {
-                    Record(task, "已取消", null, ref historyWarning);
-                } catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException or
-                                                     UnauthorizedAccessException or TimeoutException or OperationCanceledException) {
-                    errors.Add($"{task.Title} · {exception.Message}");
-                    Record(task, "失败", null, ref historyWarning);
-                } finally {
-                    task.BindCancellation(null);
-                    _current = null;
-                    ActiveTasks.Remove(task);
-                    HasActiveTasks = ActiveTasks.Count > 0;
-                }
-            }
+            await _workspace.RunTaskAsync(
+                new TaskOptions(TaskKind.Downloads, "准备下载…", Key: DownloadQueueKey,
+                    Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: true),
+                async (bgTask, token) => {
+                    while (true) {
+                        if (token.IsCancellationRequested) {
+                            cancelledAll = true;
+                            break;
+                        }
+                        if (ActiveTasks.Count == 0)
+                            break;
+
+                        var task = ActiveTasks[0];
+                        _current = task;
+                        PublishProgress(bgTask, task, new(0, null, task.Title));
+                        using var taskCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        task.BindCancellation(taskCancellation);
+                        try {
+                            var progress = new Progress<TransferProgress>(transfer => PublishProgress(bgTask, task, transfer));
+                            var path = await DownloadHandler(task.Root, task.Item, task.WriteMetadata, progress, taskCancellation.Token);
+                            success++;
+                            Record(task, "已完成", path, ref historyWarning);
+                        } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+                            Record(task, "已取消", null, ref historyWarning);
+                            cancelledAll = true;
+                            break;
+                        } catch (OperationCanceledException) when (taskCancellation.IsCancellationRequested) {
+                            Record(task, "已取消", null, ref historyWarning);
+                        } catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException or
+                                                             UnauthorizedAccessException or TimeoutException or OperationCanceledException) {
+                            errors.Add($"{task.Title} · {exception.Message}");
+                            Record(task, "失败", null, ref historyWarning);
+                        } finally {
+                            task.BindCancellation(null);
+                            _current = null;
+                            ActiveTasks.Remove(task);
+                            HasActiveTasks = ActiveTasks.Count > 0;
+                        }
+                    }
+
+                    if (cancelledAll) {
+                        while (ActiveTasks.Count > 0) {
+                            var remaining = ActiveTasks[0];
+                            ActiveTasks.RemoveAt(0);
+                            Record(remaining, "已取消", null, ref historyWarning);
+                        }
+                        HasActiveTasks = false;
+                    }
+                });
         } finally {
-            ActiveTasks.Clear();
-            HasActiveTasks = false;
-            if (success > 0)
-                await _workspace.RunAsync(TaskScope.ModLibrary, "正在刷新 Mod 列表…", _workspace.Mods.ScanAsync);
+            _isDrainingQueue = false;
+            if (ActiveTasks.Count > 0 && !cancelledAll)
+                StartDraining();
         }
+
+        if (success > 0)
+            await _workspace.Mods.RequestRescanAsync("正在刷新 Mod 列表…");
 
         if (errors.Count > 0 || historyWarning is not null) {
             var result = new BatchResult(success, errors).Summary("下载");
@@ -240,11 +281,11 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
         }
     }
 
-    private void PublishProgress(DownloadTaskViewModel task, TransferProgress transfer) {
+    private void PublishProgress(ActiveTaskItem bgTask, DownloadTaskViewModel task, TransferProgress transfer) {
         if (!ReferenceEquals(_current, task))
             return;
         task.Transfer = transfer;
-        _workspace.ReportTransfer(transfer);
+        bgTask.Report(transfer);
     }
 
     private void Record(DownloadTaskViewModel task, string status, string? path, ref string? warning) {
@@ -286,7 +327,7 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
     [RelayCommand]
     private void CancelDownloads() {
         if (HasActiveTasks)
-            _workspace.CancelScope(TaskScope.Downloads);
+            _workspace.Tasks.CancelByKey(DownloadQueueKey);
     }
 
     [RelayCommand]

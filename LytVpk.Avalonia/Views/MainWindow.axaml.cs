@@ -29,7 +29,7 @@ public sealed partial class MainWindow : Window, IDesktopDialogs {
                 return;
             }
             if (!viewModel.HasBlockingTasks) {
-                viewModel.CancelReadOnlyTasks();
+                viewModel.CancelNonBlockingTasks();
                 return;
             }
             eventArgs.Cancel = true;

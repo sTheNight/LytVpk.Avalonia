@@ -72,8 +72,7 @@
             <StackPanel Classes="page">
                 <controls:PageHeader Title="{Binding PageTitle}">
                     <StackPanel Classes="actions">
-                        <Button Command="{Binding ToggleWatchCommand}"
-                                IsEnabled="{Binding !Workspace.IsWorkshopBusy}">
+                        <Button Command="{Binding ToggleWatchCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <LucideIcon Kind="Bookmark" />
                                 <TextBlock Text="{Binding WatchToggle}" />

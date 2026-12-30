@@ -21,6 +21,7 @@ internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : Observa
 
 internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : ObservableObject {
     private const int PageSize = 50;
+    private const string QueryKey = "workshop-query";
     private const string WatchListHint = "在物品详情页点击「稍后再看」，就能在这里找到它。";
     private static readonly IReadOnlyList<SelectOption> SortList = [
         new("热门趋势", "trend"),
@@ -34,6 +35,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         new("合集", "1")
     ];
     private int _page = 1;
+    private long _queryGeneration;
     private bool _hasRequestedResults;
     private bool _updatingCategory;
     private (string Query, string Sort, string Type, string? Tag) _search;
@@ -94,8 +96,9 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private string Line => workspace.State.Settings.ApiLine;
     private string CurrentQuery => Query?.Trim() ?? "";
 
-    internal Task EnsureInitialResultsAsync() => _hasRequestedResults || IsWatchList || HasDetail || workspace.IsWorkshopBusy
-        ? Task.CompletedTask : SearchResultsAsync();
+    internal Task EnsureInitialResultsAsync() =>
+        _hasRequestedResults || IsWatchList || HasDetail || workspace.Tasks.IsKeyActive(QueryKey)
+            ? Task.CompletedTask : SearchResultsAsync();
 
     [RelayCommand]
     private async Task DirectAsync() {
@@ -148,23 +151,30 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         SelectedType?.Value ?? TypeList[0].Value,
         SelectedTag));
 
-    private Task LoadPageAsync(int page, (string Query, string Sort, string Type, string? Tag)? request = null) =>
-        workspace.RunAsync(TaskScope.Workshop, "正在读取创意工坊…", async token => {
-            _hasRequestedResults = true;
-            var search = request ?? _search;
-            var result = await WorkshopService.SearchAsync(Line, page, search.Query, search.Sort, search.Type, search.Tag, token);
-            token.ThrowIfCancellationRequested();
-            _search = search;
-            IsWatchList = false;
-            _page = page;
-            SetList(result.Items, "试试其他关键词或放宽筛选条件。");
-            var totalPages = Math.Max(1, (result.Total + (long)PageSize - 1) / PageSize);
-            PageLabel = $"第 {page} 页 / 共 {totalPages} 页";
-            CanPrevious = page > 1;
-            CanNext = page < totalPages;
-            if (!token.IsCancellationRequested)
+    private Task LoadPageAsync(int page, (string Query, string Sort, string Type, string? Tag)? request = null) {
+        var generation = Interlocked.Increment(ref _queryGeneration);
+        _hasRequestedResults = true;
+        return workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.Workshop, "正在读取创意工坊…", Key: QueryKey,
+                Conflict: TaskConflictPolicy.ReplacePrevious, BlocksExit: false),
+            async token => {
+                var search = request ?? _search;
+                var result = await WorkshopService.SearchAsync(Line, page, search.Query, search.Sort, search.Type, search.Tag, token);
+                token.ThrowIfCancellationRequested();
+                if (generation != Volatile.Read(ref _queryGeneration))
+                    return;
+
+                _search = search;
+                IsWatchList = false;
+                _page = page;
+                SetList(result.Items, "试试其他关键词或放宽筛选条件。");
+                var totalPages = Math.Max(1, (result.Total + (long)PageSize - 1) / PageSize);
+                PageLabel = $"第 {page} 页 / 共 {totalPages} 页";
+                CanPrevious = page > 1;
+                CanNext = page < totalPages;
                 workspace.SetStatus($"工坊返回 {result.Total:N0} 个结果。");
-        }, replacePrevious: true);
+            });
+    }
 
     [RelayCommand] private Task PreviousAsync() => LoadPageAsync(_page - 1);
     [RelayCommand] private Task NextAsync() => LoadPageAsync(_page + 1);
@@ -178,6 +188,8 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             return;
         }
 
+        Interlocked.Increment(ref _queryGeneration);
+        workspace.Tasks.CancelByKey(QueryKey, supersede: true);
         IsWatchList = true;
         PageLabel = "";
         CanPrevious = CanNext = false;
@@ -215,34 +227,42 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     internal Task OpenIdAsync(string id) => OpenDetailAsync(new WorkshopItem { Id = id });
 
     [RelayCommand]
-    private Task OpenDetailAsync(WorkshopItem? item) => item is null ? Task.CompletedTask
-        : workspace.RunAsync(TaskScope.Workshop, "正在读取工坊详情…", async token => {
-            if (WorkshopService.TryParseId(item.Id) != item.Id)
-                throw new InvalidDataException("工坊物品 ID 无效。");
-            IsLoadingDetail = true;
-            ShowDetail(item);
-            try {
-                var detail = await WorkshopService.DetailAsync(Line, item.Id, token);
-                if (token.IsCancellationRequested || Detail?.Id != item.Id)
-                    return;
+    private Task OpenDetailAsync(WorkshopItem? item) {
+        if (item is null)
+            return Task.CompletedTask;
 
-                var merged = detail with {
-                    Creator = string.IsNullOrWhiteSpace(detail.Creator) ? item.Creator : detail.Creator,
-                    Subscriptions = detail.Subscriptions ?? item.Subscriptions,
-                    Views = detail.Views ?? item.Views,
-                    FileType = item.FileType == 2 ? item.FileType : detail.FileType,
-                    Tags = detail.Tags is { Length: > 0 } ? detail.Tags : item.Tags,
-                    DetailDescription = detail.Description ?? item.Description,
-                    Title = string.IsNullOrWhiteSpace(detail.Title) ? item.Title : detail.Title,
-                    PreviewUrl = string.IsNullOrWhiteSpace(detail.PreviewUrl) ? item.PreviewUrl : detail.PreviewUrl
-                };
-                ShowDetail(merged);
-                workspace.SetStatus($"已加载 {merged.Label}");
-            } finally {
-                if (Detail?.Id == item.Id)
-                    IsLoadingDetail = false;
-            }
-        }, replacePrevious: true);
+        var generation = Interlocked.Increment(ref _queryGeneration);
+        return workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.Workshop, "正在读取工坊详情…", Key: QueryKey,
+                Conflict: TaskConflictPolicy.ReplacePrevious, BlocksExit: false),
+            async token => {
+                if (WorkshopService.TryParseId(item.Id) != item.Id)
+                    throw new InvalidDataException("工坊物品 ID 无效。");
+                IsLoadingDetail = true;
+                ShowDetail(item);
+                try {
+                    var detail = await WorkshopService.DetailAsync(Line, item.Id, token);
+                    if (token.IsCancellationRequested || generation != Volatile.Read(ref _queryGeneration) || Detail?.Id != item.Id)
+                        return;
+
+                    var merged = detail with {
+                        Creator = string.IsNullOrWhiteSpace(detail.Creator) ? item.Creator : detail.Creator,
+                        Subscriptions = detail.Subscriptions ?? item.Subscriptions,
+                        Views = detail.Views ?? item.Views,
+                        FileType = item.FileType == 2 ? item.FileType : detail.FileType,
+                        Tags = detail.Tags is { Length: > 0 } ? detail.Tags : item.Tags,
+                        DetailDescription = detail.Description ?? item.Description,
+                        Title = string.IsNullOrWhiteSpace(detail.Title) ? item.Title : detail.Title,
+                        PreviewUrl = string.IsNullOrWhiteSpace(detail.PreviewUrl) ? item.PreviewUrl : detail.PreviewUrl
+                    };
+                    ShowDetail(merged);
+                    workspace.SetStatus($"已加载 {merged.Label}");
+                } finally {
+                    if (generation == Volatile.Read(ref _queryGeneration) && Detail?.Id == item.Id)
+                        IsLoadingDetail = false;
+                }
+            });
+    }
 
     private void ShowDetail(WorkshopItem item) {
         var previous = Detail;
@@ -287,7 +307,10 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
 
     [RelayCommand]
     private Task BackAsync() {
+        Interlocked.Increment(ref _queryGeneration);
+        workspace.Tasks.CancelByKey(QueryKey, supersede: true);
         Detail = null;
+        IsLoadingDetail = false;
         HasCreator = false;
         _authorRequest?.Cancel();
         _previewRequest?.Cancel();
@@ -322,7 +345,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
 
     [RelayCommand]
     private Task SaveWatchAsync() => Detail is not { } item ? Task.CompletedTask
-        : workspace.RunAsync("正在保存…", _ => {
+        : workspace.RunActionAsync(() => {
             var list = workspace.State.WatchLater.ToList();
             var removed = list.RemoveAll(other => other.Id == item.Id);
             if (removed == 0)
@@ -365,7 +388,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
         ? CopyAsync(WorkshopService.BrowserUrl(item.Id), "Steam 链接", item.Label) : Task.CompletedTask;
 
     private Task CopyAsync(string text, string label, string itemLabel) =>
-        workspace.RunAsync($"正在复制 {label}…", async _ => {
+        workspace.RunActionAsync(async () => {
             await workspace.Desktop.WriteClipboardAsync(text);
             var title = $"已复制 {label}";
             workspace.SetStatus(title + "。");

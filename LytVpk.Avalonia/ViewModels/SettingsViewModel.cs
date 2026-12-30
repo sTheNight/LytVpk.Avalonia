@@ -280,19 +280,27 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         IsProbingIps = true;
         IpOptimizeStatus = "测速中…";
         try {
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-            var results = await WorkshopService.ProbeCdnIpsAsync(_workspace.State.Settings, cts.Token);
-            var best = results.Where(r => r.Ok).OrderBy(r => r.ElapsedMs).FirstOrDefault();
-            var okCount = results.Count(r => r.Ok);
-            if (best is not null) {
-                IpOptimizeStatus = $"{best.Option.Ip} · {best.ElapsedMs}ms（{okCount}/{results.Count}）";
-                _workspace.SetStatus($"Steam CDN IP 优选完成：{best.Option.Ip} ({best.ElapsedMs}ms)。");
-            } else {
-                IpOptimizeStatus = "无可用节点";
-                _workspace.SetStatus("Steam CDN IP 优选失败：无可用节点。");
-            }
-        } catch (Exception exception) {
-            IpOptimizeStatus = $"测速失败：{exception.Message}";
+            var status = await _workspace.RunTaskAsync(
+                new TaskOptions(TaskKind.Network, "正在测速优选 Steam CDN 节点…", Key: "network-cdn-probe",
+                    Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: false, ErrorNotificationTitle: "CDN 测速失败"),
+                async token => {
+                    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    timeout.CancelAfter(TimeSpan.FromSeconds(15));
+                    var results = await WorkshopService.ProbeCdnIpsAsync(_workspace.State.Settings, timeout.Token);
+                    var best = results.Where(r => r.Ok).OrderBy(r => r.ElapsedMs).FirstOrDefault();
+                    var okCount = results.Count(r => r.Ok);
+                    if (best is not null) {
+                        IpOptimizeStatus = $"{best.Option.Ip} · {best.ElapsedMs}ms（{okCount}/{results.Count}）";
+                        _workspace.SetStatus($"Steam CDN IP 优选完成：{best.Option.Ip} ({best.ElapsedMs}ms)。");
+                    } else {
+                        IpOptimizeStatus = "无可用节点";
+                        _workspace.SetStatus("Steam CDN IP 优选失败：无可用节点。");
+                    }
+                });
+            if (status == TaskRunStatus.Cancelled)
+                RefreshIpOptimizeStatus();
+            else if (status == TaskRunStatus.Failed)
+                IpOptimizeStatus = "测速失败";
         } finally {
             IsProbingIps = false;
         }
@@ -304,8 +312,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             return;
 
         if (TrySave(settings with { WorkshopMetaEnabled = value }) && _workspace.Addons is not null)
-            _ = _workspace.RunAsync(TaskScope.ModLibrary, "设置已保存，正在刷新 Mod 列表…", _workspace.Mods.ScanAsync,
-                "设置已保存，但 Mod 列表刷新失败");
+            _ = _workspace.Mods.RequestRescanAsync("设置已保存，正在刷新 Mod 列表…", "设置已保存，但 Mod 列表刷新失败");
     }
 
     partial void OnPreferPermanentDeleteChanged(bool value) {
@@ -323,19 +330,17 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) {
             // Restore the controls after the two-way binding finishes writing the rejected value.
             Dispatcher.UIThread.Post(Reload);
-            if (!_workspace.Busy)
-                _workspace.SetStatus("设置保存失败，已保留原值。");
+            _workspace.SetStatus("设置保存失败，已保留原值。");
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Error, "设置保存失败", exception.Message);
             return false;
         }
 
-        if (!_workspace.Busy)
-            _workspace.SetStatus("已保存设置。");
+        _workspace.SetStatus("已保存设置。");
         return true;
     }
 
     [RelayCommand]
-    private Task PickSnapshotAsync() => _workspace.RunAsync("正在选择快照目录…", async _ => {
+    private Task PickSnapshotAsync() => _workspace.RunActionAsync(async () => {
         if (await _workspace.Desktop.FolderAsync("选择快照的保存目录") is { } path) {
             _workspace.State.SaveSettings(_workspace.State.Settings with { SnapshotDirectory = path });
             SnapshotFolder = _workspace.State.SnapshotDirectory;
@@ -345,7 +350,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     });
 
     [RelayCommand]
-    private Task ResetSnapshotAsync() => _workspace.RunAsync("正在恢复默认快照目录…", _ => {
+    private Task ResetSnapshotAsync() => _workspace.RunActionAsync(() => {
         _workspace.State.SaveSettings(_workspace.State.Settings with { SnapshotDirectory = null });
         SnapshotFolder = _workspace.State.SnapshotDirectory;
         _workspace.SetStatus("已恢复默认快照目录。");

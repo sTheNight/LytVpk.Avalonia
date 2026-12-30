@@ -126,29 +126,43 @@ internal sealed partial class ConflictResultsViewModel : ObservableObject, IDisp
         if (targets.Length == 0)
             return;
 
-        var root = _workspace.RequireAddons();
         var changed = new List<(ConflictModEntry Entry, string NewPath)>();
         var errors = new List<string>();
 
-        await Task.Run(() => {
-            foreach (var entry in targets) {
+        var status = await _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.ModLibrary, "正在禁用所选模组…", Key: WorkspaceViewModel.ModLibraryKey,
+                Conflict: TaskConflictPolicy.Queue, BlocksExit: true, ErrorNotificationTitle: "禁用模组失败"),
+            async token => {
+                var root = _workspace.RequireAddons();
                 try {
-                    var newPath = ModLibrary.ChangeState(root, entry.Item, ModLocation.Disabled);
-                    changed.Add((entry, newPath));
-                } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) {
-                    errors.Add($"{entry.Item.Name} · {exception.Message}");
+                    await Task.Run(() => {
+                        foreach (var entry in targets) {
+                            token.ThrowIfCancellationRequested();
+                            try {
+                                var newPath = ModLibrary.ChangeState(root, entry.Item, ModLocation.Disabled);
+                                changed.Add((entry, newPath));
+                            } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) {
+                                errors.Add($"{entry.Item.Name} · {exception.Message}");
+                            }
+                        }
+                    }, token);
+                } finally {
+                    await _workspace.Mods.ScanCoreAsync(CancellationToken.None);
                 }
-            }
-        });
+            });
 
-        await _workspace.Mods.ScanAsync(CancellationToken.None);
-        foreach (var (entry, newPath) in changed) {
-            var updated = _workspace.Mods.Items.FirstOrDefault(mod => Files.PathComparer.Equals(mod.Path, newPath))
-                ?? entry.Item with { Path = newPath, Location = ModLocation.Disabled };
-            entry.Item = updated;
-            entry.IsSelected = false;
+        if (changed.Count > 0) {
+            foreach (var (entry, newPath) in changed) {
+                var updated = _workspace.Mods.Items.FirstOrDefault(mod => Files.PathComparer.Equals(mod.Path, newPath))
+                    ?? entry.Item with { Path = newPath, Location = ModLocation.Disabled };
+                entry.Item = updated;
+                entry.IsSelected = false;
+            }
+            RefreshSelection();
         }
-        RefreshSelection();
+
+        if (status != TaskRunStatus.Completed)
+            return;
 
         if (errors.Count > 0) {
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning,

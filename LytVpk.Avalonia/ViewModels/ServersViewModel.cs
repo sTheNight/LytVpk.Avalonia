@@ -17,6 +17,9 @@ internal sealed record ServerRow(SavedServer Server, ServerOnline? Info = null, 
 }
 
 internal sealed partial class ServersViewModel : ObservableObject {
+    private const string RefreshKey = "servers-refresh";
+    private const string PlayersKey = "servers-players";
+
     private readonly WorkspaceViewModel _workspace;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty))]
     public partial IReadOnlyList<ServerRow> Servers { get; private set; } = [];
@@ -46,7 +49,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
     }
 
     internal Task AddProtocolAsync(string name, string address) =>
-        _workspace.RunAsync("正在读取服务器链接…", async _ => {
+        _workspace.RunActionAsync(async () => {
             var canonical = ServerAddress.Parse(address).Value;
             if ((_workspace.State.ServerData.Servers ?? []).Any(item => SameAddress(item.Address, canonical))) {
                 _workspace.SetStatus("该服务器已收藏。");
@@ -59,7 +62,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
     [RelayCommand] private Task AddAsync() => EditAsync(null);
     [RelayCommand] private Task EditSelectedAsync() => Selected is { } row ? EditAsync(row.Server) : Task.CompletedTask;
 
-    private Task EditAsync(SavedServer? item) => _workspace.RunAsync("正在编辑收藏…", async _ => {
+    private Task EditAsync(SavedServer? item) => _workspace.RunActionAsync(async () => {
         if (await _workspace.Desktop.EditServerAsync(item, direct: false) is { } result)
             Save(result, item);
         else
@@ -81,7 +84,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
 
     [RelayCommand]
     private Task RemoveAsync() => Selected is not { } row ? Task.CompletedTask
-        : _workspace.RunAsync("正在移除收藏…", async _ => {
+        : _workspace.RunActionAsync(async () => {
             if (!await _workspace.Desktop.ConfirmAsync("移除服务器", $"从收藏中移除「{row.Name}」？", "移除")) {
                 _workspace.SetStatus("已取消移除。");
                 return;
@@ -93,36 +96,50 @@ internal sealed partial class ServersViewModel : ObservableObject {
         });
 
     [RelayCommand]
-    private Task RefreshAsync() => _workspace.RunAsync(TaskScope.Servers, "正在查询服务器…", async token => {
-        var servers = Servers.ToArray();
-        using var limit = new SemaphoreSlim(6);
-        var refreshed = await Task.WhenAll(servers.Select(async row => {
-            await limit.WaitAsync(token);
-            try {
-                var info = await SourceServer.InfoAsync(ServerAddress.Parse(row.Address), token);
-                return row with { Info = info, Error = null };
-            } catch (Exception exception) when (exception is SocketException or TimeoutException or IOException or
-                                                 InvalidDataException or FormatException) {
-                return row with { Info = null, Error = exception.Message };
-            } finally { limit.Release(); }
-        }));
-        var oldSelection = Selected?.Address;
-        Servers = refreshed;
-        Selected = Servers.FirstOrDefault(row => row.Address == oldSelection);
-        _workspace.SetStatus($"查询完成 · {refreshed.Count(row => row.Info is not null)} / {refreshed.Length} 台服务器响应。");
-    });
+    private Task RefreshAsync() => _workspace.RunTaskAsync(
+        new TaskOptions(TaskKind.Servers, "正在查询服务器…", Key: RefreshKey,
+            Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: false),
+        async token => {
+            var servers = Servers.ToArray();
+            using var limit = new SemaphoreSlim(6);
+            var refreshed = await Task.WhenAll(servers.Select(async row => {
+                await limit.WaitAsync(token);
+                try {
+                    var info = await SourceServer.InfoAsync(ServerAddress.Parse(row.Address), token);
+                    return row with { Info = info, Error = null };
+                } catch (Exception exception) when (exception is SocketException or TimeoutException or IOException or
+                                                     InvalidDataException or FormatException) {
+                    return row with { Info = null, Error = exception.Message };
+                } finally { limit.Release(); }
+            }));
+            token.ThrowIfCancellationRequested();
+            var oldSelection = Selected?.Address;
+            Servers = refreshed;
+            Selected = Servers.FirstOrDefault(row => row.Address == oldSelection);
+            _workspace.SetStatus($"查询完成 · {refreshed.Count(row => row.Info is not null)} / {refreshed.Length} 台服务器响应。");
+        });
 
     [RelayCommand]
-    private Task PlayersAsync() => Selected is not { } row ? Task.CompletedTask
-        : _workspace.RunAsync(TaskScope.Servers, "正在查询玩家…", async token => {
-            var address = ServerAddress.Parse(row.Address);
-            var info = await SourceServer.InfoAsync(address, token);
-            var players = await SourceServer.PlayersAsync(address, token);
-            var summary = $"{info.Name}\n{info.Map} · {info.Mode} · {info.PlayerCount}\n\n" +
-                (players.Length == 0 ? "服务器未返回玩家。" : string.Join('\n', players.Select(player => $"{player.Name}  ·  {player.Summary}")));
-            _workspace.SetStatus($"已读取 {players.Length} 位玩家。");
+    private async Task PlayersAsync() {
+        if (Selected is not { } row)
+            return;
+
+        string? summary = null;
+        var status = await _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.Servers, "正在查询玩家…", Key: PlayersKey,
+                Conflict: TaskConflictPolicy.ReplacePrevious, BlocksExit: false),
+            async token => {
+                var address = ServerAddress.Parse(row.Address);
+                var info = await SourceServer.InfoAsync(address, token);
+                var players = await SourceServer.PlayersAsync(address, token);
+                summary = $"{info.Name}\n{info.Map} · {info.Mode} · {info.PlayerCount}\n\n" +
+                    (players.Length == 0 ? "服务器未返回玩家。" : string.Join('\n', players.Select(player => $"{player.Name}  ·  {player.Summary}")));
+                _workspace.SetStatus($"已读取 {players.Length} 位玩家。");
+            });
+
+        if (status == TaskRunStatus.Completed && summary is not null)
             await _workspace.Desktop.ShowAsync("服务器详情", summary);
-        });
+    }
 
     [RelayCommand]
     private Task ConnectAsync() => Selected is { } row ? ConnectToAsync(row.Name, row.Address) : Task.CompletedTask;
@@ -132,14 +149,14 @@ internal sealed partial class ServersViewModel : ObservableObject {
         ? ConnectToAsync(item.Name, item.Address) : Task.CompletedTask;
 
     [RelayCommand]
-    private Task DirectAsync() => _workspace.RunAsync("正在准备直连…", async _ => {
+    private Task DirectAsync() => _workspace.RunActionAsync(async () => {
         if (await _workspace.Desktop.EditServerAsync(null, direct: true) is { } target)
             await ConnectAsync(target.Name, target.Address);
         else
             _workspace.SetStatus("已取消连接。");
     });
 
-    private Task ConnectToAsync(string name, string address) => _workspace.RunAsync("正在连接…", _ => ConnectAsync(name, address));
+    private Task ConnectToAsync(string name, string address) => _workspace.RunActionAsync(() => ConnectAsync(name, address));
 
     private async Task ConnectAsync(string name, string address) {
         var normalized = ServerAddress.Parse(address).Value;
@@ -154,7 +171,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
     }
 
     [RelayCommand]
-    private Task ExportAsync() => _workspace.RunAsync("正在导出收藏…", async _ => {
+    private Task ExportAsync() => _workspace.RunActionAsync(async () => {
         var list = _workspace.State.ServerData.Servers ?? [];
         if (await _workspace.Desktop.SaveAsync("导出服务器收藏", "LytVPK-servers.json", "json") is { } file) {
             Files.AtomicWrite(file, path => File.WriteAllText(path, JsonSerializer.Serialize(list, StateStore.Json)), overwrite: true);
@@ -164,7 +181,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
     });
 
     [RelayCommand]
-    private Task CopyAsync() => _workspace.RunAsync("正在复制收藏…", async _ => {
+    private Task CopyAsync() => _workspace.RunActionAsync(async () => {
         var servers = _workspace.State.ServerData.Servers ?? [];
         await _workspace.Desktop.WriteClipboardAsync(JsonSerializer.Serialize(servers, StateStore.Json));
         _workspace.SetStatus("已复制服务器收藏。");
@@ -172,16 +189,16 @@ internal sealed partial class ServersViewModel : ObservableObject {
     }, errorNotificationTitle: "复制服务器收藏失败");
 
     [RelayCommand]
-    private Task ImportAsync() => _workspace.RunAsync("正在导入服务器…", async token => {
+    private Task ImportAsync() => _workspace.RunActionAsync(async () => {
         var files = await _workspace.Desktop.OpenAsync("导入服务器收藏", ["*.json"]);
         if (files is [var file])
-            ImportJson(await File.ReadAllTextAsync(file, token));
+            ImportJson(await File.ReadAllTextAsync(file));
         else
             _workspace.SetStatus("已取消导入。");
     });
 
     [RelayCommand]
-    private Task PasteAsync() => _workspace.RunAsync("正在导入服务器…", async _ => {
+    private Task PasteAsync() => _workspace.RunActionAsync(async () => {
         var json = await _workspace.Desktop.ReadClipboardAsync();
         if (string.IsNullOrWhiteSpace(json))
             throw new InvalidDataException("剪贴板中没有服务器 JSON。");

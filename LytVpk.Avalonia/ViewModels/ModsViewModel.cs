@@ -9,6 +9,8 @@ internal sealed partial class ModsViewModel : ObservableObject {
     private readonly WorkspaceViewModel _workspace;
     private string? _folder;
     private ModItem[] _items = [];
+    private bool _scanQueued;
+    private Task<TaskRunStatus>? _pendingScan;
     private static readonly string[] Patterns = ["*.vpk", "*.zip", "*.rar", "*.7z"];
 
     internal IReadOnlyList<ModItem> Items => _items;
@@ -60,7 +62,36 @@ internal sealed partial class ModsViewModel : ObservableObject {
         Recent = (_workspace.State.Settings.SavedDirectories ?? []).Where(entry => Directory.Exists(entry.Path)).ToArray();
     }
 
-    internal async Task ScanAsync(CancellationToken token) {
+    internal Task<TaskRunStatus> RequestRescanAsync(string message = "正在扫描 Mod…", string? errorNotificationTitle = null) {
+        if (_scanQueued && _pendingScan is { } queued)
+            return queued;
+
+        _scanQueued = true;
+        Task<TaskRunStatus>? task = null;
+        task = _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.ModLibrary, message, Key: WorkspaceViewModel.ModLibraryKey,
+                Conflict: TaskConflictPolicy.Queue, BlocksExit: false, ErrorNotificationTitle: errorNotificationTitle),
+            async token => {
+                _scanQueued = false;
+                await ScanCoreAsync(token);
+            });
+        _pendingScan = task;
+        _ = ClearPendingScanAsync(task);
+        return task;
+    }
+
+    private async Task ClearPendingScanAsync(Task<TaskRunStatus> task) {
+        try {
+            await task;
+        } finally {
+            if (ReferenceEquals(_pendingScan, task)) {
+                _pendingScan = null;
+                _scanQueued = false;
+            }
+        }
+    }
+
+    internal async Task ScanCoreAsync(CancellationToken token) {
         var path = _workspace.Addons;
         var same = Files.PathComparer.Equals(path, _folder);
         if (!same) {
@@ -86,8 +117,14 @@ internal sealed partial class ModsViewModel : ObservableObject {
         if (value is null)
             return;
         RecentChoice = null;
-        _ = _workspace.RunAsync(TaskScope.ModLibrary, "正在切换目录…", token => _workspace.SetAddonsAsync(value.Path, token));
+        _ = SwitchFolderAsync(value.Path);
     }
+
+    private Task SwitchFolderAsync(string path) =>
+        _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.ModLibrary, "正在切换目录…", Key: WorkspaceViewModel.ModLibraryKey,
+                Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: false),
+            token => _workspace.SetAddonsAsync(path, token));
 
     partial void OnSearchChanged(string? value) => Filter();
     partial void OnLocationIndexChanged(int value) => Filter();
@@ -149,63 +186,95 @@ internal sealed partial class ModsViewModel : ObservableObject {
     }
 
     [RelayCommand]
-    private Task PickFolderAsync() => _workspace.RunAsync(TaskScope.ModLibrary, "正在选择游戏目录…", async token => {
-        if (await _workspace.Desktop.FolderAsync("选择 Left 4 Dead 2 安装目录或 addons 文件夹") is { } path)
-            await _workspace.SetAddonsAsync(path, token);
+    private async Task PickFolderAsync() {
+        string? path = null;
+        await _workspace.RunActionAsync(async () => {
+            path = await _workspace.Desktop.FolderAsync("选择 Left 4 Dead 2 安装目录或 addons 文件夹");
+        });
+        if (path is not null)
+            await SwitchFolderAsync(path);
         else
             _workspace.SetStatus("已取消选择目录。");
-    });
+    }
 
     [RelayCommand]
-    private Task DetectAsync() => _workspace.RunAsync(TaskScope.ModLibrary, "正在查找 Steam 游戏目录…", async token => {
-        var path = await Task.Run(ModLibrary.DetectSteamFolder, token)
-            ?? throw new DirectoryNotFoundException("Steam 库中未找到 Left 4 Dead 2，请手动选择目录。");
-        await _workspace.SetAddonsAsync(path, token);
-    });
+    private Task DetectAsync() => _workspace.RunTaskAsync(
+        new TaskOptions(TaskKind.ModLibrary, "正在查找 Steam 游戏目录…", Key: WorkspaceViewModel.ModLibraryKey,
+            Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: false),
+        async token => {
+            var path = await Task.Run(ModLibrary.DetectSteamFolder, token)
+                ?? throw new DirectoryNotFoundException("Steam 库中未找到 Left 4 Dead 2，请手动选择目录。");
+            await _workspace.SetAddonsAsync(path, token);
+        });
 
     [RelayCommand]
-    private Task RefreshAsync() => _workspace.RunAsync(TaskScope.ModLibrary, "正在扫描 Mod…", ScanAsync);
+    private Task RefreshAsync() => RequestRescanAsync("正在扫描 Mod…");
 
     [RelayCommand]
-    private Task ImportAsync() => _workspace.RunAsync(TaskScope.ModLibrary, "正在选择文件…", async token => {
-        var files = await _workspace.Desktop.OpenAsync("导入 VPK 或压缩包", Patterns, multiple: true);
+    private async Task ImportAsync() {
+        string[] files = [];
+        await _workspace.RunActionAsync(async () => {
+            files = await _workspace.Desktop.OpenAsync("导入 VPK 或压缩包", Patterns, multiple: true);
+        });
         if (files.Length > 0)
-            await ImportPathsAsync(files, token);
+            await ImportPathsAsync(files);
         else
             _workspace.SetStatus("已取消导入。");
-    });
+    }
 
     internal bool CanDrop => HasFolder && !_workspace.IsModLibraryBusy;
     internal bool CanOpenContextMenu => !_workspace.IsModLibraryBusy;
-    internal Task DropAsync(string[] paths) =>
-        _workspace.RunAsync(TaskScope.ModLibrary, "正在导入 Mod…", async token => {
-            if (paths.Any(Directory.Exists)) {
-                var root = _workspace.RequireAddons();
-                var (expanded, scanErrors) = await Task.Run(() => ModLibrary.ExpandImportPaths(root, paths, token), token);
-                if (expanded.Length == 0) {
-                    await ShowResultAsync(new(0, scanErrors), "导入");
-                    return;
-                }
 
-                var vpkCount = expanded.Count(path => path.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase));
-                var archiveCount = expanded.Length - vpkCount;
-                var summary = vpkCount > 0 && archiveCount > 0
-                    ? $"检测到 {vpkCount} 个 VPK 和 {archiveCount} 个压缩包"
-                    : vpkCount > 0 ? $"检测到 {vpkCount} 个 VPK 文件" : $"检测到 {archiveCount} 个压缩包";
-                if (!await _workspace.Desktop.ConfirmAsync("批量导入文件夹", $"{summary}，是否导入到当前 addons 目录？", "导入")) {
-                    _workspace.SetStatus("已取消导入。");
-                    return;
-                }
+    internal async Task DropAsync(string[] paths) {
+        if (paths.Any(Directory.Exists)) {
+            string[]? expanded = null;
+            List<string>? scanErrors = null;
+            var expandStatus = await _workspace.RunTaskAsync(
+                new TaskOptions(TaskKind.ModLibrary, "正在扫描拖入的文件夹…", Key: WorkspaceViewModel.ModLibraryKey,
+                    Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: false),
+                async token => {
+                    var root = _workspace.RequireAddons();
+                    var result = await Task.Run(() => ModLibrary.ExpandImportPaths(root, paths, token), token);
+                    expanded = result.Files;
+                    scanErrors = result.Errors;
+                });
+            if (expandStatus != TaskRunStatus.Completed || expanded is null)
+                return;
+
+            if (expanded.Length == 0) {
+                await ShowResultAsync(new(0, scanErrors ?? []), "导入");
+                return;
             }
 
-            await ImportPathsAsync(paths, token);
-        });
+            var vpkCount = expanded.Count(path => path.EndsWith(".vpk", StringComparison.OrdinalIgnoreCase));
+            var archiveCount = expanded.Length - vpkCount;
+            var summary = vpkCount > 0 && archiveCount > 0
+                ? $"检测到 {vpkCount} 个 VPK 和 {archiveCount} 个压缩包"
+                : vpkCount > 0 ? $"检测到 {vpkCount} 个 VPK 文件" : $"检测到 {archiveCount} 个压缩包";
+            if (!await _workspace.Desktop.ConfirmAsync("批量导入文件夹", $"{summary}，是否导入到当前 addons 目录？", "导入")) {
+                _workspace.SetStatus("已取消导入。");
+                return;
+            }
+        }
 
-    private async Task ImportPathsAsync(string[] paths, CancellationToken token) {
-        var root = _workspace.RequireAddons();
-        BatchResult result;
-        try { result = await Task.Run(() => ModLibrary.Import(root, paths, token), token); } finally { await ScanAsync(CancellationToken.None); }
-        await ShowResultAsync(result, "导入");
+        await ImportPathsAsync(paths);
+    }
+
+    private async Task ImportPathsAsync(string[] paths) {
+        BatchResult? result = null;
+        var status = await _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.ModLibrary, "正在导入 Mod…", Key: WorkspaceViewModel.ModLibraryKey,
+                Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: true),
+            async token => {
+                var root = _workspace.RequireAddons();
+                try {
+                    result = await Task.Run(() => ModLibrary.Import(root, paths, token), token);
+                } finally {
+                    await ScanCoreAsync(CancellationToken.None);
+                }
+            });
+        if (status == TaskRunStatus.Completed && result is not null)
+            await ShowResultAsync(result, "导入");
     }
 
     [RelayCommand]
@@ -222,24 +291,34 @@ internal sealed partial class ModsViewModel : ObservableObject {
         return MutateAsync(selected, action, item => ModLibrary.ChangeState(_workspace.RequireAddons(), item, target), notifyOnSuccess);
     }
 
-    private Task MutateAsync(ModItem[] selection, string action, Action<ModItem> modify, bool notifyOnSuccess = true) =>
-        _workspace.RunAsync(TaskScope.ModLibrary, $"正在{action} Mod…", async token => {
-            var errors = new List<string>();
-            var changed = 0;
-            try {
-                await Task.Run(() => {
-                    foreach (var item in selection) {
-                        token.ThrowIfCancellationRequested();
-                        try { modify(item); changed++; } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) {
-                            errors.Add($"{item.Name} · {exception.Message}");
+    private async Task MutateAsync(ModItem[] selection, string action, Action<ModItem> modify, bool notifyOnSuccess = true) {
+        BatchResult? result = null;
+        var status = await _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.ModLibrary, $"正在{action} Mod…", Key: WorkspaceViewModel.ModLibraryKey,
+                Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: true),
+            async token => {
+                var errors = new List<string>();
+                var changed = 0;
+                try {
+                    await Task.Run(() => {
+                        foreach (var item in selection) {
+                            token.ThrowIfCancellationRequested();
+                            try {
+                                modify(item);
+                                changed++;
+                            } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) {
+                                errors.Add($"{item.Name} · {exception.Message}");
+                            }
                         }
-                    }
-                }, token);
-            } finally {
-                await ScanAsync(CancellationToken.None);
-            }
-            await ShowResultAsync(new(changed, errors), action, notifyOnSuccess);
-        });
+                    }, token);
+                } finally {
+                    await ScanCoreAsync(CancellationToken.None);
+                }
+                result = new(changed, errors);
+            });
+        if (status == TaskRunStatus.Completed && result is not null)
+            await ShowResultAsync(result, action, notifyOnSuccess);
+    }
 
     private async Task ShowResultAsync(BatchResult result, string action, bool notifyOnSuccess = true) {
         var summary = result.Summary(action);
@@ -259,16 +338,29 @@ internal sealed partial class ModsViewModel : ObservableObject {
         ? _workspace.OpenAsync(Path.GetDirectoryName(item.Path)!) : Task.CompletedTask;
 
     [RelayCommand]
-    private Task ExportAsync() {
+    private async Task ExportAsync() {
         var selected = Selection.ToArray();
-        return _workspace.RunAsync(TaskScope.ModLibrary, "正在导出…", async token => {
-            if (await _workspace.Desktop.SaveAsync("导出所选 Mod", "LytVPK-Mods.zip", "zip") is { } target) {
-                await Task.Run(() => ModLibrary.ExportZip(selected, target, token), token);
-                _workspace.SetStatus($"已导出到 {target}");
-                _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "Mod 已导出", Path.GetFileName(target));
-            } else
-                _workspace.SetStatus("已取消导出。");
+        if (selected.Length == 0)
+            return;
+
+        string? target = null;
+        await _workspace.RunActionAsync(async () => {
+            target = await _workspace.Desktop.SaveAsync("导出所选 Mod", "LytVPK-Mods.zip", "zip");
         }, errorNotificationTitle: "导出失败");
+
+        if (target is null) {
+            _workspace.SetStatus("已取消导出。");
+            return;
+        }
+
+        var status = await _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.ModLibrary, "正在导出…", Key: WorkspaceViewModel.ModLibraryKey,
+                Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: true, ErrorNotificationTitle: "导出失败"),
+            token => Task.Run(() => ModLibrary.ExportZip(selected, target, token), token));
+        if (status == TaskRunStatus.Completed) {
+            _workspace.SetStatus($"已导出到 {target}");
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "Mod 已导出", Path.GetFileName(target));
+        }
     }
 
     [RelayCommand]

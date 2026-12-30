@@ -203,9 +203,11 @@ internal sealed class Dialogs {
                 input.SelectAll();
         };
 
+        var previousTabNavigation = KeyboardNavigation.GetTabNavigation(_workspace);
         using var entranceCancellation = new CancellationTokenSource();
         try {
-            _workspace.IsEnabled = false;
+            _workspace.IsHitTestVisible = false;
+            KeyboardNavigation.SetTabNavigation(_workspace, KeyboardNavigationMode.None);
             _host.Content = card;
             _layer.IsVisible = true;
             var entrance = AnimateAsync(card, scale, opening: true, entranceCancellation.Token);
@@ -232,7 +234,8 @@ internal sealed class Dialogs {
             _host.Content = null;
             _host.IsHitTestVisible = true;
             _backdrop.Opacity = 0;
-            _workspace.IsEnabled = true;
+            KeyboardNavigation.SetTabNavigation(_workspace, previousTabNavigation);
+            _workspace.IsHitTestVisible = true;
             previousFocus?.Focus();
             _gate.Release();
         }

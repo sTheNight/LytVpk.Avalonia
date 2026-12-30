@@ -61,18 +61,23 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
     private Task EnableModAsync() => ChangeLocationAsync(ModLocation.Addons, "启用");
 
     private async Task ChangeLocationAsync(ModLocation target, string action) {
-        try {
-            var root = _workspace.RequireAddons();
-            var newPath = await Task.Run(() => ModLibrary.ChangeState(root, Item, target));
-            await _workspace.Mods.ScanAsync(CancellationToken.None);
-            var updated = _workspace.Mods.Items.FirstOrDefault(mod => Files.PathComparer.Equals(mod.Path, newPath))
-                ?? Item with { Path = newPath, Location = target };
+        ModItem? updated = null;
+        var status = await _workspace.RunTaskAsync(
+            new TaskOptions(TaskKind.ModLibrary, $"正在{action} Mod…", Key: WorkspaceViewModel.ModLibraryKey,
+                Conflict: TaskConflictPolicy.Queue, BlocksExit: true, ErrorNotificationTitle: $"{action}失败"),
+            async _ => {
+                var root = _workspace.RequireAddons();
+                var newPath = await Task.Run(() => ModLibrary.ChangeState(root, Item, target));
+                await _workspace.Mods.ScanCoreAsync(CancellationToken.None);
+                updated = _workspace.Mods.Items.FirstOrDefault(mod => Files.PathComparer.Equals(mod.Path, newPath))
+                    ?? Item with { Path = newPath, Location = target };
+            });
+
+        if (status == TaskRunStatus.Completed && updated is not null) {
             Item = updated;
             _onItemUpdated?.Invoke(updated);
             _workspace.SetStatus($"已{action} {updated.Title}。");
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, $"已{action} Mod", updated.Title);
-        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) {
-            _workspace.Desktop.ShowNotification(DesktopNotificationType.Error, $"{action}失败", exception.Message);
         }
     }
 
