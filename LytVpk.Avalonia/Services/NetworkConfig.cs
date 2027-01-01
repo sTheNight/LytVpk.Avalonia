@@ -244,7 +244,7 @@ internal static partial class NetworkConfig {
         string? proxyUrl, CancellationToken token) {
         using var client = CreateHttpClient(proxyMode, proxyUrl, preferredCdnIp: null, timeout: TimeSpan.FromSeconds(6));
         try {
-            var options = await client.GetFromJsonAsync<CdnIpOption[]>(IpPoolUrl(apiLine, customApiUrl), StateStore.Json, token)
+            var options = await client.GetFromJsonAsync(IpPoolUrl(apiLine, customApiUrl), AppJsonContext.Default.CdnIpOptionArray, token)
                 .ConfigureAwait(false);
             if (options is { Length: > 0 }) {
                 var valid = options

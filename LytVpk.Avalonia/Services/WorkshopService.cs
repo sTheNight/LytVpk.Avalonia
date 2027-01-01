@@ -68,8 +68,8 @@ internal sealed record TransferProgress(long Bytes, long? Total, string Title) {
 }
 
 internal static class WorkshopService {
-    private sealed record Envelope(WorkshopResponse? Response);
-    private sealed record WorkshopResponse([property: JsonPropertyName("publishedfiledetails")] WorkshopItem[]? Items, int Total);
+    internal sealed record Envelope(WorkshopResponse? Response);
+    internal sealed record WorkshopResponse([property: JsonPropertyName("publishedfiledetails")] WorkshopItem[]? Items, int Total);
     private const int GameId = 550;
     private const ulong SteamId64Base = 76561197960265728UL;
     private static HttpClient _client = NetworkConfig.CreateHttpClient(NetworkConfig.ProxySystem, null);
@@ -80,7 +80,7 @@ internal static class WorkshopService {
     private static long _networkGeneration;
     private static HttpClient Client => Volatile.Read(ref _client);
     private static readonly ConcurrentDictionary<string, string> CreatorNames = new(StringComparer.Ordinal);
-    private sealed record MiniProfileResponse([property: JsonPropertyName("persona_name")] string? PersonaName);
+    internal sealed record MiniProfileResponse([property: JsonPropertyName("persona_name")] string? PersonaName);
 
     public static void ConfigureNetwork(AppSettings settings) {
         var generation = Interlocked.Increment(ref _networkGeneration);
@@ -186,12 +186,12 @@ internal static class WorkshopService {
         if (!string.IsNullOrEmpty(tag))
             url += "&tags=" + Uri.EscapeDataString(tag);
 
-        var result = await Client.GetFromJsonAsync<Envelope>(url, StateStore.Json, token).ConfigureAwait(false);
+        var result = await Client.GetFromJsonAsync(url, AppJsonContext.Default.Envelope, token).ConfigureAwait(false);
         return new(result?.Response?.Items ?? [], result?.Response?.Total ?? 0);
     }
 
     public static async Task<WorkshopItem> DetailAsync(string line, string id, CancellationToken token) {
-        var result = await Client.GetFromJsonAsync<Envelope>($"{BaseUrl(line)}/detail?id={id}&with_previews=1", StateStore.Json, token)
+        var result = await Client.GetFromJsonAsync($"{BaseUrl(line)}/detail?id={id}&with_previews=1", AppJsonContext.Default.Envelope, token)
             .ConfigureAwait(false);
         return result?.Response?.Items?.FirstOrDefault(item => item.Id == id)
             ?? throw new InvalidDataException("找不到这个工坊物品。");
@@ -213,8 +213,8 @@ internal static class WorkshopService {
         request.CancelAfter(TimeSpan.FromSeconds(6));
         try {
             var accountId = id - SteamId64Base;
-            var profile = await Client.GetFromJsonAsync<MiniProfileResponse>(
-                $"https://steamcommunity.com/miniprofile/{accountId}/json", StateStore.Json, request.Token).ConfigureAwait(false);
+            var profile = await Client.GetFromJsonAsync(
+                $"https://steamcommunity.com/miniprofile/{accountId}/json", AppJsonContext.Default.MiniProfileResponse, request.Token).ConfigureAwait(false);
             var name = profile?.PersonaName?.Trim();
             if (string.IsNullOrEmpty(name))
                 return null;
@@ -255,10 +255,10 @@ internal static class WorkshopService {
             foreach (var batch in pending.Chunk(100)) {
                 foreach (var id in batch)
                     seen.Add(id);
-                using var response = await Client.PostAsJsonAsync($"{BaseUrl(line)}/parse", batch, StateStore.Json, token)
+                using var response = await Client.PostAsJsonAsync($"{BaseUrl(line)}/parse", batch, AppJsonContext.Default.StringArray, token)
                     .ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
-                var details = await response.Content.ReadFromJsonAsync<WorkshopItem[]>(StateStore.Json, token).ConfigureAwait(false) ?? [];
+                var details = await response.Content.ReadFromJsonAsync(AppJsonContext.Default.WorkshopItemArray, token).ConfigureAwait(false) ?? [];
                 foreach (var detail in details) {
                     if (!batch.Contains(detail.Id, StringComparer.Ordinal))
                         continue;
@@ -304,10 +304,10 @@ internal static class WorkshopService {
         var result = new Dictionary<string, WorkshopItem>(StringComparer.Ordinal);
         var validIds = ids.Select(TryParseId).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
         foreach (var batch in validIds.Chunk(100)) {
-            using var response = await Client.PostAsJsonAsync($"{BaseUrl(line)}/parse", batch, StateStore.Json, token)
+            using var response = await Client.PostAsJsonAsync($"{BaseUrl(line)}/parse", batch, AppJsonContext.Default.StringArray, token)
                 .ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            var details = await response.Content.ReadFromJsonAsync<WorkshopItem[]>(StateStore.Json, token).ConfigureAwait(false) ?? [];
+            var details = await response.Content.ReadFromJsonAsync(AppJsonContext.Default.WorkshopItemArray, token).ConfigureAwait(false) ?? [];
             foreach (var detail in details) {
                 if (!string.IsNullOrWhiteSpace(detail.Id))
                     result[detail.Id] = detail;

@@ -336,7 +336,9 @@ internal sealed partial class TranslationService {
         var endpoint = $"{baseUrl.TrimEnd('/')}/translate?api-version=3.0&to={Uri.EscapeDataString(MicrosoftTarget)}";
         var uri = new Uri(endpoint);
         var signaturePath = uri.Host + uri.PathAndQuery;
-        var payload = JsonSerializer.Serialize(texts.Select(t => new { text = t }));
+        var payload = JsonSerializer.Serialize(
+            texts.Select(t => new MicrosoftTranslateTextItem(t)).ToArray(),
+            AppJsonContext.Default.MicrosoftTranslateTextItemArray);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, uri) {
             Content = new StringContent(payload, Encoding.UTF8, "application/json")
@@ -512,20 +514,17 @@ internal sealed partial class TranslationService {
             throw new InvalidOperationException("请先在设置中填写自定义 AI API Key。");
 
         var endpoint = $"{baseUrl.TrimEnd('/')}/chat/completions";
-        var payload = JsonSerializer.Serialize(new {
-            model = modelId,
-            messages = new[] {
-                new {
-                    role = "system",
-                    content = "你是一位专业的翻译助手。请将以下文本翻译成简体中文，保留角色名、武器型号和技术标签。直接返回翻译结果，不要添加解释或额外内容。"
-                },
-                new {
-                    role = "user",
-                    content = "请翻译：" + text
-                }
-            },
-            temperature = 0.3
-        });
+        var payload = JsonSerializer.Serialize(
+            new OpenAiChatRequest(
+                modelId,
+                [
+                    new OpenAiChatMessage(
+                        "system",
+                        "你是一位专业的翻译助手。请将以下文本翻译成简体中文，保留角色名、武器型号和技术标签。直接返回翻译结果，不要添加解释或额外内容。"),
+                    new OpenAiChatMessage("user", "请翻译：" + text)
+                ],
+                0.3),
+            AppJsonContext.Default.OpenAiChatRequest);
 
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint) {
             Content = new StringContent(payload, Encoding.UTF8, "application/json")

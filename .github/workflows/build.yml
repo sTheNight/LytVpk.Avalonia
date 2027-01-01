@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Build (${{ matrix.rid }})
+    name: Build (${{ matrix.artifact }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -21,8 +21,20 @@ jobs:
         include:
           - rid: win-x64
             os: windows-latest
+            aot: false
+            artifact: win-x64
           - rid: linux-x64
             os: ubuntu-latest
+            aot: false
+            artifact: linux-x64
+          - rid: win-x64
+            os: windows-latest
+            aot: true
+            artifact: win-x64-aot
+          - rid: linux-x64
+            os: ubuntu-latest
+            aot: true
+            artifact: linux-x64-aot
 
     steps:
       - name: Checkout
@@ -33,7 +45,12 @@ jobs:
         with:
           dotnet-version: '11.0.x'
 
-      - name: Publish (${{ matrix.rid }})
+      - name: Install Linux NativeAOT dependencies
+        if: matrix.os == 'ubuntu-latest' && matrix.aot
+        run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev
+
+      - name: Publish (${{ matrix.artifact }})
+        if: ${{ !matrix.aot }}
         run: >
           dotnet publish LytVpk.Avalonia/LytVpk.Avalonia.csproj
           -c Release
@@ -43,17 +60,67 @@ jobs:
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:DebugType=none
           -p:DebugSymbols=false
-          -o publish/${{ matrix.rid }}
+          -o publish/${{ matrix.artifact }}
 
-      - name: Clean symbols (${{ matrix.rid }})
+      - name: Publish NativeAOT (${{ matrix.artifact }})
+        if: ${{ matrix.aot }}
+        run: >
+          dotnet publish LytVpk.Avalonia/LytVpk.Avalonia.csproj
+          -c Release
+          -r ${{ matrix.rid }}
+          -p:PublishAot=true
+          -p:StripSymbols=true
+          -p:DebugType=none
+          -p:DebugSymbols=false
+          -o publish/${{ matrix.artifact }}
+
+      - name: Clean symbols (${{ matrix.artifact }})
         shell: pwsh
-        run: Remove-Item publish/${{ matrix.rid }}/*.pdb -Force -ErrorAction SilentlyContinue
+        run: Remove-Item publish/${{ matrix.artifact }}/*.pdb, publish/${{ matrix.artifact }}/*.dbg -Force -ErrorAction SilentlyContinue
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LytVpk.Avalonia-${{ matrix.rid }}
-          path: publish/${{ matrix.rid }}/*
+          name: LytVpk.Avalonia-${{ matrix.artifact }}
+          path: publish/${{ matrix.artifact }}/*
+          if-no-files-found: error
+
+      - name: Package AppImage (${{ matrix.artifact }})
+        if: matrix.artifact == 'linux-x64-aot'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APPDIR="AppDir"
+          rm -rf "$APPDIR" appimage
+          mkdir -p "$APPDIR/usr/bin" appimage
+          cp -r publish/${{ matrix.artifact }}/* "$APPDIR/usr/bin/"
+          chmod +x "$APPDIR/usr/bin/LytVpk.Avalonia"
+          cp LytVpk.Avalonia/Assets/AppIcon.png "$APPDIR/lytvpk-avalonia.png"
+          cat > "$APPDIR/lytvpk-avalonia.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=LytVpk.Avalonia
+          Exec=LytVpk.Avalonia
+          Icon=lytvpk-avalonia
+          Categories=Game;Utility;
+          EOF
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          exec "$HERE/usr/bin/LytVpk.Avalonia" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+          curl -fsSL -o appimagetool.AppImage \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool.AppImage
+          ARCH=x86_64 ./appimagetool.AppImage --appimage-extract-and-run "$APPDIR" appimage/LytVpk.Avalonia-linux-x64-aot.AppImage
+
+      - name: Upload AppImage Artifact
+        if: matrix.artifact == 'linux-x64-aot'
+        uses: actions/upload-artifact@v4
+        with:
+          name: LytVpk.Avalonia-linux-x64-aot-appimage
+          path: appimage/LytVpk.Avalonia-linux-x64-aot.AppImage
           if-no-files-found: error
 
   release:
@@ -72,13 +139,21 @@ jobs:
         run: |
           mkdir -p dist
           (cd artifacts/LytVpk.Avalonia-win-x64 && zip -9 ../../dist/LytVpk.Avalonia-win-x64.zip *)
+          (cd artifacts/LytVpk.Avalonia-win-x64-aot && zip -9 ../../dist/LytVpk.Avalonia-win-x64-aot.zip *)
           chmod +x artifacts/LytVpk.Avalonia-linux-x64/LytVpk.Avalonia
           tar -C artifacts/LytVpk.Avalonia-linux-x64 -czf dist/LytVpk.Avalonia-linux-x64.tar.gz .
+          chmod +x artifacts/LytVpk.Avalonia-linux-x64-aot/LytVpk.Avalonia
+          tar -C artifacts/LytVpk.Avalonia-linux-x64-aot -czf dist/LytVpk.Avalonia-linux-x64-aot.tar.gz .
+          cp artifacts/LytVpk.Avalonia-linux-x64-aot-appimage/LytVpk.Avalonia-linux-x64-aot.AppImage dist/
+          chmod +x dist/LytVpk.Avalonia-linux-x64-aot.AppImage
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
           files: |
             dist/LytVpk.Avalonia-win-x64.zip
+            dist/LytVpk.Avalonia-win-x64-aot.zip
             dist/LytVpk.Avalonia-linux-x64.tar.gz
+            dist/LytVpk.Avalonia-linux-x64-aot.tar.gz
+            dist/LytVpk.Avalonia-linux-x64-aot.AppImage
           generate_release_notes: true

@@ -9,8 +9,8 @@
     <AssemblyName>LytVpk.Avalonia</AssemblyName>
     <ApplicationIcon>Assets/AppIcon.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="LytVpk.Avalonia.Tests" />
@@ -26,14 +26,32 @@
     <PackageReference Include="SmoothScroll.Avalonia" Version="12.0.0.15" />
     <AvaloniaResource Include="Assets/AppIcon.png" />
   </ItemGroup>
-  <Target Name="CollectBuildInfoProperties" BeforeTargets="GetAssemblyAttributes;CoreCompile">
+  <Target Name="GenerateBuildInfo" BeforeTargets="BeforeCompile;CoreCompile">
     <Exec Command="git rev-parse --short HEAD" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="Low" StandardErrorImportance="Low" IgnoreExitCode="true" EchoOff="true">
       <Output TaskParameter="ConsoleOutput" PropertyName="_GitShortHash" />
       <Output TaskParameter="ExitCode" PropertyName="_GitExitCode" />
     </Exec>
+    <PropertyGroup>
+      <_BuildGitCommit Condition="'$(_GitExitCode)' == '0'">$(_GitShortHash.Trim())</_BuildGitCommit>
+      <_BuildGitCommit Condition="'$(_BuildGitCommit)' == ''"></_BuildGitCommit>
+      <_BuildDisplayVersion Condition="'$(_BuildGitCommit)' != ''">$(Version) ($(_BuildGitCommit))</_BuildDisplayVersion>
+      <_BuildDisplayVersion Condition="'$(_BuildDisplayVersion)' == ''">$(Version)</_BuildDisplayVersion>
+      <_BuildInfoFile>$(IntermediateOutputPath)BuildInfo.g.cs</_BuildInfoFile>
+    </PropertyGroup>
     <ItemGroup>
-      <AssemblyMetadata Include="AppVersion" Value="$(Version)" />
-      <AssemblyMetadata Include="GitCommit" Value="$(_GitShortHash.Trim())" Condition="'$(_GitExitCode)' == '0' and '$(_GitShortHash.Trim())' != ''" />
+      <_BuildInfoLines Include="// &lt;auto-generated /&gt;" />
+      <_BuildInfoLines Include="#nullable enable" />
+      <_BuildInfoLines Include="namespace $(RootNamespace)%3B" />
+      <_BuildInfoLines Include="internal static class BuildInfo {" />
+      <_BuildInfoLines Include="    public const string AppVersion = &quot;$(Version)&quot;%3B" />
+      <_BuildInfoLines Include="    public const string GitCommit = &quot;$(_BuildGitCommit)&quot;%3B" />
+      <_BuildInfoLines Include="    public const string DisplayVersion = &quot;$(_BuildDisplayVersion)&quot;%3B" />
+      <_BuildInfoLines Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_BuildInfoFile)" Lines="@(_BuildInfoLines)" Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+    <ItemGroup>
+      <Compile Include="$(_BuildInfoFile)" />
+      <FileWrites Include="$(_BuildInfoFile)" />
     </ItemGroup>
   </Target>
 </Project>

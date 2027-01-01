@@ -1,5 +1,6 @@
 ﻿using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace LytVpk.Avalonia.Services;
 
@@ -85,7 +86,8 @@ internal sealed record AppSettings {
 internal sealed class StateStore {
     internal static JsonSerializerOptions Json { get; } = new(JsonSerializerDefaults.Web) {
         WriteIndented = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        TypeInfoResolver = AppJsonContext.Default
     };
 
     private readonly string _folder;
@@ -102,20 +104,20 @@ internal sealed class StateStore {
         _folder = Path.Combine(roaming, "LytVPK.Avalonia");
         var legacy = Path.Combine(roaming, "LytVPK");
 
-        Settings = Load<AppSettings>("config.json", legacy) ?? new();
-        ServerData = Load<ServerStorage>("servers.json", legacy) ?? new([], []);
-        WatchLater = Load<WatchStorage>("workshop_watch_later.json", legacy)?.Items ?? [];
-        DownloadHistory = Load<List<DownloadRecord>>("downloads.json") ?? [];
-        ProblemScan = Load<ProblemScanSession>("problem_scan.json");
+        Settings = Load("config.json", AppJsonContext.Default.AppSettings, legacy) ?? new();
+        ServerData = Load("servers.json", AppJsonContext.Default.ServerStorage, legacy) ?? new([], []);
+        WatchLater = Load("workshop_watch_later.json", AppJsonContext.Default.WatchStorage, legacy)?.Items ?? [];
+        DownloadHistory = Load("downloads.json", AppJsonContext.Default.ListDownloadRecord) ?? [];
+        ProblemScan = Load("problem_scan.json", AppJsonContext.Default.ProblemScanSession);
     }
 
-    private T? Load<T>(string name, string? legacy = null) {
+    private T? Load<T>(string name, JsonTypeInfo<T> typeInfo, string? legacy = null) {
         var path = Path.Combine(_folder, name);
         try {
             if (File.Exists(path))
-                return JsonSerializer.Deserialize<T>(File.ReadAllText(path), Json);
+                return JsonSerializer.Deserialize(File.ReadAllText(path), typeInfo);
             if (legacy is not null && File.Exists(Path.Combine(legacy, name)))
-                return JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(legacy, name)), Json);
+                return JsonSerializer.Deserialize(File.ReadAllText(Path.Combine(legacy, name)), typeInfo);
         } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) {
             ReadWarning = $"无法读取 {name}。{exception.Message}";
         }
@@ -124,17 +126,17 @@ internal sealed class StateStore {
     }
 
     public void SaveSettings(AppSettings settings) {
-        Save("config.json", settings);
+        Save("config.json", settings, AppJsonContext.Default.AppSettings);
         Settings = settings;
     }
 
     public void SaveServers(ServerStorage servers) {
-        Save("servers.json", servers);
+        Save("servers.json", servers, AppJsonContext.Default.ServerStorage);
         ServerData = servers;
     }
 
     public void SaveWatchLater(List<WorkshopItem> items) {
-        Save("workshop_watch_later.json", new WatchStorage(items));
+        Save("workshop_watch_later.json", new WatchStorage(items), AppJsonContext.Default.WatchStorage);
         WatchLater = items;
     }
 
@@ -142,14 +144,14 @@ internal sealed class StateStore {
         lock (_historyLock) {
             var items = DownloadHistory.Prepend(item).Take(200).ToList();
             DownloadHistory = items;
-            Save("downloads.json", items);
+            Save("downloads.json", items, AppJsonContext.Default.ListDownloadRecord);
         }
     }
 
     public void ClearDownloadHistory() {
         lock (_historyLock) {
             DownloadHistory = [];
-            Save("downloads.json", Array.Empty<DownloadRecord>());
+            Save("downloads.json", [], AppJsonContext.Default.DownloadRecordArray);
         }
     }
 
@@ -161,15 +163,15 @@ internal sealed class StateStore {
                 File.Delete(path);
             return;
         }
-        Save("problem_scan.json", session);
+        Save("problem_scan.json", session, AppJsonContext.Default.ProblemScanSession);
     }
 
     public string SnapshotDirectory => Settings.SnapshotDirectory ?? Path.Combine(_folder, "snapshots");
 
-    private void Save<T>(string name, T value) {
+    private void Save<T>(string name, T value, JsonTypeInfo<T> typeInfo) {
         Files.AtomicWrite(Path.Combine(_folder, name), path => {
             using var stream = File.Open(path, FileMode.CreateNew, FileAccess.Write);
-            JsonSerializer.Serialize(stream, value, Json);
+            JsonSerializer.Serialize(stream, value, typeInfo);
         }, overwrite: true);
     }
 }

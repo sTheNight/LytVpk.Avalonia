@@ -303,7 +303,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
     private Task ExportAsync() => _workspace.RunActionAsync(async () => {
         var list = _workspace.State.ServerData.Servers ?? [];
         if (await _workspace.Desktop.SaveAsync("导出服务器收藏", "LytVPK-servers.json", "json") is { } file) {
-            Files.AtomicWrite(file, path => File.WriteAllText(path, JsonSerializer.Serialize(list, StateStore.Json)), overwrite: true);
+            Files.AtomicWrite(file, path => File.WriteAllText(path, JsonSerializer.Serialize(list, AppJsonContext.Default.ListSavedServer)), overwrite: true);
             _workspace.SetStatus($"已导出 {list.Count} 个服务器。");
         } else
             _workspace.SetStatus("已取消导出。");
@@ -312,7 +312,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
     [RelayCommand]
     private Task CopyAsync() => _workspace.RunActionAsync(async () => {
         var servers = _workspace.State.ServerData.Servers ?? [];
-        await _workspace.Desktop.WriteClipboardAsync(JsonSerializer.Serialize(servers, StateStore.Json));
+        await _workspace.Desktop.WriteClipboardAsync(JsonSerializer.Serialize(servers, AppJsonContext.Default.ListSavedServer));
         _workspace.SetStatus("已复制服务器收藏。");
         _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已复制服务器收藏", $"共 {servers.Count:N0} 个服务器。");
     }, errorNotificationTitle: "复制服务器收藏失败");
@@ -337,8 +337,8 @@ internal sealed partial class ServersViewModel : ObservableObject {
     private void ImportJson(string text) {
         using var json = JsonDocument.Parse(text);
         var items = json.RootElement.ValueKind switch {
-            JsonValueKind.Array => json.RootElement.Deserialize<List<SavedServer>>(StateStore.Json),
-            JsonValueKind.Object => json.RootElement.Deserialize<ServerStorage>(StateStore.Json)?.Servers,
+            JsonValueKind.Array => json.RootElement.Deserialize(AppJsonContext.Default.ListSavedServer),
+            JsonValueKind.Object => json.RootElement.Deserialize(AppJsonContext.Default.ServerStorage)?.Servers,
             _ => null
         } ?? throw new InvalidDataException("无法读取服务器列表。");
         var merged = (_workspace.State.ServerData.Servers ?? []).ToList();
