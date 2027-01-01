@@ -12,6 +12,8 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,10" MinHeight="32">
                     <TextBlock Text="下载队列" Classes="sectionTitle" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Classes="actions">
+                        <Button Content="全部暂停" Command="{Binding PauseAllCommand}" IsVisible="{Binding HasActiveTasks}" />
+                        <Button Content="全部继续" Command="{Binding ResumeAllCommand}" IsVisible="{Binding HasPausedTasks}" />
                         <Button Content="重试失败" Command="{Binding RetryAllFailedCommand}" IsVisible="{Binding HasFailedTasks}" />
                         <Button Content="清除失败" Command="{Binding ClearFailedTasksCommand}" IsVisible="{Binding HasFailedTasks}" />
                         <Button Content="{Binding CancelSelectedLabel}" Command="{Binding CancelSelectedDownloadsCommand}"
@@ -48,6 +50,16 @@
                                     <Border Classes="statusBadge" Classes.negative="{Binding IsFailed}">
                                         <TextBlock Text="{Binding Status}" />
                                     </Border>
+                                    <Button Classes="iconAction" IsVisible="{Binding CanPause}"
+                                            Command="{Binding #TasksView.((vm:DownloadsViewModel)DataContext).PauseTaskCommand}"
+                                            CommandParameter="{Binding}" ToolTip.Tip="暂停" AutomationProperties.Name="暂停任务">
+                                        <LucideIcon Kind="Pause" Size="14" />
+                                    </Button>
+                                    <Button Classes="iconAction" IsVisible="{Binding CanResume}"
+                                            Command="{Binding #TasksView.((vm:DownloadsViewModel)DataContext).ResumeTaskCommand}"
+                                            CommandParameter="{Binding}" ToolTip.Tip="继续" AutomationProperties.Name="继续任务">
+                                        <LucideIcon Kind="Play" Size="14" />
+                                    </Button>
                                     <Button Classes="iconAction" IsVisible="{Binding IsFailed}"
                                             Command="{Binding #TasksView.((vm:DownloadsViewModel)DataContext).RetryTaskCommand}"
                                             CommandParameter="{Binding}" ToolTip.Tip="重试" AutomationProperties.Name="重试任务">

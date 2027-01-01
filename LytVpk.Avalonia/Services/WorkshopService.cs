@@ -2,6 +2,8 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -372,7 +374,32 @@ internal static class WorkshopService {
         };
     }
 
-    public static async Task<string> DownloadAsync(string root, WorkshopItem item, bool writeMetadata,
+    public static string GetPartialPath(string root, WorkshopItem item, string? overwriteTargetPath = null) {
+        var targetDir = !string.IsNullOrWhiteSpace(overwriteTargetPath)
+            ? (Path.GetDirectoryName(overwriteTargetPath) ?? root)
+            : root;
+        var suffix = !string.IsNullOrWhiteSpace(overwriteTargetPath) ? "-upd" : "";
+        return Path.Combine(targetDir, $".lytvpk-dl-{item.Id}{suffix}.part");
+    }
+
+    public static void DeletePartialDownload(string root, WorkshopItem item, string? overwriteTargetPath = null) {
+        var partPath = GetPartialPath(root, item, overwriteTargetPath);
+        TryDeleteFile(partPath);
+        TryDeleteFile(partPath + ".etag");
+    }
+
+    private static void TryDeleteFile(string path) {
+        try {
+            if (File.Exists(path))
+                File.Delete(path);
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+    }
+
+    public static Task<string> DownloadAsync(string root, WorkshopItem item, bool writeMetadata,
+        IProgress<TransferProgress> progress, CancellationToken token, string? overwriteTargetPath = null) =>
+        DownloadAsync(Client, root, item, writeMetadata, progress, token, overwriteTargetPath);
+
+    internal static async Task<string> DownloadAsync(HttpClient client, string root, WorkshopItem item, bool writeMetadata,
         IProgress<TransferProgress> progress, CancellationToken token, string? overwriteTargetPath = null) {
         if (TryParseId(item.Id) != item.Id || !TryHttps(item.FileUrl, out var url))
             throw new InvalidDataException("无效的工坊下载地址。");
@@ -387,14 +414,62 @@ internal static class WorkshopService {
         if (!isOverwrite && writeMetadata && File.Exists(metaTarget))
             throw new IOException($"已存在同名工坊信息：{item.Id}.meta");
 
-        using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        var length = response.Content.Headers.ContentLength;
-        progress.Report(new(0, length, item.Label));
-        var temporary = Path.Combine(targetDir, $".lytvpk-{Guid.NewGuid():N}.tmp");
-        try {
-            long received = 0;
-            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+        var partPath = GetPartialPath(root, item, overwriteTargetPath);
+        var etagPath = partPath + ".etag";
+
+        for (var attempt = 0; attempt < 2; attempt++) {
+            var existing = File.Exists(partPath) ? new FileInfo(partPath).Length : 0L;
+            var ifRange = existing > 0 && File.Exists(etagPath) ? ReadValidator(etagPath) : null;
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            if (existing > 0) {
+                request.Headers.Range = new RangeHeaderValue(existing, null);
+                if (!string.IsNullOrWhiteSpace(ifRange))
+                    request.Headers.TryAddWithoutValidation("If-Range", ifRange);
+            }
+
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && existing > 0) {
+                var fullLength = response.Content.Headers.ContentRange?.Length;
+                if (fullLength.HasValue && fullLength.Value == existing) {
+                    return FinalizeDownload(partPath, etagPath, target, item, writeMetadata, isOverwrite, token);
+                }
+                TryDeleteFile(partPath);
+                TryDeleteFile(etagPath);
+                if (attempt == 0)
+                    continue;
+            }
+
+            response.EnsureSuccessStatusCode();
+
+            var isResume = existing > 0 && response.StatusCode == HttpStatusCode.PartialContent;
+            if (isResume && response.Content.Headers.ContentRange?.From is { } from && from != existing) {
+                TryDeleteFile(partPath);
+                TryDeleteFile(etagPath);
+                if (attempt == 0)
+                    continue;
+                throw new IOException("服务端返回的续传偏移量与本地不一致。");
+            }
+
+            var totalLength = isResume
+                ? (response.Content.Headers.ContentRange?.Length ??
+                   (response.Content.Headers.ContentLength.HasValue ? response.Content.Headers.ContentLength.Value + existing : null))
+                : response.Content.Headers.ContentLength;
+
+            var validator = response.Headers.ETag is { IsWeak: false } etag
+                ? etag.Tag
+                : response.Content.Headers.LastModified?.ToString("R", CultureInfo.InvariantCulture);
+            if (!string.IsNullOrWhiteSpace(validator)) {
+                try { File.WriteAllText(etagPath, validator); } catch (IOException) { }
+            } else {
+                TryDeleteFile(etagPath);
+            }
+
+            var received = isResume ? existing : 0L;
+            progress.Report(new(received, totalLength, item.Label));
+
+            var mode = isResume ? FileMode.Append : FileMode.Create;
+            await using (var output = new FileStream(partPath, mode, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             await using (var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false)) {
                 var buffer = new byte[81920];
                 var last = 0L;
@@ -404,22 +479,44 @@ internal static class WorkshopService {
                     received += read;
                     if (Environment.TickCount64 - last < 200)
                         continue;
-                    progress.Report(new(received, length, item.Label));
+                    progress.Report(new(received, totalLength, item.Label));
                     last = Environment.TickCount64;
                 }
             }
-            if (length.HasValue && received != length.Value)
+
+            if (totalLength.HasValue && received != totalLength.Value)
                 throw new EndOfStreamException("工坊下载未完成。");
-            VpkArchive.Open(temporary);
-            token.ThrowIfCancellationRequested();
-            File.Move(temporary, target, overwrite: isOverwrite);
-            if (writeMetadata)
-                ModLibrary.WriteWorkshopDownloadMeta(target, item, overwrite: isOverwrite);
-        } finally {
-            if (File.Exists(temporary))
-                File.Delete(temporary);
+
+            return FinalizeDownload(partPath, etagPath, target, item, writeMetadata, isOverwrite, token);
         }
+
+        throw new IOException("工坊下载失败，请重试。");
+    }
+
+    private static string FinalizeDownload(string partPath, string etagPath, string target, WorkshopItem item,
+        bool writeMetadata, bool isOverwrite, CancellationToken token) {
+        try {
+            VpkArchive.Open(partPath);
+        } catch (InvalidDataException) {
+            TryDeleteFile(partPath);
+            TryDeleteFile(etagPath);
+            throw;
+        }
+        token.ThrowIfCancellationRequested();
+        File.Move(partPath, target, overwrite: isOverwrite);
+        TryDeleteFile(etagPath);
+        if (writeMetadata)
+            ModLibrary.WriteWorkshopDownloadMeta(target, item, overwrite: isOverwrite);
         return target;
+    }
+
+    private static string? ReadValidator(string etagPath) {
+        try {
+            var value = File.ReadAllText(etagPath).Trim();
+            return value.Length > 0 ? value : null;
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            return null;
+        }
     }
 
     public static async Task<Bitmap?> LoadPreviewAsync(string? url, int width, CancellationToken token) {
