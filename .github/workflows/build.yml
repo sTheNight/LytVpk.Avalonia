@@ -68,8 +68,7 @@ jobs:
           dotnet publish LytVpk.Avalonia/LytVpk.Avalonia.csproj
           -c Release
           -r ${{ matrix.rid }}
-          -p:PublishAot=true
-          -p:StripSymbols=true
+          -p:AotBuild=true
           -p:DebugType=none
           -p:DebugSymbols=false
           -o publish/${{ matrix.artifact }}
