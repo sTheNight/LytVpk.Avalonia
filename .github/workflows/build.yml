@@ -79,6 +79,7 @@ jobs:
         run: Remove-Item publish/${{ matrix.artifact }}/*.pdb, publish/${{ matrix.artifact }}/*.dbg -Force -ErrorAction SilentlyContinue
 
       - name: Upload Artifact
+        if: matrix.artifact != 'linux-x64-aot'
         uses: actions/upload-artifact@v4
         with:
           name: LytVpk.Avalonia-${{ matrix.artifact }}
@@ -142,8 +143,6 @@ jobs:
           (cd artifacts/LytVpk.Avalonia-win-x64-aot && zip -9 ../../dist/LytVpk.Avalonia-win-x64-aot.zip *)
           chmod +x artifacts/LytVpk.Avalonia-linux-x64/LytVpk.Avalonia
           tar -C artifacts/LytVpk.Avalonia-linux-x64 -czf dist/LytVpk.Avalonia-linux-x64.tar.gz .
-          chmod +x artifacts/LytVpk.Avalonia-linux-x64-aot/LytVpk.Avalonia
-          tar -C artifacts/LytVpk.Avalonia-linux-x64-aot -czf dist/LytVpk.Avalonia-linux-x64-aot.tar.gz .
           cp artifacts/LytVpk.Avalonia-linux-x64-aot-appimage/LytVpk.Avalonia-linux-x64-aot.AppImage dist/
           chmod +x dist/LytVpk.Avalonia-linux-x64-aot.AppImage
 
@@ -154,6 +153,5 @@ jobs:
             dist/LytVpk.Avalonia-win-x64.zip
             dist/LytVpk.Avalonia-win-x64-aot.zip
             dist/LytVpk.Avalonia-linux-x64.tar.gz
-            dist/LytVpk.Avalonia-linux-x64-aot.tar.gz
             dist/LytVpk.Avalonia-linux-x64-aot.AppImage
           generate_release_notes: true
