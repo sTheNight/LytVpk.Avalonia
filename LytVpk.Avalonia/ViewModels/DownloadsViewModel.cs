@@ -1,4 +1,6 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using Avalonia;
+using Avalonia.Threading;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
 using System.Collections.ObjectModel;
@@ -376,7 +378,7 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
                 new TaskOptions(TaskKind.Downloads, "准备下载…", Key: DownloadQueueKey,
                     Conflict: TaskConflictPolicy.RejectIfRunning, BlocksExit: true),
                 async (bgTask, token) => {
-                    using var reg = token.Register(() => OnGroupCancelled(bgTask));
+                    using var reg = token.Register(() => RunOnUi(() => OnGroupCancelled(bgTask)));
                     lock (_queueLock) {
                         _activeShellTask = bgTask;
                         StartAvailableWorkersLocked(bgTask, token);
@@ -419,6 +421,13 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
             _workspace.SetStatus("下载任务已取消。");
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Information, "下载已取消", "所有下载任务已取消。");
         }
+    }
+
+    private static void RunOnUi(Action action) {
+        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            action();
+        else
+            Dispatcher.UIThread.Post(action);
     }
 
     private void OnGroupCancelled(ActiveTaskItem bgTask) {

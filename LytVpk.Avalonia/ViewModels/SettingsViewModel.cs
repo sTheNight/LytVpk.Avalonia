@@ -66,7 +66,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     public bool CanOptimizeIp => !IsManualProxy;
     public bool CanProbeIp => !IsManualProxy && IpOptimizeEnabled && !IsProbingIps;
     public WorkspaceViewModel Workspace => _workspace;
-    public string Version => $"{BuildInfo.AppVersion} ({BuildInfo.GitCommit})";
+    public string Version => BuildInfo.DisplayVersion;
 
     internal SettingsViewModel(WorkspaceViewModel workspace) {
         _workspace = workspace;
@@ -422,18 +422,20 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     [RelayCommand]
     private Task PickSnapshotAsync() => _workspace.RunActionAsync(async () => {
         if (await _workspace.Desktop.FolderAsync("选择快照的保存目录") is { } path) {
-            _workspace.State.SaveSettings(_workspace.State.Settings with { SnapshotDirectory = path });
-            SnapshotFolder = _workspace.State.SnapshotDirectory;
-            _workspace.SetStatus("已保存快照目录。");
+            if (TrySave(_workspace.State.Settings with { SnapshotDirectory = path })) {
+                SnapshotFolder = _workspace.State.SnapshotDirectory;
+                _workspace.SetStatus("已保存快照目录。");
+            }
         } else
             _workspace.SetStatus("已取消选择目录。");
     });
 
     [RelayCommand]
     private Task ResetSnapshotAsync() => _workspace.RunActionAsync(() => {
-        _workspace.State.SaveSettings(_workspace.State.Settings with { SnapshotDirectory = null });
-        SnapshotFolder = _workspace.State.SnapshotDirectory;
-        _workspace.SetStatus("已恢复默认快照目录。");
+        if (TrySave(_workspace.State.Settings with { SnapshotDirectory = null })) {
+            SnapshotFolder = _workspace.State.SnapshotDirectory;
+            _workspace.SetStatus("已恢复默认快照目录。");
+        }
         return Task.CompletedTask;
     });
 

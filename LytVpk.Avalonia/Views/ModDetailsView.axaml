@@ -51,7 +51,7 @@
                 <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
                     <SelectableTextBlock Text="{Binding Item.Title}" FontSize="18" FontWeight="SemiBold"
                                          LineHeight="25" TextWrapping="Wrap" />
-                    <SelectableTextBlock IsVisible="{Binding ShowTranslatedTitle}" Text="{Binding TranslatedTitle}"
+                    <SelectableTextBlock IsVisible="{Binding Translation.ShowTranslatedTitle}" Text="{Binding Translation.TranslatedTitle}"
                                          FontSize="13" LineHeight="18" Foreground="{DynamicResource AccentTextBrush}"
                                          TextWrapping="Wrap" />
 
@@ -252,19 +252,19 @@
                     <StackPanel IsVisible="{Binding HasDescription}" Spacing="6">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                             <TextBlock Text="简介" Classes="bodyStrong" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Command="{Binding ToggleTranslateCommand}"
-                                    IsEnabled="{Binding CanTranslate}" Padding="10,4" MinHeight="28">
+                            <Button Grid.Column="1" Command="{Binding Translation.ToggleCommand}"
+                                    IsEnabled="{Binding Translation.CanTranslate}" Padding="10,4" MinHeight="28">
                                 <StackPanel Orientation="Horizontal" Spacing="5">
                                     <LucideIcon Kind="Languages" Size="14" />
-                                    <TextBlock Text="{Binding TranslateButtonLabel}" FontSize="12" />
+                                    <TextBlock Text="{Binding Translation.ButtonLabel}" FontSize="12" />
                                 </StackPanel>
                             </Button>
                         </Grid>
-                        <TextBlock IsVisible="{Binding HasTranslationError}" Text="{Binding TranslationError}"
+                        <TextBlock IsVisible="{Binding Translation.HasError}" Text="{Binding Translation.Error}"
                                    FontSize="12" Foreground="{DynamicResource WarningText}" TextWrapping="Wrap" />
                         <Border Classes="card" Padding="16,12">
                             <controls:RichDescription Markup="{Binding Item.Description}"
-                                                      Translations="{Binding ActiveDescriptionTranslations}" />
+                                                      Translations="{Binding Translation.ActiveDescriptionTranslations}" />
                         </Border>
                     </StackPanel>
                 </StackPanel>

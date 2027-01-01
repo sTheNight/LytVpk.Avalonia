@@ -31,20 +31,6 @@ internal static partial class LibraryTools {
         return new ModConflictReport(enabled.Length, conflicts);
     }
 
-    public static string Conflicts(IReadOnlyList<ModItem> mods, CancellationToken token) {
-        var report = FindConflicts(mods, token);
-        if (report.Conflicts.Count == 0)
-            return $"已检查 {report.CheckedCount} 个启用的 Mod，未发现同路径资源。";
-
-        var details = new StringBuilder($"已检查 {report.CheckedCount} 个 Mod，发现 {report.Conflicts.Count} 处同路径资源。\n");
-        foreach (var conflict in report.Conflicts.Take(1000))
-            details.AppendLine().AppendLine(conflict.ResourcePath)
-                .AppendLine($"  {string.Join(" · ", conflict.Mods.Select(mod => mod.Name))}");
-        if (report.Conflicts.Count > 1000)
-            details.AppendLine("以上显示前 1000 个结果。");
-        return details.ToString();
-    }
-
     public static string CheckMods(string root, IReadOnlyList<ModItem> mods, CancellationToken token) {
         var report = new StringBuilder();
         var checkedCount = 0;
@@ -53,8 +39,7 @@ internal static partial class LibraryTools {
             checkedCount++;
             try {
                 var archive = VpkArchive.Open(mod.Path);
-                foreach (var entry in archive.Entries)
-                    archive.CopyTo(entry, Stream.Null, token);
+                archive.VerifyAll(token);
             } catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException) {
                 report.AppendLine($"{Path.GetRelativePath(root, mod.Path)}\n  {exception.Message}\n");
             }

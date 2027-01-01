@@ -101,8 +101,12 @@ internal static class WorkshopService {
         }
 
         var next = NetworkConfig.CreateHttpClient(settings.ProxyMode, settings.ProxyUrl, effectiveIp);
-        if (generation == Volatile.Read(ref _networkGeneration))
-            Volatile.Write(ref _client, next);
+        if (generation == Volatile.Read(ref _networkGeneration)) {
+            var previous = Interlocked.Exchange(ref _client, next);
+            NetworkConfig.RetireHttpClient(previous);
+        } else {
+            next.Dispose();
+        }
     }
 
     public static (string? Ip, string? Category) PreferredCdnIp =>
@@ -126,7 +130,8 @@ internal static class WorkshopService {
             Volatile.Write(ref _preferredCdnIp, ip);
             Volatile.Write(ref _preferredCdnIpCategory, best.Option.Category);
             var next = NetworkConfig.CreateHttpClient(settings.ProxyMode, settings.ProxyUrl, ip);
-            Volatile.Write(ref _client, next);
+            var previous = Interlocked.Exchange(ref _client, next);
+            NetworkConfig.RetireHttpClient(previous);
         }
 
         return results;
@@ -471,16 +476,29 @@ internal static class WorkshopService {
             var mode = isResume ? FileMode.Append : FileMode.Create;
             await using (var output = new FileStream(partPath, mode, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             await using (var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false)) {
-                var buffer = new byte[81920];
-                var last = 0L;
-                int read;
-                while ((read = await input.ReadAsync(buffer, token).AsTask().WaitAsync(TimeSpan.FromSeconds(45), token).ConfigureAwait(false)) > 0) {
-                    await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
-                    received += read;
-                    if (Environment.TickCount64 - last < 200)
-                        continue;
-                    progress.Report(new(received, totalLength, item.Label));
-                    last = Environment.TickCount64;
+                var buffer = ArrayPool<byte>.Shared.Rent(81920);
+                using var readCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                try {
+                    var last = 0L;
+                    while (true) {
+                        readCts.CancelAfter(TimeSpan.FromSeconds(45));
+                        int read;
+                        try {
+                            read = await input.ReadAsync(buffer.AsMemory(0, 81920), readCts.Token).ConfigureAwait(false);
+                        } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
+                            throw new TimeoutException("下载读取超时，请重试。");
+                        }
+                        if (read <= 0)
+                            break;
+                        await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
+                        received += read;
+                        if (Environment.TickCount64 - last < 200)
+                            continue;
+                        progress.Report(new(received, totalLength, item.Label));
+                        last = Environment.TickCount64;
+                    }
+                } finally {
+                    ArrayPool<byte>.Shared.Return(buffer);
                 }
             }
 

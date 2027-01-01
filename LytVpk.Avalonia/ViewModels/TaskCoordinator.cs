@@ -1,3 +1,5 @@
+using Avalonia;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LytVpk.Avalonia.Services;
@@ -311,7 +313,14 @@ internal sealed class TaskCoordinator {
             NotifyStateChanged();
     }
 
-    private void NotifyStateChanged() => StateChanged?.Invoke();
+    private void NotifyStateChanged() {
+        if (StateChanged is not { } handler)
+            return;
+        if (Application.Current is null || Dispatcher.UIThread.CheckAccess())
+            handler();
+        else
+            Dispatcher.UIThread.Post(handler);
+    }
 
     internal static bool IsHandledException(Exception exception) =>
         exception is IOException or UnauthorizedAccessException or HttpRequestException or

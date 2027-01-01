@@ -25,28 +25,15 @@
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="SmoothScroll.Avalonia" Version="12.0.0.15" />
     <AvaloniaResource Include="Assets/AppIcon.png" />
-    <EmbeddedResource Include="../LICENSE" LogicalName="LytVpk.License" />
   </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="../LytVpk.Avalonia.Generators/LytVpk.Avalonia.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <CompilerVisibleProperty Include="RootNamespace" />
-    <CompilerVisibleProperty Include="Version" />
-    <CompilerVisibleProperty Include="TargetFramework" />
-    <CompilerVisibleProperty Include="LangVersion" />
-    <CompilerVisibleProperty Include="AvaloniaVersion" />
-    <CompilerVisibleProperty Include="BuildGitCommit" />
-  </ItemGroup>
-  <Target Name="CollectBuildInfoProperties" BeforeTargets="GenerateMSBuildEditorConfigFileShouldRun;CoreCompile">
+  <Target Name="CollectBuildInfoProperties" BeforeTargets="GetAssemblyAttributes;CoreCompile">
     <Exec Command="git rev-parse --short HEAD" WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="Low" StandardErrorImportance="Low" IgnoreExitCode="true" EchoOff="true">
       <Output TaskParameter="ConsoleOutput" PropertyName="_GitShortHash" />
       <Output TaskParameter="ExitCode" PropertyName="_GitExitCode" />
     </Exec>
     <ItemGroup>
-      <_AvaloniaDesktopRef Include="@(PackageReference)" Condition="'%(Identity)' == 'Avalonia.Desktop'" />
+      <AssemblyMetadata Include="AppVersion" Value="$(Version)" />
+      <AssemblyMetadata Include="GitCommit" Value="$(_GitShortHash.Trim())" Condition="'$(_GitExitCode)' == '0' and '$(_GitShortHash.Trim())' != ''" />
     </ItemGroup>
-    <PropertyGroup>
-      <BuildGitCommit Condition="'$(_GitExitCode)' == '0'">$(_GitShortHash.Trim())</BuildGitCommit>
-      <AvaloniaVersion>@(_AvaloniaDesktopRef->'%(Version)')</AvaloniaVersion>
-    </PropertyGroup>
   </Target>
 </Project>

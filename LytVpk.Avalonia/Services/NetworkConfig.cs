@@ -205,6 +205,18 @@ internal static partial class NetworkConfig {
             Timeout = timeout ?? TimeSpan.FromSeconds(22)
         };
 
+    internal static void RetireHttpClient(HttpClient? client, TimeSpan? gracePeriod = null) {
+        if (client is null)
+            return;
+        var delay = gracePeriod ?? TimeSpan.FromSeconds(60);
+        _ = Task.Delay(delay).ContinueWith(
+            static (_, state) => ((HttpClient)state!).Dispose(),
+            client,
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
     /// <summary>
     /// Applies Steam's native CDN thumbnail sizing parameters to canonical query-free UGC URLs.
     /// Does not rewrite to any third-party image mirror.

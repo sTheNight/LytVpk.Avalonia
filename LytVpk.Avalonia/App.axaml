@@ -60,11 +60,6 @@
             <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
             <Setter Property="FontSize" Value="13" />
         </Style>
-        <Style Selector="TextBlock.eyebrow">
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-            <Setter Property="FontSize" Value="13" />
-        </Style>
         <Style Selector="Button.descriptionAction, ToggleButton.descriptionAction">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="MinHeight" Value="22" />

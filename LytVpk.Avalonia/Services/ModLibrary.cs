@@ -1,6 +1,7 @@
 ﻿using Lucide.Avalonia;
 using Microsoft.Win32;
 using SharpCompress.Archives;
+using System.Buffers;
 using System.Globalization;
 using System.IO.Compression;
 using System.Text;
@@ -218,6 +219,7 @@ internal static partial class ModLibrary {
         }
 
         var metadataPath = Path.ChangeExtension(path, ".meta");
+        var isUnbound = false;
         if (File.Exists(metadataPath)) {
             try {
                 using var metadata = JsonDocument.Parse(File.ReadAllBytes(metadataPath));
@@ -238,6 +240,7 @@ internal static partial class ModLibrary {
 
                 if (hasManual && manualElement.TryGetProperty("unbound", out var unboundFlag) &&
                     unboundFlag.ValueKind == JsonValueKind.True) {
+                    isUnbound = true;
                     workshopId = null;
                 } else if (useWorkshopMetadata || hasManual) {
                     workshopId = ReadProperty(root, "workshop_id") ?? workshopId;
@@ -251,26 +254,11 @@ internal static partial class ModLibrary {
 
         var cleanName = tag.Success ? tag.Groups[2].Value : info.Name;
         var stem = Path.GetFileNameWithoutExtension(cleanName);
-        if (!IsUnbound(metadataPath))
+        if (!isUnbound)
             workshopId ??= WorkshopService.TryParseId(stem);
         return new(path, location, string.IsNullOrWhiteSpace(title) ? stem : title,
             explicitTags.FirstOrDefault() ?? category, explicitTags.Skip(1).ToArray(),
             size, modified, author, description, workshopId, warning, count, installedUpdatedAt);
-    }
-
-    private static bool IsUnbound(string metadataPath) {
-        if (!File.Exists(metadataPath))
-            return false;
-        try {
-            using var metadata = JsonDocument.Parse(File.ReadAllBytes(metadataPath));
-            return metadata.RootElement.ValueKind == JsonValueKind.Object &&
-                   metadata.RootElement.TryGetProperty("lytvpk_manual", out var manual) &&
-                   manual.ValueKind == JsonValueKind.Object &&
-                   manual.TryGetProperty("unbound", out var flag) &&
-                   flag.ValueKind == JsonValueKind.True;
-        } catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException) {
-            return false;
-        }
     }
 
     public static string? FindSidecarThumbnail(string vpkPath) {
@@ -705,8 +693,18 @@ internal static partial class ModLibrary {
         });
     }
 
-    internal static void Copy(Stream input, Stream output, CancellationToken token) =>
-        input.CopyToAsync(output, 81920, token).GetAwaiter().GetResult();
+    internal static void Copy(Stream input, Stream output, CancellationToken token) {
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
+        try {
+            int read;
+            while ((read = input.Read(buffer, 0, buffer.Length)) > 0) {
+                token.ThrowIfCancellationRequested();
+                output.Write(buffer, 0, read);
+            }
+        } finally {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
 
     internal static string Decode(byte[] bytes) {
         try { return new UTF8Encoding(false, true).GetString(bytes).TrimStart('\uFEFF'); } catch (DecoderFallbackException) {

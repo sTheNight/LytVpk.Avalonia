@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using LytVpk.Avalonia.Controls;
 
 namespace LytVpk.Avalonia.Services;
 
@@ -23,10 +22,7 @@ internal sealed record TranslationConfig(
 internal sealed record TranslatedSegment(string Original, string Translated) {
     internal bool HasTranslation =>
         !string.IsNullOrWhiteSpace(Translated) &&
-        !string.Equals(NormalizeWhitespace(Original), NormalizeWhitespace(Translated), StringComparison.Ordinal);
-
-    private static string NormalizeWhitespace(string value) =>
-        Regex.Replace(value.Trim(), @"\s+", " ");
+        !string.Equals(BbCodeParser.CollapseWhitespace(Original), BbCodeParser.CollapseWhitespace(Translated), StringComparison.Ordinal);
 }
 
 internal sealed record ModTranslationResult(
@@ -88,14 +84,16 @@ internal sealed partial class TranslationService {
     internal static void ConfigureNetwork(AppSettings settings) {
         var mode = NetworkConfig.NormalizeProxyMode(settings.ProxyMode);
         var url = string.IsNullOrWhiteSpace(settings.ProxyUrl) ? null : settings.ProxyUrl.Trim();
+        HttpClient? previous;
         lock (ConfigLock) {
             if (_proxyMode == mode && string.Equals(_proxyUrl, url, StringComparison.Ordinal))
                 return;
             _proxyMode = mode;
             _proxyUrl = url;
-            _sharedClient?.Dispose();
+            previous = _sharedClient;
             _sharedClient = null;
         }
+        NetworkConfig.RetireHttpClient(previous);
     }
 
     internal static void ResetRateLimitForTests() {
@@ -150,7 +148,7 @@ internal sealed partial class TranslationService {
                 translatedTitle = result.Trim();
         }
 
-        var paragraphs = RichDescription.ExtractTranslatableTexts(description);
+        var paragraphs = BbCodeParser.ExtractTranslatableTexts(description);
         var segments = new List<TranslatedSegment>(paragraphs.Count);
         if (paragraphs.Count > 0) {
             if (provider == ProviderMicrosoft) {
@@ -559,49 +557,6 @@ internal sealed partial class TranslationService {
         throw new InvalidOperationException("自定义 AI 翻译未返回结果。");
     }
 
-    internal static IReadOnlyList<string> SplitDescriptionParagraphs(string? raw) {
-        if (string.IsNullOrWhiteSpace(raw))
-            return [];
-
-        var text = StripBbCode(raw).Replace("\r\n", "\n").Replace('\r', '\n');
-        var blocks = new List<string>();
-        var current = new List<string>();
-
-        void Flush() {
-            if (current.Count == 0)
-                return;
-            var joined = string.Join("\n", current).Trim();
-            if (!string.IsNullOrEmpty(joined))
-                blocks.Add(joined);
-            current.Clear();
-        }
-
-        foreach (var rawLine in text.Split('\n')) {
-            var line = rawLine.Trim();
-            if (string.IsNullOrEmpty(line)) {
-                Flush();
-                continue;
-            }
-            if (ListItemRegex().IsMatch(line)) {
-                Flush();
-                blocks.Add(line);
-                continue;
-            }
-            current.Add(line);
-        }
-        Flush();
-        return blocks;
-    }
-
-    internal static string StripBbCode(string raw) {
-        var text = raw;
-        text = BbListItemRegex().Replace(text, "\n• ");
-        text = BbBreakTagRegex().Replace(text, "\n");
-        text = BbTagRegex().Replace(text, "");
-        text = MultiBlankLineRegex().Replace(text, "\n\n");
-        return WebUtility.HtmlDecode(text).Trim();
-    }
-
     internal static bool ShouldTranslateTitle(string title) => HasTranslatableLetters(title, treatHanAsTarget: true);
 
     internal static bool HasTranslatableLetters(string text, bool treatHanAsTarget = false) {
@@ -718,21 +673,6 @@ internal sealed partial class TranslationService {
             StatusCode == HttpStatusCode.RequestEntityTooLarge ||
             (StatusCode == HttpStatusCode.BadRequest && ServiceCode is 400050 or 400077);
     }
-
-    [GeneratedRegex(@"\[/?(?:b|i|u|s|strike|spoiler|noparse|code|quote|list|olist|h[1-6]|url|img|table|tr|th|td)(?:=[^\]]*)?\]", RegexOptions.IgnoreCase)]
-    private static partial Regex BbTagRegex();
-
-    [GeneratedRegex(@"\[\*\]\s*", RegexOptions.IgnoreCase)]
-    private static partial Regex BbListItemRegex();
-
-    [GeneratedRegex(@"\[/(?:h[1-6]|quote|list|olist|tr|table)\]", RegexOptions.IgnoreCase)]
-    private static partial Regex BbBreakTagRegex();
-
-    [GeneratedRegex(@"\n{3,}")]
-    private static partial Regex MultiBlankLineRegex();
-
-    [GeneratedRegex(@"^(?:•|[-*+]|(?:\d+[.)]))\s+")]
-    private static partial Regex ListItemRegex();
 
     [GeneratedRegex(
         @"(?i)(?:https?://|www\.)(?:[^\s<>""'()\[\]【】]|\([^\s<>""'()]*\)|\[[^\s<>""'\[\]]*\])+|" +

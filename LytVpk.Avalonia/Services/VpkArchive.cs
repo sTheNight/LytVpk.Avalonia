@@ -95,6 +95,23 @@ internal sealed class VpkArchive {
     }
 
     public void CopyTo(VpkEntry entry, Stream output, CancellationToken token) {
+        CopyToCore(entry, output, null, token);
+    }
+
+    public void VerifyAll(CancellationToken token) {
+        var streams = new Dictionary<string, FileStream>(Files.PathComparer);
+        try {
+            foreach (var entry in Entries) {
+                token.ThrowIfCancellationRequested();
+                CopyToCore(entry, Stream.Null, streams, token);
+            }
+        } finally {
+            foreach (var stream in streams.Values)
+                stream.Dispose();
+        }
+    }
+
+    private void CopyToCore(VpkEntry entry, Stream output, Dictionary<string, FileStream>? streamCache, CancellationToken token) {
         var crc = UpdateCrc(uint.MaxValue, entry.Preload);
         output.Write(entry.Preload);
         if (entry.Length > 0) {
@@ -108,11 +125,27 @@ internal sealed class VpkArchive {
                 dataPath = SegmentPath(entry.ArchiveIndex);
             }
 
-            using var source = File.OpenRead(dataPath);
-            if (offset + entry.Length > source.Length)
-                throw new InvalidDataException($"VPK 分卷或条目不完整：{entry.Name}");
-            source.Position = offset;
-            crc = Transfer(source, output, entry.Length, crc, token);
+            FileStream source;
+            var ownsStream = false;
+            if (streamCache is not null) {
+                if (!streamCache.TryGetValue(dataPath, out source!)) {
+                    source = File.OpenRead(dataPath);
+                    streamCache[dataPath] = source;
+                }
+            } else {
+                source = File.OpenRead(dataPath);
+                ownsStream = true;
+            }
+
+            try {
+                if (offset + entry.Length > source.Length)
+                    throw new InvalidDataException($"VPK 分卷或条目不完整：{entry.Name}");
+                source.Position = offset;
+                crc = Transfer(source, output, entry.Length, crc, token);
+            } finally {
+                if (ownsStream)
+                    source.Dispose();
+            }
         }
 
         if (~crc != entry.Checksum)

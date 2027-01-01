@@ -55,23 +55,7 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
     public bool HasEditError => !string.IsNullOrEmpty(EditError);
     [ObservableProperty] public partial string? ThumbnailHint { get; private set; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TranslateButtonLabel), nameof(CanTranslate))]
-    public partial bool IsTranslating { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TranslateButtonLabel), nameof(ShowTranslatedTitle), nameof(ActiveDescriptionTranslations))]
-    public partial bool IsShowingTranslation { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTranslatedTitle))]
-    public partial string? TranslatedTitle { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ActiveDescriptionTranslations))]
-    public partial IReadOnlyDictionary<string, string>? DescriptionTranslations { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTranslationError))]
-    public partial string? TranslationError { get; private set; }
-    public bool HasTranslationError => !string.IsNullOrEmpty(TranslationError);
-    public bool ShowTranslatedTitle => IsShowingTranslation && !string.IsNullOrWhiteSpace(TranslatedTitle);
-    public IReadOnlyDictionary<string, string>? ActiveDescriptionTranslations =>
-        IsShowingTranslation ? DescriptionTranslations : null;
-    public bool CanTranslate => !IsTranslating && (HasDescription || !string.IsNullOrWhiteSpace(Item.Title));
-    public string TranslateButtonLabel => IsTranslating ? "翻译中…" : IsShowingTranslation ? "显示原文" : "翻译";
-    private bool _hasTranslationCache;
+    public TranslationStateViewModel Translation { get; }
 
     private string? _pendingThumbnailPath;
     private string? _pendingCoverUrl;
@@ -81,7 +65,16 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
         Item = item;
         _workspace = workspace;
         _onItemUpdated = onItemUpdated;
+        Translation = new TranslationStateViewModel(
+            workspace,
+            TranslateKey,
+            "正在翻译 Mod 信息…",
+            () => (Item.Path, Item.Title, Item.Description),
+            () => HasDescription || !string.IsNullOrWhiteSpace(Item.Title),
+            _lifetime.Token);
     }
+
+    partial void OnItemChanged(ModItem value) => Translation.NotifyCanTranslateChanged();
 
     internal async Task LoadPreviewAsync() {
         var token = _lifetime.Token;
@@ -293,7 +286,7 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
                 if (updated is not null) {
                     Item = updated;
                     _onItemUpdated?.Invoke(updated);
-                    ClearTranslation();
+                    Translation.Clear();
                 }
                 ReplaceEditPreview(null, takeOwnership: false);
                 IsEditing = false;
@@ -374,65 +367,9 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
         }
     }
 
-    [RelayCommand]
-    private async Task ToggleTranslateAsync() {
-        if (IsTranslating)
-            return;
-
-        if (IsShowingTranslation) {
-            IsShowingTranslation = false;
-            TranslationError = null;
-            return;
-        }
-
-        if (_hasTranslationCache) {
-            IsShowingTranslation = true;
-            TranslationError = null;
-            return;
-        }
-
-        TranslationError = null;
-        IsTranslating = true;
-        try {
-            ModTranslationResult? result = null;
-            var config = TranslationConfig.FromSettings(_workspace.State.Settings);
-            var title = Item.Title;
-            var description = Item.Description;
-            var status = await _workspace.RunTaskAsync(
-                new TaskOptions(TaskKind.Network, "正在翻译 Mod 信息…", Key: TranslateKey,
-                    Conflict: TaskConflictPolicy.ReplacePrevious, BlocksExit: false, ErrorNotificationTitle: "翻译失败"),
-                async token => {
-                    using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
-                    result = await TranslationService.Shared.TranslateModAsync(title, description, config, linked.Token);
-                });
-
-            if (status == TaskRunStatus.Completed && result is not null && !_lifetime.IsCancellationRequested) {
-                TranslatedTitle = result.Title;
-                DescriptionTranslations = result.ToLookup();
-                _hasTranslationCache = true;
-                IsShowingTranslation = true;
-            } else if (status == TaskRunStatus.Failed && !_lifetime.IsCancellationRequested) {
-                TranslationError = "翻译失败，请稍后重试。";
-            }
-        } catch (Exception exception) when (TaskCoordinator.IsHandledException(exception)) {
-            TranslationError = exception.Message;
-        } finally {
-            IsTranslating = false;
-        }
-    }
-
-    private void ClearTranslation() {
-        _workspace.Tasks.CancelByKey(TranslateKey, supersede: true);
-        _hasTranslationCache = false;
-        IsShowingTranslation = false;
-        TranslatedTitle = null;
-        DescriptionTranslations = null;
-        TranslationError = null;
-    }
-
     public void Dispose() {
         _workspace.Tasks.CancelByKey(EditFetchKey, supersede: true);
-        _workspace.Tasks.CancelByKey(TranslateKey, supersede: true);
+        Translation.Clear();
         _lifetime.Cancel();
         _lifetime.Dispose();
         ReplaceEditPreview(null, takeOwnership: false);

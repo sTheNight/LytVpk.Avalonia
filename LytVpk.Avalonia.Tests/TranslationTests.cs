@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text;
-using LytVpk.Avalonia.Controls;
 using LytVpk.Avalonia.Services;
 using Xunit;
 
@@ -16,29 +15,6 @@ public sealed class TranslationTests {
             Bodies.Add(request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken));
             return responder(request);
         }
-    }
-
-    [Fact]
-    public void SplitDescriptionParagraphsStripsBbCodeAndSplitsListItems() {
-        const string input = """
-            [h1]Overview[/h1]
-            Replaces [b]Machete[/b] with a Butterfly Knife.
-            [url=https://example.com]More info[/url]
-
-            [list]
-            [*] Custom animation
-            [*] Deploy sound
-            [/list]
-            """;
-
-        var blocks = TranslationService.SplitDescriptionParagraphs(input);
-
-        Assert.Equal([
-            "Overview",
-            "Replaces Machete with a Butterfly Knife.\nMore info",
-            "• Custom animation",
-            "• Deploy sound"
-        ], blocks);
     }
 
     [Fact]
@@ -195,7 +171,7 @@ public sealed class TranslationTests {
             [quote=Author]Quoted line[/quote]
             """;
 
-        var blocks = RichDescription.ExtractTranslatableTexts(markup);
+        var blocks = BbCodeParser.ExtractTranslatableTexts(markup);
 
         Assert.Equal([
             "Overview",
