@@ -129,25 +129,27 @@ internal sealed class TaskCoordinator {
     private ActiveTaskItem? _primaryTask;
 
     public ObservableCollection<ActiveTaskItem> ActiveTasks { get; } = [];
-    public ActiveTaskItem? PrimaryTask => _primaryTask;
-    public bool Busy => ActiveTasks.Count > 0;
-    public bool HasMultipleTasks => ActiveTasks.Count > 1;
-    public bool HasBlockingTasks => ActiveTasks.Any(item => item.BlocksExit);
-    public bool IsModLibraryBusy => ActiveTasks.Any(item => item.Kind == TaskKind.ModLibrary);
-    public bool IsWorkshopBusy => ActiveTasks.Any(item => item.Kind == TaskKind.Workshop);
-    public bool IsServersBusy => ActiveTasks.Any(item => item.Kind == TaskKind.Servers);
-    public bool IsDownloadsBusy => ActiveTasks.Any(item => item.Kind == TaskKind.Downloads);
-    public bool IsIndeterminate => _primaryTask?.IsIndeterminate ?? false;
-    public double Progress => _primaryTask?.Progress ?? 0;
-    public string CancelPrimaryTip => _primaryTask is { } primary ? $"取消「{primary.ScopeLabel}」任务" : "取消任务";
+    public ActiveTaskItem? PrimaryTask { get { lock (_slotLock) return _primaryTask; } }
+    public bool Busy { get { lock (_slotLock) return ActiveTasks.Count > 0; } }
+    public bool HasMultipleTasks { get { lock (_slotLock) return ActiveTasks.Count > 1; } }
+    public bool HasBlockingTasks { get { lock (_slotLock) return ActiveTasks.Any(item => item.BlocksExit); } }
+    public bool IsModLibraryBusy { get { lock (_slotLock) return ActiveTasks.Any(item => item.Kind == TaskKind.ModLibrary); } }
+    public bool IsWorkshopBusy { get { lock (_slotLock) return ActiveTasks.Any(item => item.Kind == TaskKind.Workshop); } }
+    public bool IsServersBusy { get { lock (_slotLock) return ActiveTasks.Any(item => item.Kind == TaskKind.Servers); } }
+    public bool IsDownloadsBusy { get { lock (_slotLock) return ActiveTasks.Any(item => item.Kind == TaskKind.Downloads); } }
+    public bool IsIndeterminate => PrimaryTask?.IsIndeterminate ?? false;
+    public double Progress => PrimaryTask?.Progress ?? 0;
+    public string CancelPrimaryTip => PrimaryTask is { } primary ? $"取消「{primary.ScopeLabel}」任务" : "取消任务";
 
     public string? PrimaryStatusText {
         get {
-            if (_primaryTask is not { } task)
-                return null;
-            var prefix = task.IsWaiting ? "等待中 · " : "";
-            var suffix = ActiveTasks.Count > 1 ? $"（另有 {ActiveTasks.Count - 1} 个后台任务）" : "";
-            return prefix + task.Message + suffix;
+            lock (_slotLock) {
+                if (_primaryTask is not { } task)
+                    return null;
+                var prefix = task.IsWaiting ? "等待中 · " : "";
+                var suffix = ActiveTasks.Count > 1 ? $"（另有 {ActiveTasks.Count - 1} 个后台任务）" : "";
+                return prefix + task.Message + suffix;
+            }
         }
     }
 
@@ -156,7 +158,10 @@ internal sealed class TaskCoordinator {
     internal event Action<ActiveTaskItem>? TaskCancelled;
     internal event Func<Exception, string?, Task>? TaskFailed;
 
-    internal bool IsKeyActive(string key) => ActiveTasks.Any(item => item.Key == key);
+    internal bool IsKeyActive(string key) {
+        lock (_slotLock)
+            return ActiveTasks.Any(item => item.Key == key);
+    }
 
     internal Task<TaskRunStatus> RunAsync(TaskOptions options, Func<CancellationToken, Task> operation) =>
         RunAsync(options, (_, token) => operation(token));
@@ -178,28 +183,27 @@ internal sealed class TaskCoordinator {
 
         var task = new ActiveTaskItem(Interlocked.Increment(ref _nextId), options, OnTaskUpdated);
 
-        if (slot is not null && options.Conflict == TaskConflictPolicy.ReplacePrevious) {
-            ActiveTaskItem? previous;
-            lock (_slotLock) {
-                previous = slot.Current;
+        ActiveTaskItem? previousToCancel = null;
+        lock (_slotLock) {
+            if (slot is not null && options.Conflict == TaskConflictPolicy.ReplacePrevious) {
+                previousToCancel = slot.Current;
+                slot.Current = task;
+                if (previousToCancel is not null) {
+                    previousToCancel.Superseded = true;
+                    ActiveTasks.Remove(previousToCancel);
+                }
+            } else if (slot is not null && options.Conflict == TaskConflictPolicy.RejectIfRunning) {
                 slot.Current = task;
             }
-            if (previous is not null) {
-                previous.Superseded = true;
-                previous.Cancel();
-                ActiveTasks.Remove(previous);
-            }
-        } else if (slot is not null && options.Conflict == TaskConflictPolicy.RejectIfRunning) {
-            lock (_slotLock)
-                slot.Current = task;
+
+            if (slot is not null && options.Conflict == TaskConflictPolicy.Queue && slot.Gate.CurrentCount == 0)
+                task.IsWaiting = true;
+
+            ActiveTasks.Add(task);
+            if (!task.IsWaiting || _primaryTask is null)
+                _primaryTask = task;
         }
-
-        if (slot is not null && options.Conflict == TaskConflictPolicy.Queue && slot.Gate.CurrentCount == 0)
-            task.IsWaiting = true;
-
-        ActiveTasks.Add(task);
-        if (!task.IsWaiting || _primaryTask is null)
-            _primaryTask = task;
+        previousToCancel?.Cancel();
         NotifyStateChanged();
 
         var status = TaskRunStatus.Completed;
@@ -209,13 +213,17 @@ internal sealed class TaskCoordinator {
             if (slot is not null && options.Conflict == TaskConflictPolicy.Queue) {
                 await slot.Gate.WaitAsync(task.Token);
                 holdsGate = true;
-                lock (_slotLock)
+                var wasWaiting = false;
+                lock (_slotLock) {
                     slot.Current = task;
-                if (task.IsWaiting) {
-                    task.IsWaiting = false;
-                    _primaryTask = task;
-                    NotifyStateChanged();
+                    if (task.IsWaiting) {
+                        task.IsWaiting = false;
+                        _primaryTask = task;
+                        wasWaiting = true;
+                    }
                 }
+                if (wasWaiting)
+                    NotifyStateChanged();
             }
 
             await operation(task, task.Token);
@@ -231,20 +239,19 @@ internal sealed class TaskCoordinator {
             if (!task.Superseded)
                 failure = exception;
         } finally {
-            if (slot is not null) {
-                lock (_slotLock) {
-                    if (ReferenceEquals(slot.Current, task))
-                        slot.Current = null;
-                }
+            lock (_slotLock) {
+                if (slot is not null && ReferenceEquals(slot.Current, task))
+                    slot.Current = null;
+
+                ActiveTasks.Remove(task);
+                if (ReferenceEquals(_primaryTask, task))
+                    _primaryTask = ActiveTasks.LastOrDefault(item => !item.IsWaiting) ?? ActiveTasks.LastOrDefault();
             }
 
             if (holdsGate)
                 slot!.Gate.Release();
 
-            ActiveTasks.Remove(task);
             task.DisposeCancellation();
-            if (ReferenceEquals(_primaryTask, task))
-                _primaryTask = ActiveTasks.LastOrDefault(item => !item.IsWaiting) ?? ActiveTasks.LastOrDefault();
             NotifyStateChanged();
         }
 
@@ -262,25 +269,27 @@ internal sealed class TaskCoordinator {
         ActiveTaskItem[] matching;
         lock (_slotLock) {
             matching = ActiveTasks.Where(item => item.Key == key).ToArray();
-            if (supersede && _slots.TryGetValue(key, out var slot) && slot.Current is not null && matching.Contains(slot.Current))
-                slot.Current = null;
-        }
-        foreach (var task in matching) {
             if (supersede) {
-                task.Superseded = true;
-                ActiveTasks.Remove(task);
+                if (_slots.TryGetValue(key, out var slot) && slot.Current is not null && matching.Contains(slot.Current))
+                    slot.Current = null;
+                foreach (var task in matching) {
+                    task.Superseded = true;
+                    ActiveTasks.Remove(task);
+                }
+                if (_primaryTask is not null && !ActiveTasks.Contains(_primaryTask))
+                    _primaryTask = ActiveTasks.LastOrDefault(item => !item.IsWaiting) ?? ActiveTasks.LastOrDefault();
             }
+        }
+        foreach (var task in matching)
             task.Cancel();
-        }
-        if (supersede && matching.Length > 0) {
-            if (_primaryTask is not null && !ActiveTasks.Contains(_primaryTask))
-                _primaryTask = ActiveTasks.LastOrDefault(item => !item.IsWaiting) ?? ActiveTasks.LastOrDefault();
+        if (supersede && matching.Length > 0)
             NotifyStateChanged();
-        }
     }
 
     internal void CancelNonBlockingTasks() {
-        var targets = ActiveTasks.Where(item => !item.BlocksExit).ToArray();
+        ActiveTaskItem[] targets;
+        lock (_slotLock)
+            targets = ActiveTasks.Where(item => !item.BlocksExit).ToArray();
         foreach (var task in targets) {
             task.Superseded = true;
             task.Cancel();

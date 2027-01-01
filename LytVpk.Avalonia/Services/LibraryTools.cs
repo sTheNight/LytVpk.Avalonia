@@ -10,7 +10,7 @@ internal sealed record ModConflictReport(int CheckedCount, IReadOnlyList<ModConf
 internal static partial class LibraryTools {
     public static ModConflictReport FindConflicts(IReadOnlyList<ModItem> mods, CancellationToken token) {
         var entries = new Dictionary<string, List<ModItem>>(StringComparer.OrdinalIgnoreCase);
-        var enabled = mods.Where(item => item.Location != ModLocation.Disabled && !item.Hidden && item.Warning is null).ToArray();
+        var enabled = mods.Where(item => item.Location != ModLocation.Disabled && item.Warning is null).ToArray();
         foreach (var mod in enabled) {
             token.ThrowIfCancellationRequested();
             var paths = VpkArchive.Open(mod.Path).Entries.Select(entry => entry.Name).Distinct(StringComparer.OrdinalIgnoreCase);

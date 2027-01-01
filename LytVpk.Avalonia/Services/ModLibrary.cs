@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace LytVpk.Avalonia.Services;
@@ -12,16 +13,16 @@ namespace LytVpk.Avalonia.Services;
 internal enum ModLocation { Addons, Workshop, Disabled }
 
 internal sealed record ModItem(
-    string Path, ModLocation Location, string Title, string Category, string[] Tags, bool Hidden,
+    string Path, ModLocation Location, string Title, string Category, string[] Tags,
     long Size, DateTime Modified, string? Author, string? Description, string? WorkshopId,
-    string? Warning, int FileCount) {
+    string? Warning, int FileCount, DateTimeOffset? InstalledUpdatedAt = null) {
     public string Name => System.IO.Path.GetFileName(Path);
     public string SizeText => Files.FormatSize(Size);
     public string ModifiedText => Modified.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
     public bool IsDisabled => Location == ModLocation.Disabled;
-    public bool IsEnabled => !IsDisabled && !Hidden;
+    public bool IsEnabled => !IsDisabled;
     public bool HasWarning => Warning is not null;
-    public string StatusLabel => IsDisabled ? "已禁用" : Hidden ? "已隐藏" : "已启用";
+    public string StatusLabel => IsDisabled ? "已禁用" : "已启用";
     public string Source => Location switch {
         ModLocation.Workshop => "创意工坊",
         ModLocation.Disabled => "禁用目录",
@@ -46,9 +47,21 @@ internal sealed record BatchResult(int Count, IReadOnlyList<string> Errors) {
         : $"{action} {Count} 个 Mod，{Errors.Count} 项失败。\n{string.Join('\n', Errors)}";
 }
 
+internal sealed record ModMetadataEdit(
+    string? Title,
+    string? Author,
+    string? Description,
+    string? WorkshopId,
+    DateTimeOffset? TimeUpdated = null,
+    string? PreviewUrl = null,
+    string? CoverUrl = null);
+
 internal static partial class ModLibrary {
-    private static readonly string[] SidecarExtensions = [".jpg", ".jpeg", ".png", ".gif", ".meta"];
+    private static readonly string[] ImageSidecarExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp"];
+    private static readonly string[] SidecarExtensions = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".meta"];
     private static readonly string[] ImportExtensions = [".vpk", ".zip", ".rar", ".7z"];
+    private const int MaxThumbnailSize = 8 * 1024 * 1024;
+    private static readonly Lock MetadataLock = new();
     public static bool CanImport(string path) => ImportExtensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
     public static bool CanImportDrop(string path) => CanImport(path) || Directory.Exists(path);
 
@@ -173,6 +186,7 @@ internal static partial class ModLibrary {
         string? description = null;
         string? workshopId = null;
         string? warning = null;
+        DateTimeOffset? installedUpdatedAt = null;
         var count = 0;
         long size = 0;
         var modified = DateTime.MinValue;
@@ -204,28 +218,223 @@ internal static partial class ModLibrary {
         }
 
         var metadataPath = Path.ChangeExtension(path, ".meta");
-        if (useWorkshopMetadata && File.Exists(metadataPath)) {
+        if (File.Exists(metadataPath)) {
             try {
                 using var metadata = JsonDocument.Parse(File.ReadAllBytes(metadataPath));
-                title = ReadProperty(metadata.RootElement, "title") ?? title;
-                author = ReadProperty(metadata.RootElement, "author") ?? author;
-                description = ReadProperty(metadata.RootElement, "description") ?? description;
-                workshopId = ReadProperty(metadata.RootElement, "workshop_id") ?? workshopId;
+                var root = metadata.RootElement;
+                JsonElement manualElement = default;
+                var hasManual = root.ValueKind == JsonValueKind.Object &&
+                                root.TryGetProperty("lytvpk_manual", out manualElement) &&
+                                manualElement.ValueKind == JsonValueKind.Object;
+                bool IsManual(string key) =>
+                    hasManual && manualElement.TryGetProperty(key, out var flag) && flag.ValueKind == JsonValueKind.True;
+
+                if (useWorkshopMetadata || IsManual("title"))
+                    title = ReadProperty(root, "title") ?? title;
+                if (useWorkshopMetadata || IsManual("author"))
+                    author = ReadProperty(root, "author") ?? author;
+                if (useWorkshopMetadata || IsManual("description"))
+                    description = ReadProperty(root, "description") ?? description;
+
+                if (hasManual && manualElement.TryGetProperty("unbound", out var unboundFlag) &&
+                    unboundFlag.ValueKind == JsonValueKind.True) {
+                    workshopId = null;
+                } else if (useWorkshopMetadata || hasManual) {
+                    workshopId = ReadProperty(root, "workshop_id") ?? workshopId;
+                }
+
+                installedUpdatedAt = ReadTimestamp(root, "installed_time_updated")
+                    ?? ReadTimestamp(root, "time_updated")
+                    ?? ReadTimestamp(root, "downloaded_at");
             } catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException) { }
         }
 
-        var cleanName = tag.Success ? tag.Groups[2].Value : info.Name.TrimStart('_');
+        var cleanName = tag.Success ? tag.Groups[2].Value : info.Name;
         var stem = Path.GetFileNameWithoutExtension(cleanName);
-        workshopId ??= WorkshopService.TryParseId(stem);
+        if (!IsUnbound(metadataPath))
+            workshopId ??= WorkshopService.TryParseId(stem);
         return new(path, location, string.IsNullOrWhiteSpace(title) ? stem : title,
-            explicitTags.FirstOrDefault() ?? category, explicitTags.Skip(1).ToArray(), info.Name.StartsWith('_'),
-            size, modified, author, description, workshopId, warning, count);
+            explicitTags.FirstOrDefault() ?? category, explicitTags.Skip(1).ToArray(),
+            size, modified, author, description, workshopId, warning, count, installedUpdatedAt);
+    }
+
+    private static bool IsUnbound(string metadataPath) {
+        if (!File.Exists(metadataPath))
+            return false;
+        try {
+            using var metadata = JsonDocument.Parse(File.ReadAllBytes(metadataPath));
+            return metadata.RootElement.ValueKind == JsonValueKind.Object &&
+                   metadata.RootElement.TryGetProperty("lytvpk_manual", out var manual) &&
+                   manual.ValueKind == JsonValueKind.Object &&
+                   manual.TryGetProperty("unbound", out var flag) &&
+                   flag.ValueKind == JsonValueKind.True;
+        } catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException) {
+            return false;
+        }
+    }
+
+    public static string? FindSidecarThumbnail(string vpkPath) {
+        foreach (var extension in ImageSidecarExtensions) {
+            var candidate = Path.ChangeExtension(vpkPath, extension);
+            if (File.Exists(candidate))
+                return candidate;
+        }
+        return null;
+    }
+
+    public static string SaveThumbnailFile(string vpkPath, string sourceImagePath) {
+        var extension = Path.GetExtension(sourceImagePath).ToLowerInvariant();
+        if (!ImageSidecarExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidDataException("仅支持 JPG、PNG、GIF 或 WebP 图片。");
+        var info = new FileInfo(sourceImagePath);
+        if (!info.Exists)
+            throw new FileNotFoundException("找不到所选图片文件。", sourceImagePath);
+        if (info.Length is 0 or > MaxThumbnailSize)
+            throw new InvalidDataException("封面图片大小必须在 1 字节到 8 MB 之间。");
+        return SaveThumbnailBytes(vpkPath, File.ReadAllBytes(sourceImagePath), extension);
+    }
+
+    public static string SaveThumbnailBytes(string vpkPath, byte[] bytes, string extension) {
+        var ext = extension.StartsWith('.') ? extension.ToLowerInvariant() : "." + extension.ToLowerInvariant();
+        if (ext == ".jpeg")
+            ext = ".jpg";
+        if (!ImageSidecarExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+            throw new InvalidDataException("仅支持 JPG、PNG、GIF 或 WebP 图片。");
+        if (bytes.Length is 0 or > MaxThumbnailSize)
+            throw new InvalidDataException("封面图片大小必须在 1 字节到 8 MB 之间。");
+
+        var target = Path.ChangeExtension(vpkPath, ext);
+        Files.AtomicWrite(target, temp => File.WriteAllBytes(temp, bytes), overwrite: true);
+        foreach (var otherExt in ImageSidecarExtensions) {
+            var other = Path.ChangeExtension(vpkPath, otherExt);
+            if (!Files.PathComparer.Equals(other, target) && File.Exists(other))
+                File.Delete(other);
+        }
+        return target;
+    }
+
+    public static void RemoveThumbnail(string vpkPath) {
+        foreach (var ext in ImageSidecarExtensions) {
+            var path = Path.ChangeExtension(vpkPath, ext);
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+    }
+
+    public static void SaveMetadata(ModItem item, ModMetadataEdit edit) {
+        if (item.Location == ModLocation.Workshop)
+            throw new InvalidOperationException("请先将工坊 Mod 转移到本地再编辑信息。");
+
+        var rawId = edit.WorkshopId?.Trim();
+        string? canonicalId = null;
+        if (!string.IsNullOrEmpty(rawId)) {
+            canonicalId = WorkshopService.TryParseId(rawId)
+                ?? throw new InvalidDataException("工坊 ID 无效，请输入数字 ID 或 Steam 工坊链接。");
+        }
+
+        lock (MetadataLock) {
+            var metaPath = Path.ChangeExtension(item.Path, ".meta");
+            var obj = ReadMetaObject(metaPath);
+
+            var title = edit.Title?.Trim();
+            var author = edit.Author?.Trim();
+            var description = edit.Description?.Trim();
+
+            var manual = obj["lytvpk_manual"] as JsonObject ?? new JsonObject();
+            SetOrRemove(obj, "title", title);
+            SetOrRemove(obj, "author", author);
+            SetOrRemove(obj, "description", description);
+            manual["title"] = !string.IsNullOrEmpty(title);
+            manual["author"] = !string.IsNullOrEmpty(author);
+            manual["description"] = !string.IsNullOrEmpty(description);
+
+            if (canonicalId is not null) {
+                obj["workshop_id"] = canonicalId;
+                manual["unbound"] = false;
+            } else {
+                obj.Remove("workshop_id");
+                manual["unbound"] = true;
+            }
+            obj["lytvpk_manual"] = manual;
+
+            if (edit.PreviewUrl is not null)
+                obj["preview_url"] = edit.PreviewUrl;
+            if (edit.CoverUrl is not null)
+                obj["cover_url"] = edit.CoverUrl;
+            if (edit.TimeUpdated is { } updated) {
+                var stamp = updated.ToUniversalTime().ToString("O");
+                obj["time_updated"] = stamp;
+                obj["installed_time_updated"] = stamp;
+            }
+
+            WriteMetaObject(metaPath, obj);
+        }
+    }
+
+    internal static void WriteWorkshopDownloadMeta(string vpkPath, WorkshopItem item, bool overwrite) {
+        lock (MetadataLock) {
+            var metaPath = Path.ChangeExtension(vpkPath, ".meta");
+            var obj = overwrite && File.Exists(metaPath) ? ReadMetaObject(metaPath) : new JsonObject();
+            var manual = obj["lytvpk_manual"] as JsonObject;
+            bool IsManual(string key) => manual is not null && manual.TryGetPropertyValue(key, out var node) &&
+                node is JsonValue val && val.TryGetValue<bool>(out var flag) && flag;
+
+            obj["workshop_id"] = item.Id;
+            if (!IsManual("title"))
+                SetOrRemove(obj, "title", item.Title);
+            if (!IsManual("author"))
+                SetOrRemove(obj, "author", item.Author);
+            if (!IsManual("description"))
+                SetOrRemove(obj, "description", item.Description);
+
+            SetOrRemove(obj, "preview_url", item.PreviewUrl);
+            SetOrRemove(obj, "cover_url", item.CoverUrl);
+            SetOrRemove(obj, "file_url", item.FileUrl);
+            obj["downloaded_at"] = DateTimeOffset.UtcNow.ToString("O");
+            if (item.UpdatedAt is { } updated) {
+                var stamp = updated.ToUniversalTime().ToString("O");
+                obj["time_updated"] = stamp;
+                obj["installed_time_updated"] = stamp;
+            }
+            obj.Remove("unavailable");
+            if (manual is not null) {
+                manual["unbound"] = false;
+                obj["lytvpk_manual"] = manual;
+            }
+
+            WriteMetaObject(metaPath, obj);
+        }
+    }
+
+    private static JsonObject ReadMetaObject(string metaPath) {
+        if (!File.Exists(metaPath))
+            return new JsonObject();
+        try {
+            var parsed = JsonNode.Parse(File.ReadAllBytes(metaPath));
+            return parsed as JsonObject ?? new JsonObject();
+        } catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException) {
+            return new JsonObject();
+        }
+    }
+
+    private static void WriteMetaObject(string metaPath, JsonObject obj) {
+        Files.AtomicWrite(metaPath, temp => {
+            var json = obj.ToJsonString(StateStore.Json);
+            File.WriteAllText(temp, json, new UTF8Encoding(false));
+        }, overwrite: true);
+    }
+
+    private static void SetOrRemove(JsonObject obj, string key, string? value) {
+        if (string.IsNullOrWhiteSpace(value))
+            obj.Remove(key);
+        else
+            obj[key] = value;
     }
 
     public static byte[]? ReadPreview(ModItem item) {
-        foreach (var extension in SidecarExtensions[..^1]) {
+        foreach (var extension in ImageSidecarExtensions) {
             var image = new FileInfo(Path.ChangeExtension(item.Path, extension));
-            if (image.Exists && image.Length <= 8 * 1024 * 1024)
+            if (image.Exists && image.Length <= MaxThumbnailSize)
                 return File.ReadAllBytes(image.FullName);
         }
 
@@ -290,10 +499,8 @@ internal static partial class ModLibrary {
         var cleaned = tags.Split(['+', ',', '，'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
             .Select(tag => InvalidTag().Replace(tag, "_")).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var match = FilenameTag().Match(item.Name);
-        var name = match.Success ? match.Groups[2].Value : item.Name.TrimStart('_');
-        var prefix = item.Hidden ? "_" : "";
-        if (cleaned.Length > 0)
-            prefix += $"[{string.Join('+', cleaned)}]";
+        var name = match.Success ? match.Groups[2].Value : item.Name;
+        var prefix = cleaned.Length > 0 ? $"[{string.Join('+', cleaned)}]" : "";
         return Rename(item, prefix + name);
     }
 
@@ -517,7 +724,24 @@ internal static partial class ModLibrary {
         value.ValueKind == JsonValueKind.Object && value.TryGetProperty(key, out var item) && item.ValueKind == JsonValueKind.String &&
         !string.IsNullOrWhiteSpace(item.GetString()) ? item.GetString() : null;
 
-    [GeneratedRegex("^_?\\[([^\\]]*)\\](.*)$")]
+    private static DateTimeOffset? ReadTimestamp(JsonElement value, string key) {
+        if (value.ValueKind != JsonValueKind.Object || !value.TryGetProperty(key, out var item))
+            return null;
+        if (item.ValueKind == JsonValueKind.Number && item.TryGetInt64(out var unix) && unix > 0)
+            return DateTimeOffset.FromUnixTimeSeconds(unix);
+        if (item.ValueKind == JsonValueKind.String) {
+            var text = item.GetString()?.Trim();
+            if (string.IsNullOrEmpty(text))
+                return null;
+            if (long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedUnix) && parsedUnix > 0)
+                return DateTimeOffset.FromUnixTimeSeconds(parsedUnix);
+            if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var dto))
+                return dto;
+        }
+        return null;
+    }
+
+    [GeneratedRegex("^\\[([^\\]]*)\\](.*)$")]
     private static partial Regex FilenameTag();
 
     [GeneratedRegex("""[<>:"/\\|?*\[\],+\x00-\x1F]""")]

@@ -3,13 +3,17 @@
              xmlns:svc="using:LytVpk.Avalonia.Services"
              xmlns:vm="using:LytVpk.Avalonia.ViewModels"
              xmlns:controls="using:LytVpk.Avalonia.Controls"
-             x:Class="LytVpk.Avalonia.Views.DownloadTasksView" x:DataType="vm:DownloadsViewModel">
+             x:Class="LytVpk.Avalonia.Views.DownloadTasksView"
+             x:Name="TasksView"
+             x:DataType="vm:DownloadsViewModel">
     <StackPanel Margin="0,12,0,0" Spacing="16">
-        <Border Classes="card reveal" Classes.shown="{Binding HasActiveTasks}" IsVisible="{Binding HasActiveTasks}" ClipToBounds="True">
+        <Border Classes="card reveal" Classes.shown="{Binding HasAnyTasks}" IsVisible="{Binding HasAnyTasks}" ClipToBounds="True">
             <Grid RowDefinitions="Auto,Auto">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="16,10" MinHeight="32">
                     <TextBlock Text="下载队列" Classes="sectionTitle" VerticalAlignment="Center" />
                     <StackPanel Grid.Column="1" Classes="actions">
+                        <Button Content="重试失败" Command="{Binding RetryAllFailedCommand}" IsVisible="{Binding HasFailedTasks}" />
+                        <Button Content="清除失败" Command="{Binding ClearFailedTasksCommand}" IsVisible="{Binding HasFailedTasks}" />
                         <Button Content="{Binding CancelSelectedLabel}" Command="{Binding CancelSelectedDownloadsCommand}"
                                 IsVisible="{Binding HasSelectedTasks}" />
                         <Button Content="全部取消" Command="{Binding CancelDownloadsCommand}"
@@ -17,23 +21,44 @@
                     </StackPanel>
                 </Grid>
                 <ListBox Classes="dataList" Grid.Row="1" ItemsSource="{Binding ActiveTasks}" SelectedItems="{Binding SelectedTasks}"
-                         SelectionMode="Multiple" IsVisible="{Binding HasActiveTasks}" Padding="6,0,6,8"
+                         SelectionMode="Multiple" Padding="6,0,6,8"
                          AutomationProperties.Name="当前下载任务">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="vm:DownloadTaskViewModel">
-                            <Grid ColumnDefinitions="76,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="3" ColumnSpacing="10" Margin="4,5" MinHeight="36">
+                            <Grid ColumnDefinitions="76,*,Auto" RowDefinitions="Auto,Auto" RowSpacing="4" ColumnSpacing="10" Margin="4,6" MinHeight="44">
                                 <controls:WorkshopCover PreviewUrl="{Binding PreviewUrl}" Grid.RowSpan="2" Width="76" Height="44" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
-                                <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Classes="reveal" Classes.shown="{Binding IsRunning}" IsVisible="{Binding IsRunning}" VerticalAlignment="Center" Spacing="5">
-                                    <TextBlock Text="{Binding SizeText}" Classes="secondary" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Title}" />
+                                    <TextBlock IsVisible="{Binding HasCoverStatus}" Text="{Binding CoverStatusText}"
+                                               Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock IsVisible="{Binding HasErrorMessage}" Text="{Binding ErrorMessage}"
+                                               Foreground="{DynamicResource DisabledText}" FontSize="12"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ErrorMessage}" />
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" IsVisible="{Binding ShowProgress}"
+                                            VerticalAlignment="Center" Spacing="4">
+                                    <TextBlock Text="{Binding SizeText}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
                                     <Border ClipToBounds="True">
                                         <ProgressBar Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}" MinWidth="0"
                                                      AutomationProperties.Name="物品下载进度" />
                                     </Border>
                                 </StackPanel>
-                                <TextBlock Grid.Column="2" Text="{Binding Status}" Classes="secondary" Classes.eyebrow="{Binding IsRunning}"
-                                           VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="2" Grid.RowSpan="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Border Classes="statusBadge" Classes.negative="{Binding IsFailed}">
+                                        <TextBlock Text="{Binding Status}" />
+                                    </Border>
+                                    <Button Classes="iconAction" IsVisible="{Binding IsFailed}"
+                                            Command="{Binding #TasksView.((vm:DownloadsViewModel)DataContext).RetryTaskCommand}"
+                                            CommandParameter="{Binding}" ToolTip.Tip="重试" AutomationProperties.Name="重试任务">
+                                        <LucideIcon Kind="RotateCw" Size="14" />
+                                    </Button>
+                                    <Button Classes="iconAction"
+                                            Command="{Binding #TasksView.((vm:DownloadsViewModel)DataContext).CancelTaskCommand}"
+                                            CommandParameter="{Binding}" ToolTip.Tip="取消" AutomationProperties.Name="取消任务">
+                                        <LucideIcon Kind="X" Size="14" />
+                                    </Button>
+                                </StackPanel>
                             </Grid>
                         </DataTemplate>
                     </ListBox.ItemTemplate>

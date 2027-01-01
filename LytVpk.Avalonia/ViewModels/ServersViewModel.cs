@@ -20,7 +20,15 @@ internal sealed partial class ServersViewModel : ObservableObject {
     private const string RefreshKey = "servers-refresh";
     private const string PlayersKey = "servers-players";
 
+    private static readonly IReadOnlyList<SelectOption> SortList = [
+        new("权重排序", "weight"),
+        new("在线人数", "players"),
+        new("名称排序", "name")
+    ];
+
     private readonly WorkspaceViewModel _workspace;
+    public IReadOnlyList<SelectOption> SortOptions => SortList;
+    [ObservableProperty] public partial SelectOption? SelectedSort { get; set; } = SortList[0];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Empty))]
     public partial IReadOnlyList<ServerRow> Servers { get; private set; } = [];
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRecent))]
@@ -36,16 +44,98 @@ internal sealed partial class ServersViewModel : ObservableObject {
         Update();
     }
 
+    partial void OnSelectedSortChanged(SelectOption? value) {
+        if (Servers.Count <= 1)
+            return;
+        var selected = Selected?.Address;
+        Servers = ApplySort(Servers);
+        Selected = Servers.FirstOrDefault(row => row.Address == selected);
+    }
+
+    private ServerRow[] ApplySort(IEnumerable<ServerRow> rows) {
+        var mode = SelectedSort?.Value ?? "weight";
+        return mode switch {
+            "players" => rows
+                .OrderByDescending(r => r.IsOnline)
+                .ThenByDescending(r => r.Info?.Players ?? -1)
+                .ThenByDescending(r => r.Server.Weight)
+                .ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray(),
+            "name" => rows
+                .OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray(),
+            _ => rows
+                .OrderByDescending(r => r.Server.Weight)
+                .ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToArray()
+        };
+    }
+
     private void Update() {
         var selected = Selected?.Address;
         var previous = Servers.GroupBy(row => row.Address, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
-        Servers = (_workspace.State.ServerData.Servers ?? []).Where(item => !string.IsNullOrWhiteSpace(item.Address))
-            .OrderByDescending(item => item.Weight).ThenBy(item => item.Name)
-            .Select(item => previous.GetValueOrDefault(item.Address) is { } row ? row with { Server = item } : new ServerRow(item))
-            .ToArray();
+        var rows = (_workspace.State.ServerData.Servers ?? []).Where(item => !string.IsNullOrWhiteSpace(item.Address))
+            .Select(item => previous.GetValueOrDefault(item.Address) is { } row ? row with { Server = item } : new ServerRow(item));
+        Servers = ApplySort(rows);
         Selected = Servers.FirstOrDefault(row => row.Address == selected);
         Recent = _workspace.State.ServerData.RecentServers ?? [];
+    }
+
+    internal static (List<SavedServer> Added, int Skipped, List<string> Errors) ParseBatchServers(
+        string input, IReadOnlyList<SavedServer> existing) {
+        var added = new List<SavedServer>();
+        var errors = new List<string>();
+        var skipped = 0;
+
+        var seenAddresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in existing) {
+            if (!string.IsNullOrWhiteSpace(item.Address)) {
+                try { seenAddresses.Add(ServerAddress.Parse(item.Address).Value); } catch (FormatException) { }
+            }
+            if (!string.IsNullOrWhiteSpace(item.Name))
+                usedNames.Add(item.Name.Trim());
+        }
+
+        var nextNumber = 1;
+        string NextAutoName() {
+            while (usedNames.Contains($"服务器{nextNumber}"))
+                nextNumber++;
+            var candidate = $"服务器{nextNumber++}";
+            usedNames.Add(candidate);
+            return candidate;
+        }
+
+        var lines = input.Split(["\r\n", "\r", "\n"], StringSplitOptions.None);
+        for (var i = 0; i < lines.Length; i++) {
+            var line = lines[i].Trim();
+            if (line.Length == 0)
+                continue;
+
+            var commaIndex = line.IndexOfAny([',', '，']);
+            var addressText = commaIndex >= 0 ? line[..commaIndex].Trim() : line;
+            var nameText = commaIndex >= 0 ? line[(commaIndex + 1)..].Trim() : "";
+
+            string canonical;
+            try {
+                canonical = ServerAddress.Parse(addressText).Value;
+            } catch (FormatException exception) {
+                errors.Add($"第 {i + 1} 行：{exception.Message}");
+                continue;
+            }
+
+            if (!seenAddresses.Add(canonical)) {
+                skipped++;
+                continue;
+            }
+
+            var name = string.IsNullOrEmpty(nameText) ? NextAutoName() : nameText;
+            usedNames.Add(name);
+            added.Add(new(name, canonical, 0));
+        }
+
+        return (added, skipped, errors);
     }
 
     internal Task AddProtocolAsync(string name, string address) =>
@@ -61,6 +151,45 @@ internal sealed partial class ServersViewModel : ObservableObject {
 
     [RelayCommand] private Task AddAsync() => EditAsync(null);
     [RelayCommand] private Task EditSelectedAsync() => Selected is { } row ? EditAsync(row.Server) : Task.CompletedTask;
+
+    [RelayCommand]
+    private async Task BatchAddAsync() {
+        var draft = "";
+        while (true) {
+            var input = await _workspace.Desktop.EditAsync(
+                "批量添加服务器",
+                "每行一个地址，名称可选（逗号分隔）",
+                draft,
+                "添加",
+                multiline: true);
+            if (input is null) {
+                _workspace.SetStatus("已取消批量添加。");
+                return;
+            }
+
+            draft = input;
+            var existing = _workspace.State.ServerData.Servers ?? [];
+            var (added, skipped, errors) = ParseBatchServers(input, existing);
+            if (errors.Count > 0) {
+                await _workspace.Desktop.ShowAsync("格式有误", string.Join('\n', errors));
+                continue;
+            }
+
+            if (added.Count == 0) {
+                _workspace.SetStatus(skipped > 0 ? $"跳过 {skipped} 个重复地址。" : "未输入服务器地址。");
+                return;
+            }
+
+            var servers = existing.ToList();
+            servers.AddRange(added);
+            _workspace.State.SaveServers(_workspace.State.ServerData with { Servers = servers });
+            Update();
+            _workspace.SetStatus(skipped > 0
+                ? $"已添加 {added.Count} 个服务器，跳过 {skipped} 个重复。"
+                : $"已添加 {added.Count} 个服务器。");
+            return;
+        }
+    }
 
     private Task EditAsync(SavedServer? item) => _workspace.RunActionAsync(async () => {
         if (await _workspace.Desktop.EditServerAsync(item, direct: false) is { } result)
@@ -114,7 +243,7 @@ internal sealed partial class ServersViewModel : ObservableObject {
             }));
             token.ThrowIfCancellationRequested();
             var oldSelection = Selected?.Address;
-            Servers = refreshed;
+            Servers = ApplySort(refreshed);
             Selected = Servers.FirstOrDefault(row => row.Address == oldSelection);
             _workspace.SetStatus($"查询完成 · {refreshed.Count(row => row.Info is not null)} / {refreshed.Length} 台服务器响应。");
         });

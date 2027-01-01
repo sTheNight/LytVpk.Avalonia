@@ -26,6 +26,8 @@ public class TaskSystemTests {
         }
         public Task ShowModDetailsAsync(ModDetailsViewModel details) => Task.CompletedTask;
         public Task ShowConflictsAsync(ConflictResultsViewModel conflicts) => Task.CompletedTask;
+        public Task ShowProblemModScanAsync(ProblemModScanViewModel scanner) => Task.CompletedTask;
+        public Task ShowModUpdatesAsync(ModUpdatesViewModel updates) => Task.CompletedTask;
         public Task<bool> ConfirmAsync(string title, string message, string action) =>
             OnConfirm?.Invoke(title, message, action) ?? Task.FromResult(true);
         public Task<string?> EditAsync(string title, string label, string value, string action, bool multiline = false) => Task.FromResult<string?>(null);
@@ -298,7 +300,7 @@ public class TaskSystemTests {
             var firstFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var secondFinished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-            workspace.Downloads.DownloadHandler = (_, item, _, _, _) => {
+            workspace.Downloads.DownloadHandler = (_, item, _, _, _, _) => {
                 downloadedIds.Add(item.Id);
                 var file = Path.Combine(addons, $"{item.Id}.vpk");
                 File.WriteAllText(file, "stub");
@@ -358,7 +360,7 @@ public class TaskSystemTests {
             var workspace = new WorkspaceViewModel(state, desktop);
 
             var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            workspace.Downloads.DownloadHandler = async (_, _, _, _, token) => {
+            workspace.Downloads.DownloadHandler = async (_, _, _, _, _, token) => {
                 started.TrySetResult();
                 await Task.Delay(Timeout.Infinite, token);
                 return "";

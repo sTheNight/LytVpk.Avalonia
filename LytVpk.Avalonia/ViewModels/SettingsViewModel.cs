@@ -46,6 +46,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanProbeIp))] public partial bool IsProbingIps { get; private set; }
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
     [ObservableProperty] public partial bool PreferPermanentDelete { get; set; }
+    [ObservableProperty] public partial int MaxConcurrentDownloads { get; set; } = 3;
     [ObservableProperty] public partial string SnapshotFolder { get; private set; }
     public bool IsCustomApi => SelectedApiLine?.Value == NetworkConfig.ApiCustom;
     public bool IsManualProxy => SelectedProxyMode?.Value == NetworkConfig.ProxyManual;
@@ -75,6 +76,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         RefreshNetworkStatuses();
         KeepWorkshopMetadata = settings.WorkshopMetaEnabled != false;
         PreferPermanentDelete = settings.PreferPermanentDelete == true;
+        MaxConcurrentDownloads = Math.Clamp(settings.MaxConcurrentDownloads ?? 3, 1, 6);
         SnapshotFolder = _workspace.State.SnapshotDirectory;
         _loading = false;
     }
@@ -322,6 +324,15 @@ internal sealed partial class SettingsViewModel : ObservableObject {
 
         if (TrySave(settings with { PreferPermanentDelete = value }))
             _workspace.Mods.RefreshDeleteMode();
+    }
+
+    partial void OnMaxConcurrentDownloadsChanged(int value) {
+        var clamped = Math.Clamp(value, 1, 6);
+        var settings = _workspace.State.Settings;
+        if (_loading || clamped == Math.Clamp(settings.MaxConcurrentDownloads ?? 3, 1, 6))
+            return;
+
+        TrySave(settings with { MaxConcurrentDownloads = clamped });
     }
 
     private bool TrySave(AppSettings settings) {

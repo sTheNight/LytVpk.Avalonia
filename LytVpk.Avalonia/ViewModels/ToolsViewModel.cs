@@ -31,6 +31,18 @@ internal sealed partial class ToolsViewModel(WorkspaceViewModel workspace) : Obs
     }
 
     [RelayCommand]
+    private async Task ProblemScanAsync() {
+        try {
+            workspace.RequireAddons();
+        } catch (InvalidOperationException exception) {
+            workspace.Desktop.ShowNotification(DesktopNotificationType.Warning, "无法开始排查", exception.Message);
+            return;
+        }
+        var scanner = new ProblemModScanViewModel(workspace);
+        await workspace.Desktop.ShowProblemModScanAsync(scanner);
+    }
+
+    [RelayCommand]
     private Task CheckAsync() => ReportAsync("tools-check", "VPK 完整性检查", token => {
         var root = workspace.RequireAddons();
         var items = workspace.Mods.Items;
@@ -154,7 +166,7 @@ internal sealed partial class ToolsViewModel(WorkspaceViewModel workspace) : Obs
                 root = workspace.RequireAddons();
                 order = await Task.Run(() => LibraryTools.GetOrder(root), token);
                 if (string.IsNullOrEmpty(order))
-                    order = string.Join('\n', workspace.Mods.Items.Where(item => item.Location != ModLocation.Disabled && !item.Hidden)
+                    order = string.Join('\n', workspace.Mods.Items.Where(item => item.Location != ModLocation.Disabled)
                         .Select(item => item.Name).Distinct(StringComparer.OrdinalIgnoreCase));
             });
 

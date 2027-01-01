@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             x:Class="LytVpk.Avalonia.Views.ProblemModScanView"
+             x:DataType="vm:ProblemModScanViewModel">
+    <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource SurfaceBrush}">
+        <Grid Margin="24,22,24,14" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock Text="问题 Mod 二分排查" Classes="sectionTitle" />
+            <TextBlock Grid.Row="1" Text="二分定位异常 Mod，关闭窗口保留进度。"
+                       Classes="secondary" TextWrapping="Wrap" />
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="24,0,24,18" RowDefinitions="Auto,*" RowSpacing="12">
+            <Border IsVisible="{Binding HasError}" Background="{DynamicResource WarningFill}"
+                    BorderBrush="{DynamicResource WarningBorder}" BorderThickness="1" CornerRadius="6" Padding="12,8">
+                <TextBlock Text="{Binding ErrorMessage}" Foreground="{DynamicResource WarningText}" TextWrapping="Wrap" />
+            </Border>
+
+            <!-- Setup Phase -->
+            <Grid Grid.Row="1" IsVisible="{Binding IsSetup}" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+                <TextBlock Text="{Binding TotalCandidateCount, StringFormat='勾选排查期间保持启用的固定 Mod（共 {0} 个）'}"
+                           Classes="secondary" TextWrapping="Wrap" />
+                <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBox Text="{Binding Search, Mode=TwoWay}" PlaceholderText="搜索文件名或标题…" />
+                    <TextBlock Grid.Column="1" Text="{Binding FixedCount, StringFormat='已固定 {0} 个'}"
+                               Classes="secondary" VerticalAlignment="Center" />
+                </Grid>
+                <Border Grid.Row="2" Classes="card" MaxHeight="300" ClipToBounds="True">
+                    <ListBox Classes="dataList" ItemsSource="{Binding FilteredMods}"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             AutomationProperties.Name="选择固定启用的 Mod">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SelectableFixedMod">
+                                <CheckBox IsChecked="{Binding IsFixed, Mode=TwoWay}" HorizontalAlignment="Stretch" Padding="6,4">
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="{Binding Item.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Item.Name}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </CheckBox>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+            </Grid>
+
+            <!-- Running Phase -->
+            <StackPanel Grid.Row="1" IsVisible="{Binding IsRunning}" Spacing="14">
+                <Border Classes="card padded">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="{Binding StepTitle}" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding Session.Message}" TextWrapping="Wrap" LineHeight="20" />
+                        <UniformGrid Columns="2" Margin="0,4,0,0">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="当前启用" Classes="secondary" FontSize="12" />
+                                <TextBlock Text="{Binding EnabledCountText}" FontWeight="SemiBold" />
+                            </StackPanel>
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="暂时禁用" Classes="secondary" FontSize="12" />
+                                <TextBlock Text="{Binding DisabledCountText}" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </UniformGrid>
+                        <TextBlock IsVisible="{Binding HasFixedMods}" Text="{Binding FixedSummaryText}"
+                                   Classes="secondary" FontSize="12" TextWrapping="Wrap" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="进游戏测试后选择结果" Classes="secondary" />
+                <StackPanel Classes="actions">
+                    <Button Content="启动游戏测试" Command="{Binding LaunchGameCommand}" />
+                    <Button Classes="accent" Content="问题仍然存在" Command="{Binding ReportStillExistsCommand}" IsEnabled="{Binding !IsBusy}" />
+                    <Button Content="问题已消失" Command="{Binding ReportGoneCommand}" IsEnabled="{Binding !IsBusy}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Finished Phase -->
+            <StackPanel Grid.Row="1" IsVisible="{Binding IsFinished}" Spacing="14">
+                <Border Classes="card padded">
+                    <StackPanel Spacing="10">
+                        <TextBlock Text="{Binding StepTitle}" FontSize="16" FontWeight="SemiBold" />
+                        <SelectableTextBlock Text="{Binding Session.Message}" TextWrapping="Wrap" LineHeight="20" />
+                        <StackPanel IsVisible="{Binding HasSuspect}" Spacing="2" Margin="0,4,0,0">
+                            <TextBlock Text="疑似问题 Mod 文件" Classes="secondary" FontSize="12" />
+                            <SelectableTextBlock Text="{Binding Session.SuspectMod}" FontWeight="SemiBold" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="2" Classes="dialogFooter">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Classes="actions">
+                    <Button IsVisible="{Binding IsRunning}" Content="取消并恢复全部"
+                            Command="{Binding RestoreAndCancelCommand}" IsEnabled="{Binding !IsBusy}" />
+                    <Button IsVisible="{Binding IsFinished}" Content="重新排查"
+                            Command="{Binding ResetToSetupCommand}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Classes="actions">
+                    <Button x:Name="CloseButton" Content="关闭" Classes="dialogAction" Click="OnCloseClick" />
+                    <Button IsVisible="{Binding IsSetup}" Content="开始排查" Classes="accent dialogAction"
+                            Command="{Binding StartScanCommand}" IsEnabled="{Binding CanStart}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

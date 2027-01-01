@@ -10,7 +10,7 @@ internal static class ModelGeometry {
     public static string Report(IReadOnlyList<ModItem> mods, CancellationToken token) {
         var reports = new List<ModelStat>();
         var failures = new List<string>();
-        foreach (var mod in mods.Where(item => item.Location != ModLocation.Disabled && !item.Hidden)) {
+        foreach (var mod in mods.Where(item => item.Location != ModLocation.Disabled)) {
             token.ThrowIfCancellationRequested();
             try {
                 var archive = VpkArchive.Open(mod.Path);

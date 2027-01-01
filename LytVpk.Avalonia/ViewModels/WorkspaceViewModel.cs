@@ -15,6 +15,8 @@ internal interface IDesktopDialogs {
     Task ShowAsync(string title, string message);
     Task ShowModDetailsAsync(ModDetailsViewModel details);
     Task ShowConflictsAsync(ConflictResultsViewModel conflicts);
+    Task ShowProblemModScanAsync(ProblemModScanViewModel scanner);
+    Task ShowModUpdatesAsync(ModUpdatesViewModel updates);
     Task<bool> ConfirmAsync(string title, string message, string action);
     Task<string?> EditAsync(string title, string label, string value, string action, bool multiline = false);
     Task<ServerInput?> EditServerAsync(SavedServer? existing, bool direct);

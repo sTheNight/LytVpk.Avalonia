@@ -112,6 +112,27 @@ internal sealed class Dialogs {
             unbindClose: close => view.CloseRequested -= close);
     }
 
+    internal Task ShowProblemModScanAsync(ProblemModScanViewModel scanner) {
+        var view = new ProblemModScanView { DataContext = scanner };
+        return OpenCustomAsync("问题 Mod 排查", view, width: 660, focus: view.PrimaryFocusTarget,
+            dismissOnBackdrop: false, bindClose: close => view.CloseRequested += close,
+            unbindClose: close => view.CloseRequested -= close);
+    }
+
+    internal Task ShowModUpdatesAsync(ModUpdatesViewModel updates) {
+        var view = new ModUpdatesView { DataContext = updates };
+        return OpenCustomAsync("工坊 Mod 更新", view, width: 700, focus: view.PrimaryFocusTarget,
+            dismissOnBackdrop: true,
+            bindClose: close => {
+                view.CloseRequested += close;
+                updates.CloseRequested += close;
+            },
+            unbindClose: close => {
+                view.CloseRequested -= close;
+                updates.CloseRequested -= close;
+            });
+    }
+
     internal Task<bool> ConfirmAsync(string title, string message, string action) =>
         OpenAsync(title, Detail(message), action, () => true, null, true);
 

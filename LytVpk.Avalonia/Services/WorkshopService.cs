@@ -14,14 +14,19 @@ internal sealed record WorkshopItem {
     [JsonPropertyName("description")] public string? DetailDescription { get; init; }
     [JsonPropertyName("file_description")] public string? FileDescription { get; init; }
     [JsonPropertyName("preview_url")] public string? PreviewUrl { get; init; }
+    [JsonPropertyName("cover_url")] public string? CoverUrl { get; init; }
     [JsonPropertyName("file_url")] public string? FileUrl { get; init; }
     [JsonPropertyName("filename")] public string? FileName { get; init; }
     [JsonPropertyName("file_size"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
     public long? FileSize { get; init; }
+    [JsonPropertyName("time_updated"), JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)]
+    public long? TimeUpdated { get; init; }
     [JsonPropertyName("file_type")] public int FileType { get; init; }
     [JsonPropertyName("creator")] public string? Creator { get; init; }
     public string? Author { get; init; }
     [JsonIgnore] public string? AuthorLabel => string.IsNullOrWhiteSpace(Author) ? Creator : Author;
+    [JsonIgnore] public string? BestCoverUrl => WorkshopService.TryHttps(CoverUrl, out _) ? CoverUrl : PreviewUrl;
+    [JsonIgnore] public DateTimeOffset? UpdatedAt => TimeUpdated is > 0 ? DateTimeOffset.FromUnixTimeSeconds(TimeUpdated.Value) : null;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public long? Views { get; init; }
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] public long? Subscriptions { get; init; }
     [JsonIgnore] public bool HasSubscriptions => Subscriptions.HasValue;
@@ -287,25 +292,106 @@ internal static class WorkshopService {
             .Concat((item.ChildItems ?? []).Select(child => child.Id))
             .Concat((item.RequiredItems ?? []).Select(child => child.Id));
 
+    public static async Task<Dictionary<string, WorkshopItem>> FetchItemsAsync(string line, IReadOnlyList<string> ids,
+        CancellationToken token) {
+        var result = new Dictionary<string, WorkshopItem>(StringComparer.Ordinal);
+        var validIds = ids.Select(TryParseId).OfType<string>().Distinct(StringComparer.Ordinal).ToArray();
+        foreach (var batch in validIds.Chunk(100)) {
+            using var response = await Client.PostAsJsonAsync($"{BaseUrl(line)}/parse", batch, StateStore.Json, token)
+                .ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            var details = await response.Content.ReadFromJsonAsync<WorkshopItem[]>(StateStore.Json, token).ConfigureAwait(false) ?? [];
+            foreach (var detail in details) {
+                if (!string.IsNullOrWhiteSpace(detail.Id))
+                    result[detail.Id] = detail;
+            }
+        }
+        return result;
+    }
+
+    public static async Task<string?> DownloadCoverAsync(string vpkPath, string? coverUrl, CancellationToken token) {
+        const int maxLength = 8 * 1024 * 1024;
+        if (!TryHttps(coverUrl, out var uri))
+            return null;
+
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(token);
+        request.CancelAfter(TimeSpan.FromSeconds(20));
+        using var response = await Client.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, request.Token).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        var mediaType = response.Content.Headers.ContentType?.MediaType;
+        if (mediaType is not null && !mediaType.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException($"封面链接返回的不是图片（{mediaType}）。");
+        var contentLength = response.Content.Headers.ContentLength;
+        if (contentLength > maxLength)
+            throw new InvalidDataException("封面图片超过 8 MB 上限。");
+
+        await using var input = await response.Content.ReadAsStreamAsync(request.Token).ConfigureAwait(false);
+        await using var buffer = contentLength is > 0 and <= maxLength ? new MemoryStream((int)contentLength.Value) : new MemoryStream();
+        var chunk = ArrayPool<byte>.Shared.Rent(16384);
+        try {
+            int count;
+            while ((count = await input.ReadAsync(chunk, request.Token).ConfigureAwait(false)) > 0) {
+                if (buffer.Length + count > maxLength)
+                    throw new InvalidDataException("封面图片超过 8 MB 上限。");
+                buffer.Write(chunk, 0, count);
+            }
+        } finally {
+            ArrayPool<byte>.Shared.Return(chunk);
+        }
+
+        var bytes = buffer.ToArray();
+        if (bytes.Length == 0)
+            throw new InvalidDataException("封面图片内容为空。");
+
+        var ext = ResolveImageExtension(mediaType, uri, bytes);
+        return ModLibrary.SaveThumbnailBytes(vpkPath, bytes, ext);
+    }
+
+    private static string ResolveImageExtension(string? mediaType, Uri uri, byte[] bytes) {
+        if (bytes.Length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+            return ".png";
+        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+            return ".jpg";
+        if (bytes.Length >= 6 && bytes[0] == 'G' && bytes[1] == 'I' && bytes[2] == 'F')
+            return ".gif";
+        if (bytes.Length >= 12 && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F' &&
+            bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P')
+            return ".webp";
+
+        return mediaType?.ToLowerInvariant() switch {
+            "image/png" => ".png",
+            "image/gif" => ".gif",
+            "image/webp" => ".webp",
+            "image/jpeg" or "image/jpg" => ".jpg",
+            _ => Path.GetExtension(uri.AbsolutePath).ToLowerInvariant() switch {
+                ".png" => ".png",
+                ".gif" => ".gif",
+                ".webp" => ".webp",
+                _ => ".jpg"
+            }
+        };
+    }
+
     public static async Task<string> DownloadAsync(string root, WorkshopItem item, bool writeMetadata,
-        IProgress<TransferProgress> progress, CancellationToken token) {
+        IProgress<TransferProgress> progress, CancellationToken token, string? overwriteTargetPath = null) {
         if (TryParseId(item.Id) != item.Id || !TryHttps(item.FileUrl, out var url))
             throw new InvalidDataException("无效的工坊下载地址。");
 
-        Files.CheckDirectory(root);
-        var target = Path.Combine(root, $"{item.Id}.vpk");
+        var isOverwrite = !string.IsNullOrWhiteSpace(overwriteTargetPath);
+        var target = isOverwrite ? overwriteTargetPath! : Path.Combine(root, $"{item.Id}.vpk");
+        var targetDir = Path.GetDirectoryName(target) ?? root;
+        Files.CheckDirectory(targetDir);
         var metaTarget = Path.ChangeExtension(target, ".meta");
-        if (File.Exists(target))
+        if (!isOverwrite && File.Exists(target))
             throw new IOException($"已存在同名文件：{item.Id}.vpk");
-        if (writeMetadata && File.Exists(metaTarget))
+        if (!isOverwrite && writeMetadata && File.Exists(metaTarget))
             throw new IOException($"已存在同名工坊信息：{item.Id}.meta");
 
         using var response = await Client.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var length = response.Content.Headers.ContentLength;
         progress.Report(new(0, length, item.Label));
-        var temporary = Path.Combine(root, $".lytvpk-{Guid.NewGuid():N}.tmp");
-        var metaTemporary = temporary + ".meta";
+        var temporary = Path.Combine(targetDir, $".lytvpk-{Guid.NewGuid():N}.tmp");
         try {
             long received = 0;
             await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
@@ -325,32 +411,13 @@ internal static class WorkshopService {
             if (length.HasValue && received != length.Value)
                 throw new EndOfStreamException("工坊下载未完成。");
             VpkArchive.Open(temporary);
-            if (writeMetadata) {
-                var metadata = new {
-                    workshop_id = item.Id,
-                    title = item.Title,
-                    author = item.Author,
-                    description = item.Description,
-                    preview_url = item.PreviewUrl,
-                    file_url = item.FileUrl,
-                    downloaded_at = DateTimeOffset.UtcNow
-                };
-                await using var meta = new FileStream(metaTemporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true);
-                await JsonSerializer.SerializeAsync(meta, metadata, StateStore.Json, token).ConfigureAwait(false);
-            }
             token.ThrowIfCancellationRequested();
-            File.Move(temporary, target);
-            if (writeMetadata) {
-                try { File.Move(metaTemporary, metaTarget); } catch {
-                    File.Delete(target);
-                    throw;
-                }
-            }
+            File.Move(temporary, target, overwrite: isOverwrite);
+            if (writeMetadata)
+                ModLibrary.WriteWorkshopDownloadMeta(target, item, overwrite: isOverwrite);
         } finally {
             if (File.Exists(temporary))
                 File.Delete(temporary);
-            if (File.Exists(metaTemporary))
-                File.Delete(metaTemporary);
         }
         return target;
     }

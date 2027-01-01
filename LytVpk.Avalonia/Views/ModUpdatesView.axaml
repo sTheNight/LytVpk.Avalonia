@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:svc="using:LytVpk.Avalonia.Services"
+             xmlns:vm="using:LytVpk.Avalonia.ViewModels"
+             xmlns:controls="using:LytVpk.Avalonia.Controls"
+             x:Class="LytVpk.Avalonia.Views.ModUpdatesView"
+             x:Name="UpdatesView"
+             x:DataType="vm:ModUpdatesViewModel">
+    <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource SurfaceBrush}">
+        <Grid Margin="24,22,24,14" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <StackPanel Spacing="4">
+                <TextBlock Text="工坊 Mod 更新" Classes="sectionTitle" />
+                <TextBlock Text="{Binding Summary}" Classes="secondary" TextWrapping="Wrap" />
+            </StackPanel>
+            <Button Grid.Column="1" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsChecking}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <LucideIcon Kind="RefreshCw" Size="14" />
+                    <TextBlock Text="重新检查" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" MaxHeight="420" HorizontalScrollBarVisibility="Disabled"
+                      HorizontalContentAlignment="Stretch">
+            <StackPanel Margin="24,0,24,18" Spacing="12">
+                <Border IsVisible="{Binding IsEmpty}" Classes="card" MinHeight="160">
+                    <Panel>
+                        <controls:EmptyState IsVisible="{Binding !IsChecking}" Icon="Check"
+                                             Title="暂无更新" Description="已是最新版本" />
+                        <TextBlock IsVisible="{Binding IsChecking}" Text="正在检查更新…"
+                                   Classes="secondary" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Panel>
+                </Border>
+
+                <!-- Available Updates -->
+                <Border IsVisible="{Binding HasUpdates}" Classes="card" ClipToBounds="True">
+                    <ItemsControl ItemsSource="{Binding AvailableUpdates}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ModUpdateRow">
+                                <Border Padding="14,10" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+                                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                        <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                  IsEnabled="{Binding Entry.CanDownload}" VerticalAlignment="Center" />
+                                        <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Entry.Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Entry.FileName}" Classes="secondary" FontSize="12" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock FontSize="12" Classes="secondary">
+                                                <Run Text="本地 " /><Run Text="{Binding Entry.LocalTimeText}" />
+                                                <Run Text="  →  远端 " /><Run Text="{Binding Entry.RemoteTimeText}" />
+                                                <Run Text="  ·  " /><Run Text="{Binding Entry.RemoteSizeText}" />
+                                            </TextBlock>
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Content="更新" Classes="accent" IsEnabled="{Binding Entry.CanDownload}"
+                                                VerticalAlignment="Center"
+                                                Command="{Binding #UpdatesView.((vm:ModUpdatesViewModel)DataContext).UpdateSingleCommand}"
+                                                CommandParameter="{Binding}" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Border>
+
+                <!-- Unavailable Items -->
+                <StackPanel IsVisible="{Binding HasUnavailable}" Spacing="6">
+                    <TextBlock Text="工坊不可用" Classes="secondary" FontSize="12" />
+                    <Border Classes="card" ClipToBounds="True">
+                        <ItemsControl ItemsSource="{Binding UnavailableItems}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="svc:ModUpdateEntry">
+                                    <Border Padding="14,8" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="0,0,0,1">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                            <StackPanel Spacing="1">
+                                                <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding FileName}" Classes="secondary" FontSize="12" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="打开工坊"
+                                                    Command="{Binding #UpdatesView.((vm:ModUpdatesViewModel)DataContext).OpenWorkshopCommand}"
+                                                    CommandParameter="{Binding}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" Classes="dialogFooter">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Button x:Name="CloseButton" Content="关闭" Classes="dialogAction" HorizontalAlignment="Left" Click="OnCloseClick" />
+                <Button Grid.Column="1" Content="{Binding UpdateSelectedLabel}" Classes="accent dialogAction"
+                        Command="{Binding UpdateSelectedCommand}" IsEnabled="{Binding CanUpdateSelected}" />
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

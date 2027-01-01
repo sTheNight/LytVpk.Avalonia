@@ -75,6 +75,7 @@ internal sealed record AppSettings {
     public string? SnapshotDirectory { get; init; }
     public bool? WorkshopMetaEnabled { get; init; }
     public bool? PreferPermanentDelete { get; init; }
+    public int? MaxConcurrentDownloads { get; init; }
 }
 
 internal sealed class StateStore {
@@ -84,11 +85,13 @@ internal sealed class StateStore {
     };
 
     private readonly string _folder;
+    private readonly Lock _historyLock = new();
     internal string? ReadWarning { get; private set; }
     internal AppSettings Settings { get; private set; }
     internal ServerStorage ServerData { get; private set; }
     internal IReadOnlyList<WorkshopItem> WatchLater { get; private set; }
     internal IReadOnlyList<DownloadRecord> DownloadHistory { get; private set; }
+    internal ProblemScanSession? ProblemScan { get; private set; }
 
     public StateStore(string? baseDirectory = null) {
         var roaming = baseDirectory ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
@@ -99,6 +102,7 @@ internal sealed class StateStore {
         ServerData = Load<ServerStorage>("servers.json", legacy) ?? new([], []);
         WatchLater = Load<WatchStorage>("workshop_watch_later.json", legacy)?.Items ?? [];
         DownloadHistory = Load<List<DownloadRecord>>("downloads.json") ?? [];
+        ProblemScan = Load<ProblemScanSession>("problem_scan.json");
     }
 
     private T? Load<T>(string name, string? legacy = null) {
@@ -131,14 +135,29 @@ internal sealed class StateStore {
     }
 
     public void AddDownload(DownloadRecord item) {
-        var items = DownloadHistory.Prepend(item).Take(200).ToList();
-        DownloadHistory = items;
-        Save("downloads.json", items);
+        lock (_historyLock) {
+            var items = DownloadHistory.Prepend(item).Take(200).ToList();
+            DownloadHistory = items;
+            Save("downloads.json", items);
+        }
     }
 
     public void ClearDownloadHistory() {
-        DownloadHistory = [];
-        Save("downloads.json", Array.Empty<DownloadRecord>());
+        lock (_historyLock) {
+            DownloadHistory = [];
+            Save("downloads.json", Array.Empty<DownloadRecord>());
+        }
+    }
+
+    public void SaveProblemScan(ProblemScanSession? session) {
+        ProblemScan = session;
+        var path = Path.Combine(_folder, "problem_scan.json");
+        if (session is null || !session.Active) {
+            if (File.Exists(path))
+                File.Delete(path);
+            return;
+        }
+        Save("problem_scan.json", session);
     }
 
     public string SnapshotDirectory => Settings.SnapshotDirectory ?? Path.Combine(_folder, "snapshots");

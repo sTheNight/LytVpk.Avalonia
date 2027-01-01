@@ -5,25 +5,76 @@ using System.Collections.ObjectModel;
 
 namespace LytVpk.Avalonia.ViewModels;
 
-internal sealed partial class DownloadTaskViewModel(WorkshopItem item, string root, bool writeMetadata) : ObservableObject {
+internal enum DownloadTaskState {
+    Waiting,
+    Downloading,
+    DownloadingCover,
+    Failed
+}
+
+internal sealed partial class DownloadTaskViewModel(
+    WorkshopItem item,
+    string root,
+    bool writeMetadata,
+    string? overwriteTargetPath = null) : ObservableObject {
+    private readonly Lock _cancelLock = new();
     private CancellationTokenSource? _cancellation;
+
     internal WorkshopItem Item { get; } = item;
     internal string Root { get; } = root;
     internal bool WriteMetadata { get; } = writeMetadata;
-    public string Title => Item.Label;
-    public string? PreviewUrl => Item.PreviewUrl;
-    public string Status => IsRunning ? "下载中" : "等待中";
-    public bool IsRunning => Transfer is not null;
+    internal string? OverwriteTargetPath { get; } = overwriteTargetPath;
+    internal bool IsUpdate => !string.IsNullOrWhiteSpace(OverwriteTargetPath);
+
+    public string Title => IsUpdate ? $"[更新] {Item.Label}" : Item.Label;
+    public string? PreviewUrl => Item.BestCoverUrl;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(IsRunning), nameof(IsFailed), nameof(ShowProgress))]
+    public partial DownloadTaskState State { get; set; } = DownloadTaskState.Waiting;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIndeterminate), nameof(Percent), nameof(SizeText), nameof(ShowProgress))]
+    public partial TransferProgress? Transfer { get; set; }
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasErrorMessage))]
+    public partial string? ErrorMessage { get; set; }
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCoverStatus))]
+    public partial string CoverStatusText { get; set; } = "";
+
+    public string Status => State switch {
+        DownloadTaskState.Downloading => "下载中",
+        DownloadTaskState.DownloadingCover => "下载封面中",
+        DownloadTaskState.Failed => "失败",
+        _ => "等待中"
+    };
+
+    public bool IsRunning => State is DownloadTaskState.Downloading or DownloadTaskState.DownloadingCover;
+    public bool ShowProgress => State == DownloadTaskState.Downloading && Transfer is not null;
+    public bool IsFailed => State == DownloadTaskState.Failed;
     public bool IsIndeterminate => Transfer?.Total is not > 0;
     public double Percent => Transfer?.Percent ?? 0;
     public string SizeText => Transfer?.SizeText ?? "";
+    public bool HasErrorMessage => !string.IsNullOrEmpty(ErrorMessage);
+    public bool HasCoverStatus => !string.IsNullOrEmpty(CoverStatusText);
 
-    internal void BindCancellation(CancellationTokenSource? cancellation) => _cancellation = cancellation;
-    internal void Cancel() => _cancellation?.Cancel();
+    internal void BindCancellation(CancellationTokenSource? cancellation) {
+        lock (_cancelLock)
+            _cancellation = cancellation;
+    }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Status)), NotifyPropertyChangedFor(nameof(IsRunning)),
-        NotifyPropertyChangedFor(nameof(IsIndeterminate)), NotifyPropertyChangedFor(nameof(Percent)), NotifyPropertyChangedFor(nameof(SizeText))]
-    public partial TransferProgress? Transfer { get; set; }
+    internal void PrepareForQueue() {
+        ErrorMessage = null;
+        Transfer = null;
+        CoverStatusText = "";
+        State = DownloadTaskState.Waiting;
+    }
+
+    internal void Cancel() {
+        lock (_cancelLock)
+            _cancellation?.Cancel();
+    }
 }
 
 internal sealed partial class DownloadsViewModel : ObservableObject {
@@ -32,24 +83,35 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
     private const string WorkshopResolveKey = "downloads-resolve";
 
     private readonly WorkspaceViewModel _workspace;
-    private DownloadTaskViewModel? _current;
+    private readonly SemaphoreSlim _queueSignal = new(0);
+    private readonly Lock _queueLock = new();
     private bool _isDrainingQueue;
 
-    internal Func<string, WorkshopItem, bool, IProgress<TransferProgress>, CancellationToken, Task<string>> DownloadHandler { get; set; } =
-        WorkshopService.DownloadAsync;
+    internal Func<string, WorkshopItem, bool, string?, IProgress<TransferProgress>, CancellationToken, Task<string>> DownloadHandler { get; set; } =
+        (root, item, writeMeta, overwritePath, progress, token) =>
+            WorkshopService.DownloadAsync(root, item, writeMeta, progress, token, overwritePath);
+
+    internal Func<string, string?, CancellationToken, Task<string?>> CoverDownloadHandler { get; set; } =
+        WorkshopService.DownloadCoverAsync;
+
     internal Task? ActiveDrainTask { get; private set; }
+    internal int MaxConcurrentDownloads => Math.Clamp(_workspace.State.Settings.MaxConcurrentDownloads ?? 3, 1, 6);
 
     internal DownloadsViewModel(WorkspaceViewModel workspace) {
         _workspace = workspace;
         History = workspace.State.DownloadHistory;
-        SelectedTasks.CollectionChanged += (_, _) => RefreshSelectedTasks();
+        SelectedTasks.CollectionChanged += (_, _) => RefreshSelectionState();
     }
 
+    public ObservableCollection<DownloadTaskViewModel> ActiveTasks { get; } = [];
     public ObservableCollection<DownloadTaskViewModel> SelectedTasks { get; } = [];
-    [ObservableProperty] public partial ObservableCollection<DownloadTaskViewModel> ActiveTasks { get; private set; } = [];
+
+    [ObservableProperty] public partial bool HasAnyTasks { get; private set; }
     [ObservableProperty] public partial bool HasActiveTasks { get; private set; }
+    [ObservableProperty] public partial bool HasFailedTasks { get; private set; }
     [ObservableProperty] public partial bool HasSelectedTasks { get; private set; }
     [ObservableProperty] public partial string CancelSelectedLabel { get; private set; } = "取消已选（0）";
+
     [ObservableProperty] public partial int SelectedTabIndex { get; set; }
     [ObservableProperty] public partial string? WorkshopInput { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasParsedGroups)), NotifyPropertyChangedFor(nameof(ParseSummary)),
@@ -159,9 +221,41 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
         : _workspace.RunActionAsync(() => EnqueueConfirmedAsync(_workspace.RequireAddons(), downloads,
             _workspace.State.Settings.WorkshopMetaEnabled != false));
 
+    internal Task<int> EnqueueModUpdatesAsync(IReadOnlyList<ModUpdateEntry> updates) {
+        var root = _workspace.RequireAddons();
+        var writeMetadata = _workspace.State.Settings.WorkshopMetaEnabled != false;
+        var added = 0;
+
+        lock (_queueLock) {
+            foreach (var entry in updates) {
+                if (!entry.CanDownload)
+                    continue;
+                if (ActiveTasks.Any(t => !t.IsFailed && t.Item.Id == entry.Remote.Id &&
+                                         Files.PathComparer.Equals(t.OverwriteTargetPath, entry.Mod.Path)))
+                    continue;
+                ActiveTasks.Add(new DownloadTaskViewModel(entry.Remote, root, writeMetadata, entry.Mod.Path));
+                added++;
+            }
+        }
+
+        if (added == 0)
+            return Task.FromResult(0);
+
+        SelectedTabIndex = 1;
+        RefreshQueueState();
+        EnsureDraining();
+        _workspace.Desktop.ShowNotification(DesktopNotificationType.Information, "已加入更新队列",
+            $"新增 {added:N0} 项 Mod 更新任务。");
+        return Task.FromResult(added);
+    }
+
     internal async Task EnqueueConfirmedAsync(string root, WorkshopItem[] downloads, bool writeMetadata) {
-        var existingIds = ActiveTasks.Select(task => task.Item.Id).ToHashSet(StringComparer.Ordinal);
-        var pending = downloads.Where(item => !existingIds.Contains(item.Id)).ToArray();
+        WorkshopItem[] pending;
+        lock (_queueLock) {
+            var existingIds = ActiveTasks.Where(task => !task.IsFailed && !task.IsUpdate)
+                .Select(task => task.Item.Id).ToHashSet(StringComparer.Ordinal);
+            pending = downloads.Where(item => !existingIds.Contains(item.Id)).ToArray();
+        }
         if (pending.Length == 0) {
             _workspace.SetStatus("所选物品已在下载队列中。");
             return;
@@ -174,37 +268,47 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
         }
 
         var added = 0;
-        foreach (var item in pending) {
-            if (ActiveTasks.Any(task => task.Item.Id == item.Id))
-                continue;
-            ActiveTasks.Add(new DownloadTaskViewModel(item, root, writeMetadata));
-            added++;
+        lock (_queueLock) {
+            foreach (var item in pending) {
+                if (ActiveTasks.Any(task => !task.IsFailed && !task.IsUpdate && task.Item.Id == item.Id))
+                    continue;
+                ActiveTasks.Add(new DownloadTaskViewModel(item, root, writeMetadata));
+                added++;
+            }
         }
 
         if (added == 0)
             return;
 
-        HasActiveTasks = ActiveTasks.Count > 0;
+        RefreshQueueState();
         if (_isDrainingQueue) {
+            _queueSignal.Release();
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Information, "已加入下载队列",
                 $"新增 {added:N0} 项，当前队列共 {ActiveTasks.Count:N0} 项。");
             return;
         }
 
         SelectedTabIndex = 1;
-        StartDraining();
+        EnsureDraining();
     }
 
-    private void StartDraining() {
+    private void EnsureDraining() {
+        if (_isDrainingQueue) {
+            _queueSignal.Release();
+            return;
+        }
         _isDrainingQueue = true;
         ActiveDrainTask = DrainQueueAsync();
     }
 
     private async Task DrainQueueAsync() {
+        var outcomeLock = new Lock();
         var errors = new List<string>();
         string? historyWarning = null;
         var success = 0;
         var cancelledAll = false;
+        var inFlight = new Dictionary<Task, DownloadTaskViewModel>();
+        Task? waitSignal = null;
 
         try {
             await _workspace.RunTaskAsync(
@@ -214,52 +318,68 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
                     while (true) {
                         if (token.IsCancellationRequested) {
                             cancelledAll = true;
-                            break;
+                            foreach (var running in inFlight.Values.ToArray())
+                                running.Cancel();
+                            DownloadTaskViewModel[] waitingItems;
+                            lock (_queueLock) {
+                                waitingItems = ActiveTasks.Where(t => t.State == DownloadTaskState.Waiting).ToArray();
+                                foreach (var waiting in waitingItems)
+                                    ActiveTasks.Remove(waiting);
+                            }
+                            foreach (var waiting in waitingItems) {
+                                lock (outcomeLock)
+                                    Record(waiting, "已取消", null, ref historyWarning);
+                            }
+                            RefreshQueueState();
+                            if (inFlight.Count == 0)
+                                break;
+                        } else {
+                            var limit = MaxConcurrentDownloads;
+                            while (inFlight.Count < limit) {
+                                DownloadTaskViewModel? next;
+                                lock (_queueLock)
+                                    next = ActiveTasks.FirstOrDefault(t => t.State == DownloadTaskState.Waiting);
+                                if (next is null)
+                                    break;
+                                next.State = DownloadTaskState.Downloading;
+                                RefreshQueueState();
+                                var worker = RunSingleTaskAsync(bgTask, next, token, result => {
+                                    lock (outcomeLock) {
+                                        if (result.Succeeded)
+                                            success++;
+                                        if (result.Error is not null)
+                                            errors.Add($"{next.Title} · {result.Error}");
+                                        if (result.RecordStatus is not null)
+                                            Record(next, result.RecordStatus, result.SavedPath, ref historyWarning);
+                                    }
+                                });
+                                inFlight[worker] = next;
+                            }
                         }
-                        if (ActiveTasks.Count == 0)
+
+                        if (inFlight.Count == 0)
                             break;
 
-                        var task = ActiveTasks[0];
-                        _current = task;
-                        PublishProgress(bgTask, task, new(0, null, task.Title));
-                        using var taskCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
-                        task.BindCancellation(taskCancellation);
-                        try {
-                            var progress = new Progress<TransferProgress>(transfer => PublishProgress(bgTask, task, transfer));
-                            var path = await DownloadHandler(task.Root, task.Item, task.WriteMetadata, progress, taskCancellation.Token);
-                            success++;
-                            Record(task, "已完成", path, ref historyWarning);
-                        } catch (OperationCanceledException) when (token.IsCancellationRequested) {
-                            Record(task, "已取消", null, ref historyWarning);
-                            cancelledAll = true;
-                            break;
-                        } catch (OperationCanceledException) when (taskCancellation.IsCancellationRequested) {
-                            Record(task, "已取消", null, ref historyWarning);
-                        } catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException or
-                                                             UnauthorizedAccessException or TimeoutException or OperationCanceledException) {
-                            errors.Add($"{task.Title} · {exception.Message}");
-                            Record(task, "失败", null, ref historyWarning);
-                        } finally {
-                            task.BindCancellation(null);
-                            _current = null;
-                            ActiveTasks.Remove(task);
-                            HasActiveTasks = ActiveTasks.Count > 0;
+                        UpdateAggregatedProgress(bgTask);
+                        waitSignal ??= _queueSignal.WaitAsync(CancellationToken.None);
+                        var completed = await Task.WhenAny(inFlight.Keys.Append(waitSignal));
+                        if (completed == waitSignal) {
+                            waitSignal = null;
+                        } else {
+                            inFlight.Remove(completed);
+                            await completed;
+                            RefreshQueueState();
                         }
-                    }
-
-                    if (cancelledAll) {
-                        while (ActiveTasks.Count > 0) {
-                            var remaining = ActiveTasks[0];
-                            ActiveTasks.RemoveAt(0);
-                            Record(remaining, "已取消", null, ref historyWarning);
-                        }
-                        HasActiveTasks = false;
                     }
                 });
         } finally {
             _isDrainingQueue = false;
-            if (ActiveTasks.Count > 0 && !cancelledAll)
-                StartDraining();
+            RefreshQueueState();
+            bool hasMore;
+            lock (_queueLock)
+                hasMore = ActiveTasks.Any(t => t.State == DownloadTaskState.Waiting);
+            if (!cancelledAll && hasMore)
+                EnsureDraining();
         }
 
         if (success > 0)
@@ -275,17 +395,83 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
             var result = new BatchResult(success, errors).Summary("下载");
             _workspace.SetStatus(result);
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "下载完成", $"已安装 {success:N0} 个工坊物品到 addons。");
-        } else {
+        } else if (cancelledAll) {
             _workspace.SetStatus("下载任务已取消。");
             _workspace.Desktop.ShowNotification(DesktopNotificationType.Information, "下载已取消", "所有下载任务已取消。");
         }
     }
 
-    private void PublishProgress(ActiveTaskItem bgTask, DownloadTaskViewModel task, TransferProgress transfer) {
-        if (!ReferenceEquals(_current, task))
+    private sealed record SingleTaskOutcome(bool Succeeded, string? Error, string? RecordStatus, string? SavedPath);
+
+    private async Task RunSingleTaskAsync(
+        ActiveTaskItem bgTask,
+        DownloadTaskViewModel task,
+        CancellationToken groupToken,
+        Action<SingleTaskOutcome> onCompleted) {
+        using var taskCancellation = CancellationTokenSource.CreateLinkedTokenSource(groupToken);
+        task.BindCancellation(taskCancellation);
+        var keepInQueue = false;
+        try {
+            var progress = new Progress<TransferProgress>(transfer => {
+                task.Transfer = transfer;
+                UpdateAggregatedProgress(bgTask);
+            });
+            var savedPath = await DownloadHandler(task.Root, task.Item, task.WriteMetadata,
+                task.OverwriteTargetPath, progress, taskCancellation.Token);
+
+            if (task.WriteMetadata && !string.IsNullOrWhiteSpace(task.Item.BestCoverUrl)) {
+                task.State = DownloadTaskState.DownloadingCover;
+                task.CoverStatusText = "正在下载封面…";
+                UpdateAggregatedProgress(bgTask);
+                try {
+                    var coverPath = await CoverDownloadHandler(savedPath, task.Item.BestCoverUrl, taskCancellation.Token);
+                    task.CoverStatusText = coverPath is not null ? "封面已保存" : "";
+                } catch (OperationCanceledException) when (taskCancellation.IsCancellationRequested && !groupToken.IsCancellationRequested) {
+                    task.CoverStatusText = "封面下载已跳过";
+                } catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException or
+                                                     UnauthorizedAccessException or TimeoutException or TaskCanceledException) {
+                    task.CoverStatusText = "封面下载失败";
+                }
+            }
+
+            task.ErrorMessage = null;
+            onCompleted(new(true, null, "已完成", savedPath));
+        } catch (OperationCanceledException) when (groupToken.IsCancellationRequested || taskCancellation.IsCancellationRequested) {
+            onCompleted(new(false, null, "已取消", null));
+        } catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException or
+                                             UnauthorizedAccessException or TimeoutException or OperationCanceledException) {
+            task.State = DownloadTaskState.Failed;
+            task.ErrorMessage = exception.Message;
+            keepInQueue = true;
+            onCompleted(new(false, exception.Message, "失败", null));
+        } finally {
+            task.BindCancellation(null);
+            if (!keepInQueue) {
+                lock (_queueLock) {
+                    ActiveTasks.Remove(task);
+                    SelectedTasks.Remove(task);
+                }
+            }
+            RefreshQueueState();
+        }
+    }
+
+    private void UpdateAggregatedProgress(ActiveTaskItem bgTask) {
+        DownloadTaskViewModel[] running;
+        lock (_queueLock)
+            running = ActiveTasks.Where(t => t.IsRunning).ToArray();
+        if (running.Length == 0)
             return;
-        task.Transfer = transfer;
-        bgTask.Report(transfer);
+
+        var lead = running.FirstOrDefault(t => t.Transfer is not null) ?? running[0];
+        if (lead.Transfer is { } transfer) {
+            var title = running.Length > 1 ? $"正在并行下载 {running.Length} 项 · {lead.Title}" : lead.Title;
+            bgTask.Report(transfer with { Title = title });
+        } else if (lead.State == DownloadTaskState.DownloadingCover) {
+            bgTask.SetMessage($"正在下载封面 · {lead.Title}");
+        } else {
+            bgTask.SetMessage(running.Length > 1 ? $"正在并行下载 {running.Length} 项…" : lead.Title);
+        }
     }
 
     private void Record(DownloadTaskViewModel task, string status, string? path, ref string? warning) {
@@ -300,9 +486,73 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
         }
     }
 
-    private void RefreshSelectedTasks() {
+    private void RefreshQueueState() {
+        lock (_queueLock) {
+            HasAnyTasks = ActiveTasks.Count > 0;
+            HasActiveTasks = ActiveTasks.Any(t => !t.IsFailed);
+            HasFailedTasks = ActiveTasks.Any(t => t.IsFailed);
+            foreach (var stale in SelectedTasks.Where(s => !ActiveTasks.Contains(s)).ToArray())
+                SelectedTasks.Remove(stale);
+        }
+        RefreshSelectionState();
+    }
+
+    private void RefreshSelectionState() {
         HasSelectedTasks = SelectedTasks.Count > 0;
         CancelSelectedLabel = $"取消已选（{SelectedTasks.Count}）";
+    }
+
+    [RelayCommand]
+    private void RetryTask(DownloadTaskViewModel? task) {
+        if (task is null || !task.IsFailed)
+            return;
+        task.PrepareForQueue();
+        RefreshQueueState();
+        EnsureDraining();
+    }
+
+    [RelayCommand]
+    private void RetryAllFailed() {
+        DownloadTaskViewModel[] targets;
+        lock (_queueLock)
+            targets = ActiveTasks.Where(t => t.IsFailed).ToArray();
+        if (targets.Length == 0)
+            return;
+        foreach (var task in targets)
+            task.PrepareForQueue();
+        RefreshQueueState();
+        EnsureDraining();
+    }
+
+    [RelayCommand]
+    private void ClearFailedTasks() {
+        lock (_queueLock) {
+            foreach (var failed in ActiveTasks.Where(t => t.IsFailed).ToArray()) {
+                ActiveTasks.Remove(failed);
+                SelectedTasks.Remove(failed);
+            }
+        }
+        RefreshQueueState();
+    }
+
+    [RelayCommand]
+    private void CancelTask(DownloadTaskViewModel? task) {
+        if (task is null)
+            return;
+        if (task.IsRunning) {
+            task.Cancel();
+            return;
+        }
+        bool removed;
+        lock (_queueLock) {
+            removed = ActiveTasks.Remove(task);
+            SelectedTasks.Remove(task);
+        }
+        if (removed && !task.IsFailed) {
+            string? warning = null;
+            Record(task, "已取消", null, ref warning);
+        }
+        RefreshQueueState();
     }
 
     [RelayCommand]
@@ -314,14 +564,18 @@ internal sealed partial class DownloadsViewModel : ObservableObject {
         string? warning = null;
         foreach (var task in selected) {
             SelectedTasks.Remove(task);
-            if (ReferenceEquals(_current, task)) {
+            if (task.IsRunning) {
                 task.Cancel();
-            } else if (ActiveTasks.Remove(task)) {
-                Record(task, "已取消", null, ref warning);
+            } else {
+                bool removed;
+                lock (_queueLock)
+                    removed = ActiveTasks.Remove(task);
+                if (removed && !task.IsFailed)
+                    Record(task, "已取消", null, ref warning);
             }
         }
-        HasActiveTasks = ActiveTasks.Count > 0;
-        _workspace.SetStatus($"已取消 {selected.Length} 项下载任务。");
+        RefreshQueueState();
+        _workspace.SetStatus($"已移除 {selected.Length} 项下载任务。");
     }
 
     [RelayCommand]

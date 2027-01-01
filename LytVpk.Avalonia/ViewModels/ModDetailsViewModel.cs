@@ -6,16 +6,22 @@ using LytVpk.Avalonia.Services;
 namespace LytVpk.Avalonia.ViewModels;
 
 internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposable {
+    private const string EditFetchKey = "mod-edit-fetch";
     private readonly CancellationTokenSource _lifetime = new();
     private readonly WorkspaceViewModel _workspace;
     private readonly Action<ModItem>? _onItemUpdated;
+    private DateTimeOffset? _fetchedUpdatedAt;
+    private string? _fetchedPreviewUrl;
+    private string? _fetchedCoverUrl;
+    private bool _ownsEditPreview;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Author), nameof(DirectoryPath), nameof(WorkshopId), nameof(HasWorkshopId),
-        nameof(HasTags), nameof(HasDescription), nameof(CanDisable), nameof(CanEnable))]
+    [NotifyPropertyChangedFor(nameof(Author), nameof(HasAuthor), nameof(DirectoryPath), nameof(WorkshopId), nameof(HasWorkshopId),
+        nameof(HasTags), nameof(HasDescription), nameof(CanDisable), nameof(CanEnable), nameof(CanEditInfo))]
     public partial ModItem Item { get; private set; }
 
-    public string Author => string.IsNullOrWhiteSpace(Item.Author) ? "未知作者" : Item.Author.Trim();
+    public string Author => Item.Author?.Trim() ?? "";
+    public bool HasAuthor => !string.IsNullOrWhiteSpace(Item.Author);
     public string DirectoryPath => Path.GetDirectoryName(Item.Path) ?? Item.Path;
     public string? WorkshopId => WorkshopService.TryParseId(Item.WorkshopId);
     public bool HasWorkshopId => WorkshopId is not null;
@@ -23,10 +29,34 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
     public bool HasDescription => !string.IsNullOrWhiteSpace(Item.Description);
     public bool CanDisable => Item.Location == ModLocation.Addons;
     public bool CanEnable => Item.Location == ModLocation.Disabled;
+    public bool CanEditInfo => Item.Location != ModLocation.Workshop;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPreview))]
     public partial Bitmap? Preview { get; private set; }
     public bool HasPreview => Preview is not null;
+
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowFooterActions))]
+    public partial bool IsEditing { get; private set; }
+    public bool ShowFooterActions => !IsEditing;
+
+    [ObservableProperty] public partial string EditTitle { get; set; } = "";
+    [ObservableProperty] public partial string EditAuthor { get; set; } = "";
+    [ObservableProperty] public partial string EditDescription { get; set; } = "";
+    [ObservableProperty] public partial string EditWorkshopId { get; set; } = "";
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasEditPreview))]
+    public partial Bitmap? EditPreview { get; private set; }
+    public bool HasEditPreview => EditPreview is not null;
+    [ObservableProperty] public partial bool CanRemoveThumbnail { get; private set; }
+    [ObservableProperty] public partial bool IsFetchingWorkshop { get; private set; }
+    [ObservableProperty] public partial bool IsSavingEdit { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasEditError))]
+    public partial string? EditError { get; private set; }
+    public bool HasEditError => !string.IsNullOrEmpty(EditError);
+    [ObservableProperty] public partial string? ThumbnailHint { get; private set; }
+
+    private string? _pendingThumbnailPath;
+    private string? _pendingCoverUrl;
+    private bool _pendingRemoveThumbnail;
 
     internal ModDetailsViewModel(ModItem item, WorkspaceViewModel workspace, Action<ModItem>? onItemUpdated = null) {
         Item = item;
@@ -48,10 +78,224 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
 
             if (token.IsCancellationRequested)
                 preview?.Dispose();
-            else
+            else {
+                var previous = Preview;
                 Preview = preview;
+                if (!ReferenceEquals(previous, EditPreview))
+                    previous?.Dispose();
+            }
         } catch (OperationCanceledException) when (token.IsCancellationRequested) { } catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException
                                                                                                                          or ArgumentException or InvalidOperationException) { }
+    }
+
+    [RelayCommand]
+    private void BeginEdit() {
+        if (!CanEditInfo)
+            return;
+        EditTitle = Item.Title;
+        EditAuthor = Item.Author ?? "";
+        EditDescription = Item.Description ?? "";
+        EditWorkshopId = WorkshopId ?? "";
+        EditError = null;
+        _pendingThumbnailPath = null;
+        _pendingCoverUrl = null;
+        _pendingRemoveThumbnail = false;
+        _fetchedUpdatedAt = null;
+        _fetchedPreviewUrl = null;
+        _fetchedCoverUrl = null;
+        ReplaceEditPreview(Preview, takeOwnership: false);
+        var hasSidecar = ModLibrary.FindSidecarThumbnail(Item.Path) is not null;
+        CanRemoveThumbnail = hasSidecar;
+        ThumbnailHint = hasSidecar ? "自定义封面" : "默认封面";
+        IsEditing = true;
+    }
+
+    [RelayCommand]
+    private void CancelEdit() {
+        _workspace.Tasks.CancelByKey(EditFetchKey, supersede: true);
+        ReplaceEditPreview(null, takeOwnership: false);
+        _pendingThumbnailPath = null;
+        _pendingCoverUrl = null;
+        _pendingRemoveThumbnail = false;
+        EditError = null;
+        IsEditing = false;
+    }
+
+    [RelayCommand]
+    private async Task FetchWorkshopInfoAsync() {
+        EditError = null;
+        var id = WorkshopService.TryParseId(EditWorkshopId);
+        if (id is null) {
+            EditError = "工坊 ID 无效。";
+            return;
+        }
+
+        IsFetchingWorkshop = true;
+        try {
+            WorkshopItem? fetched = null;
+            string? authorName = null;
+            Bitmap? coverBitmap = null;
+            var status = await _workspace.RunTaskAsync(
+                new TaskOptions(TaskKind.Workshop, "正在从工坊获取 Mod 信息…", Key: EditFetchKey,
+                    Conflict: TaskConflictPolicy.ReplacePrevious, BlocksExit: false, ErrorNotificationTitle: "获取工坊信息失败"),
+                async token => {
+                    var line = _workspace.State.Settings.ApiLine;
+                    fetched = await WorkshopService.DetailAsync(line, id, token);
+                    authorName = !string.IsNullOrWhiteSpace(fetched.Author)
+                        ? fetched.Author
+                        : await WorkshopService.GetCreatorNameAsync(fetched.Creator, token);
+                    if (fetched.BestCoverUrl is { } coverUrl)
+                        coverBitmap = await WorkshopService.LoadPreviewAsync(coverUrl, 320, token);
+                });
+
+            if (status == TaskRunStatus.Completed && fetched is not null && IsEditing) {
+                EditWorkshopId = fetched.Id;
+                if (!string.IsNullOrWhiteSpace(fetched.Title))
+                    EditTitle = fetched.Title.Trim();
+                if (!string.IsNullOrWhiteSpace(authorName))
+                    EditAuthor = authorName.Trim();
+                if (!string.IsNullOrWhiteSpace(fetched.Description))
+                    EditDescription = fetched.Description.Trim();
+                _fetchedUpdatedAt = fetched.UpdatedAt;
+                _fetchedPreviewUrl = fetched.PreviewUrl;
+                _fetchedCoverUrl = fetched.BestCoverUrl;
+
+                if (fetched.BestCoverUrl is { } url) {
+                    _pendingCoverUrl = url;
+                    _pendingThumbnailPath = null;
+                    _pendingRemoveThumbnail = false;
+                    CanRemoveThumbnail = true;
+                    ThumbnailHint = "待应用工坊封面";
+                    if (coverBitmap is not null)
+                        ReplaceEditPreview(coverBitmap, takeOwnership: true);
+                    else
+                        coverBitmap?.Dispose();
+                } else {
+                    coverBitmap?.Dispose();
+                }
+                _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已获取工坊信息", fetched.Label);
+            } else {
+                coverBitmap?.Dispose();
+            }
+        } finally {
+            IsFetchingWorkshop = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ChooseThumbnailAsync() {
+        EditError = null;
+        string[] files = [];
+        await _workspace.RunActionAsync(async () => {
+            files = await _workspace.Desktop.OpenAsync("选择封面图片", ["*.jpg", "*.jpeg", "*.png", "*.webp", "*.gif"]);
+        });
+        if (files is not [var file])
+            return;
+
+        try {
+            var info = new FileInfo(file);
+            if (info.Length is 0 or > 8 * 1024 * 1024)
+                throw new InvalidDataException("封面图片大小必须在 1 字节到 8 MB 之间。");
+            var bitmap = await Task.Run(() => {
+                using var stream = File.OpenRead(file);
+                return Bitmap.DecodeToWidth(stream, 320);
+            });
+            ReplaceEditPreview(bitmap, takeOwnership: true);
+            _pendingThumbnailPath = file;
+            _pendingCoverUrl = null;
+            _pendingRemoveThumbnail = false;
+            CanRemoveThumbnail = true;
+            ThumbnailHint = $"待保存：{Path.GetFileName(file)}";
+        } catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException) {
+            EditError = exception.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveThumbnail() {
+        _pendingRemoveThumbnail = true;
+        _pendingThumbnailPath = null;
+        _pendingCoverUrl = null;
+        ReplaceEditPreview(null, takeOwnership: false);
+        CanRemoveThumbnail = false;
+        ThumbnailHint = "待移除封面";
+    }
+
+    [RelayCommand]
+    private async Task SaveEditAsync() {
+        if (!CanEditInfo || IsSavingEdit)
+            return;
+        EditError = null;
+        var rawId = EditWorkshopId.Trim();
+        if (!string.IsNullOrEmpty(rawId) && WorkshopService.TryParseId(rawId) is null) {
+            EditError = "工坊 ID 无效。";
+            return;
+        }
+
+        IsSavingEdit = true;
+        try {
+            ModItem? updated = null;
+            string? coverWarning = null;
+            var edit = new ModMetadataEdit(
+                EditTitle,
+                EditAuthor,
+                EditDescription,
+                EditWorkshopId,
+                _fetchedUpdatedAt,
+                _fetchedPreviewUrl,
+                _fetchedCoverUrl);
+            var pendingThumb = _pendingThumbnailPath;
+            var pendingCover = _pendingCoverUrl;
+            var pendingRemove = _pendingRemoveThumbnail;
+
+            var status = await _workspace.RunTaskAsync(
+                new TaskOptions(TaskKind.ModLibrary, "正在保存 Mod 信息…", Key: WorkspaceViewModel.ModLibraryKey,
+                    Conflict: TaskConflictPolicy.Queue, BlocksExit: true, ErrorNotificationTitle: "保存 Mod 信息失败"),
+                async token => {
+                    if (pendingRemove) {
+                        ModLibrary.RemoveThumbnail(Item.Path);
+                    } else if (pendingThumb is not null) {
+                        ModLibrary.SaveThumbnailFile(Item.Path, pendingThumb);
+                    } else if (pendingCover is not null) {
+                        try {
+                            await WorkshopService.DownloadCoverAsync(Item.Path, pendingCover, token);
+                        } catch (Exception exception) when (exception is HttpRequestException or IOException or InvalidDataException or TaskCanceledException) {
+                            coverWarning = $"文字信息已保存，但封面下载失败：{exception.Message}";
+                        }
+                    }
+
+                    ModLibrary.SaveMetadata(Item, edit);
+                    await _workspace.Mods.ScanCoreAsync(CancellationToken.None);
+                    updated = _workspace.Mods.Items.FirstOrDefault(mod => Files.PathComparer.Equals(mod.Path, Item.Path));
+                });
+
+            if (status == TaskRunStatus.Completed) {
+                if (updated is not null) {
+                    Item = updated;
+                    _onItemUpdated?.Invoke(updated);
+                }
+                ReplaceEditPreview(null, takeOwnership: false);
+                IsEditing = false;
+                _ = LoadPreviewAsync();
+                if (coverWarning is not null)
+                    _workspace.Desktop.ShowNotification(DesktopNotificationType.Warning, "已保存（封面未更新）", coverWarning);
+                else
+                    _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已保存 Mod 信息", Item.Title);
+            }
+        } catch (Exception exception) when (TaskCoordinator.IsHandledException(exception)) {
+            EditError = exception.Message;
+        } finally {
+            IsSavingEdit = false;
+        }
+    }
+
+    private void ReplaceEditPreview(Bitmap? bitmap, bool takeOwnership) {
+        var previous = EditPreview;
+        var ownedPrevious = _ownsEditPreview;
+        EditPreview = bitmap;
+        _ownsEditPreview = takeOwnership;
+        if (ownedPrevious && previous is not null && !ReferenceEquals(previous, Preview) && !ReferenceEquals(previous, bitmap))
+            previous.Dispose();
     }
 
     [RelayCommand]
@@ -110,8 +354,10 @@ internal sealed partial class ModDetailsViewModel : ObservableObject, IDisposabl
     }
 
     public void Dispose() {
+        _workspace.Tasks.CancelByKey(EditFetchKey, supersede: true);
         _lifetime.Cancel();
         _lifetime.Dispose();
+        ReplaceEditPreview(null, takeOwnership: false);
         Preview?.Dispose();
     }
 }

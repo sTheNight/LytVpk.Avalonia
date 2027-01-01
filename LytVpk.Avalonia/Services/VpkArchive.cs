@@ -1,4 +1,7 @@
-﻿using System.Buffers;
+﻿using SharpCompress.Archives;
+using SharpCompress.Common;
+using System.Buffers;
+using System.IO.Compression;
 using System.Text;
 
 namespace LytVpk.Avalonia.Services;
@@ -27,9 +30,15 @@ internal sealed class VpkArchive {
 
     public static VpkArchive Open(string path) {
         using var stream = File.OpenRead(path);
+        if (stream.Length < 12)
+            throw new InvalidDataException("VPK 文件头不完整。");
         using var header = new BinaryReader(stream);
-        if (header.ReadUInt32() != Signature)
+        if (header.ReadUInt32() != Signature) {
+            stream.Dispose();
+            if (DetectRenamedArchiveFormat(path) is { } format)
+                throw new InvalidDataException($"实为 {format} 压缩包，请解压后导入 VPK。");
             throw new InvalidDataException("VPK 文件签名无效。");
+        }
         var version = header.ReadUInt32();
         var treeSize = header.ReadUInt32();
         if (version is not (1 or 2))
@@ -156,6 +165,61 @@ internal sealed class VpkArchive {
         foreach (var value in bytes)
             crc = CrcTable[(byte)(crc ^ value)] ^ (crc >> 8);
         return crc;
+    }
+
+    internal static string? DetectRenamedArchiveFormat(string path) {
+        Span<byte> magic = stackalloc byte[8];
+        int read;
+        try {
+            using var stream = File.OpenRead(path);
+            read = stream.Read(magic);
+        } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) {
+            return null;
+        }
+
+        if (read < 4)
+            return null;
+
+        // ZIP: local file header (PK\x03\x04) or empty archive EOCD (PK\x05\x06)
+        if (magic[0] == 0x50 && magic[1] == 0x4B &&
+            ((magic[2] == 0x03 && magic[3] == 0x04) || (magic[2] == 0x05 && magic[3] == 0x06))) {
+            try {
+                using var zip = ZipFile.OpenRead(path);
+                _ = zip.Entries.Count;
+                return "ZIP";
+            } catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException) {
+                return null;
+            }
+        }
+
+        // 7z: 37 7A BC AF 27 1C
+        if (read >= 6 && magic[0] == 0x37 && magic[1] == 0x7A && magic[2] == 0xBC &&
+            magic[3] == 0xAF && magic[4] == 0x27 && magic[5] == 0x1C) {
+            return TryValidateSharpCompress(path, ArchiveType.SevenZip) ? "7z" : null;
+        }
+
+        // RAR4 (52 61 72 21 1A 07 00) / RAR5 (52 61 72 21 1A 07 01 00)
+        if (read >= 7 && magic[0] == 0x52 && magic[1] == 0x61 && magic[2] == 0x72 &&
+            magic[3] == 0x21 && magic[4] == 0x1A && magic[5] == 0x07 &&
+            (magic[6] == 0x00 || (read >= 8 && magic[6] == 0x01 && magic[7] == 0x00))) {
+            return TryValidateSharpCompress(path, ArchiveType.Rar) ? "RAR" : null;
+        }
+
+        return null;
+    }
+
+    private static bool TryValidateSharpCompress(string path, ArchiveType expectedType) {
+        try {
+            using var archive = ArchiveFactory.OpenArchive(path);
+            if (archive.Type != expectedType)
+                return false;
+            foreach (var entry in archive.Entries) {
+                _ = entry.Key;
+            }
+            return true;
+        } catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or SharpCompressException) {
+            return false;
+        }
     }
 
     private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(index => {

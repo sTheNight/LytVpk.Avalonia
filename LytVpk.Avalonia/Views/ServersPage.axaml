@@ -10,6 +10,7 @@
                 <controls:PageHeader Title="收藏服务器">
                     <StackPanel Classes="actions">
                         <Button Content="IP 直连" Command="{Binding DirectCommand}" />
+                        <Button Content="批量添加" Command="{Binding BatchAddCommand}" />
                         <Button Classes="accent" Command="{Binding AddCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <LucideIcon Kind="Plus" />
@@ -19,7 +20,7 @@
                     </StackPanel>
                 </controls:PageHeader>
                 <FlexPanel Wrap="Wrap" ColumnSpacing="8" RowSpacing="8" HorizontalAlignment="Left">
-                    <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding !Empty}">
+                    <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding !Empty}" ToolTip.Tip="刷新全部 · F5">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <LucideIcon Kind="RefreshCw" Size="15" />
                             <TextBlock Text="刷新状态" />
@@ -59,6 +60,14 @@
                             </Flyout>
                         </DropDownButton.Flyout>
                     </DropDownButton>
+                    <ComboBox MinWidth="112" ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort, Mode=TwoWay}"
+                              AutomationProperties.Name="服务器排序">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SelectOption">
+                                <TextBlock Text="{Binding Label}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
                 </FlexPanel>
                 <Border Classes="card" ClipToBounds="True">
                     <Grid RowDefinitions="Auto,*">

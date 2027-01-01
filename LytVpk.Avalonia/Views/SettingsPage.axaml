@@ -115,6 +115,13 @@
                                               OffContent="关" OnContent="开" AutomationProperties.Name="Steam CDN IP 优选" />
                             </StackPanel>
                         </controls:OptionRow>
+                        <Separator />
+                        <controls:OptionRow Icon="Download" Title="同时下载数量"
+                                            Description="最大并行下载数（1–6）">
+                            <NumericUpDown Width="112" Minimum="1" Maximum="6" Increment="1" FormatString="0"
+                                           Value="{Binding MaxConcurrentDownloads, Mode=TwoWay}"
+                                           AutomationProperties.Name="同时下载数量" />
+                        </controls:OptionRow>
                     </StackPanel>
                 </Border>
             </StackPanel>

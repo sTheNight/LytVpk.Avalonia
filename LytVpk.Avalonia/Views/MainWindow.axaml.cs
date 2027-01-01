@@ -97,6 +97,12 @@ public sealed partial class MainWindow : Window, IDesktopDialogs {
     Task IDesktopDialogs.ShowConflictsAsync(ConflictResultsViewModel conflicts) =>
         _dialogs.ShowConflictsAsync(conflicts);
 
+    Task IDesktopDialogs.ShowProblemModScanAsync(ProblemModScanViewModel scanner) =>
+        _dialogs.ShowProblemModScanAsync(scanner);
+
+    Task IDesktopDialogs.ShowModUpdatesAsync(ModUpdatesViewModel updates) =>
+        _dialogs.ShowModUpdatesAsync(updates);
+
     Task<bool> IDesktopDialogs.ConfirmAsync(string title, string message, string action) =>
         _dialogs.ConfirmAsync(title, message, action);
 

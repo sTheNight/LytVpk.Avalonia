@@ -211,6 +211,15 @@ internal sealed partial class ModsViewModel : ObservableObject {
     private Task RefreshAsync() => RequestRescanAsync("正在扫描 Mod…");
 
     [RelayCommand]
+    private async Task CheckUpdatesAsync() {
+        if (!HasFolder)
+            return;
+        using var updates = new ModUpdatesViewModel(_workspace);
+        _ = updates.RefreshAsync();
+        await _workspace.Desktop.ShowModUpdatesAsync(updates);
+    }
+
+    [RelayCommand]
     private async Task ImportAsync() {
         string[] files = [];
         await _workspace.RunActionAsync(async () => {
@@ -374,10 +383,6 @@ internal sealed partial class ModsViewModel : ObservableObject {
         if (value is not null)
             await MutateAsync(selected, "标记", item => ModLibrary.Tag(item, value));
     }
-
-    [RelayCommand]
-    private Task ToggleHiddenAsync() => MutateAsync(Selection.ToArray(), "切换隐藏状态", item =>
-        ModLibrary.Rename(item, item.Hidden ? item.Name[1..] : "_" + item.Name), notifyOnSuccess: false);
 
     [RelayCommand]
     private async Task RenameAsync() {

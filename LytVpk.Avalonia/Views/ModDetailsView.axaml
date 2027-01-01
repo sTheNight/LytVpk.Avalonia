@@ -10,7 +10,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource StrokeBrush}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="Padding" Value="7,2" />
             <Setter Property="(TextElement.FontSize)" Value="12" />
             <Setter Property="(TextElement.Foreground)" Value="{DynamicResource MutedBrush}" />
         </Style>
@@ -19,7 +19,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource WarningBorder}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="4" />
-            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Padding" Value="12,10" />
         </Style>
         <Style Selector="TextBlock.caption">
             <Setter Property="FontSize" Value="12" />
@@ -34,193 +34,250 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*,Auto" Background="{DynamicResource SurfaceBrush}">
-        <!-- Fluent Header -->
-        <Grid Margin="24,22,24,16" ColumnDefinitions="Auto,*" ColumnSpacing="16">
-            <!-- Preview Thumbnail (when available) -->
-            <Border IsVisible="{Binding HasPreview}" Width="144" Height="90" CornerRadius="6"
-                    ClipToBounds="True" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
-                    VerticalAlignment="Top">
-                <Image Source="{Binding Preview}" Stretch="UniformToFill" />
-            </Border>
+        <!-- Header -->
+        <Panel Margin="24,20,24,14">
+            <!-- Read Mode Header -->
+            <Grid IsVisible="{Binding !IsEditing}" ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                <Border IsVisible="{Binding HasPreview}" Width="136" Height="84" CornerRadius="6"
+                        ClipToBounds="True" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                        VerticalAlignment="Top">
+                    <Image Source="{Binding Preview}" Stretch="UniformToFill" />
+                </Border>
+                <Border IsVisible="{Binding !HasPreview}" Width="52" Height="52" CornerRadius="8"
+                        Background="{DynamicResource TintBrush}" VerticalAlignment="Top">
+                    <LucideIcon Kind="{Binding Item.CategoryIcon}" Size="24" Foreground="{DynamicResource AccentTextBrush}" />
+                </Border>
 
-            <!-- Compact Fluent Icon Badge (when no preview) -->
-            <Border IsVisible="{Binding !HasPreview}" Width="56" Height="56" CornerRadius="6"
-                    Background="{DynamicResource TintBrush}" VerticalAlignment="Top">
-                <LucideIcon Kind="{Binding Item.CategoryIcon}" Size="26" Foreground="{DynamicResource AccentTextBrush}" />
-            </Border>
+                <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                    <SelectableTextBlock Text="{Binding Item.Title}" FontSize="18" FontWeight="SemiBold"
+                                         LineHeight="25" TextWrapping="Wrap" />
 
-            <!-- Title & Meta -->
-            <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
-                <SelectableTextBlock Text="{Binding Item.Title}" FontSize="20" FontWeight="SemiBold"
-                                     LineHeight="28" TextWrapping="Wrap" />
-
-                <WrapPanel ItemSpacing="6" LineSpacing="6" VerticalAlignment="Center">
-                    <Border Classes="statusBadge" Classes.positive="{Binding Item.IsEnabled}"
-                            Classes.negative="{Binding Item.IsDisabled}">
-                        <TextBlock Text="{Binding Item.StatusLabel}" />
-                    </Border>
-                    <Border Classes="fluentTag">
-                        <TextBlock Text="{Binding Item.Category}" />
-                    </Border>
-                    <Border Classes="fluentTag">
-                        <TextBlock Text="{Binding Item.Source}" />
-                    </Border>
-                </WrapPanel>
-
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <TextBlock Text="作者" Classes="caption" VerticalAlignment="Center" />
-                    <SelectableTextBlock Text="{Binding Author}" FontSize="12" LineHeight="16"
-                                         FontWeight="Medium" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <WrapPanel ItemSpacing="6" LineSpacing="6" VerticalAlignment="Center">
+                        <Border Classes="statusBadge" Classes.positive="{Binding Item.IsEnabled}"
+                                Classes.negative="{Binding Item.IsDisabled}">
+                            <TextBlock Text="{Binding Item.StatusLabel}" />
+                        </Border>
+                        <Border Classes="fluentTag">
+                            <TextBlock Text="{Binding Item.Category}" />
+                        </Border>
+                        <Border Classes="fluentTag">
+                            <TextBlock Text="{Binding Item.Source}" />
+                        </Border>
+                        <StackPanel IsVisible="{Binding HasAuthor}" Orientation="Horizontal" Spacing="4"
+                                    Margin="4,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="·" Classes="caption" />
+                            <SelectableTextBlock Text="{Binding Author}" FontSize="12" LineHeight="16"
+                                                 Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </WrapPanel>
                 </StackPanel>
+            </Grid>
+
+            <!-- Edit Mode Header -->
+            <StackPanel IsVisible="{Binding IsEditing}" Spacing="2">
+                <TextBlock Text="编辑 Mod 信息" FontSize="18" FontWeight="SemiBold" LineHeight="25" />
+                <TextBlock Text="{Binding Item.Name}" Classes="caption" TextTrimming="CharacterEllipsis" />
             </StackPanel>
-        </Grid>
+        </Panel>
 
         <!-- Scrollable Content -->
         <ScrollViewer Grid.Row="1" MaxHeight="440" HorizontalScrollBarVisibility="Disabled"
                       HorizontalContentAlignment="Stretch">
-            <StackPanel Margin="24,0,24,20" Spacing="16">
-                <!-- Fluent InfoBar (Warning) -->
-                <Border IsVisible="{Binding Item.HasWarning}" Classes="fluentInfoBar">
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                        <LucideIcon Kind="TriangleExclamationPoint" Size="16"
-                                    Foreground="{DynamicResource WarningText}"
-                                    VerticalAlignment="Top" Margin="0,2,0,0" />
-                        <StackPanel Grid.Column="1" Spacing="2">
-                            <TextBlock Text="文件检查提醒" FontSize="13" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource WarningText}" />
-                            <SelectableTextBlock Text="{Binding Item.Warning}" FontSize="13"
-                                                 LineHeight="19" TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-
-                <!-- Properties Group (SettingsCard Style) -->
-                <StackPanel Spacing="8">
-                    <TextBlock Text="属性" Classes="bodyStrong" />
-                    <Border Classes="card">
-                        <StackPanel>
-                            <!-- Summary Metrics Row -->
-                            <UniformGrid Columns="3" Margin="16,12">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="文件大小" Classes="caption" />
-                                    <TextBlock Text="{Binding Item.SizeText}" Classes="bodyStrong"
-                                               TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="资源数量" Classes="caption" />
-                                    <TextBlock Text="{Binding Item.FileCountText}" Classes="bodyStrong"
-                                               TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="修改时间" Classes="caption" />
-                                    <TextBlock Text="{Binding Item.ModifiedText}" Classes="bodyStrong"
-                                               TextTrimming="CharacterEllipsis" />
-                                </StackPanel>
-                            </UniformGrid>
-
-                            <Separator Margin="0" />
-
-                            <!-- File Name Row -->
-                            <Grid Margin="16,10,12,10" ColumnDefinitions="84,*,Auto" ColumnSpacing="12">
-                                <TextBlock Text="文件名" Classes="caption" VerticalAlignment="Center" />
-                                <SelectableTextBlock Grid.Column="1" Text="{Binding Item.Name}" FontSize="13"
-                                                     LineHeight="19" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="iconAction" Command="{Binding CopyFileNameCommand}"
-                                        ToolTip.Tip="复制文件名" AutomationProperties.Name="复制文件名">
-                                    <LucideIcon Kind="Copy" Size="14" />
-                                </Button>
-                            </Grid>
-
-                            <Separator Margin="0" />
-
-                            <!-- Directory Row -->
-                            <Grid Margin="16,10,12,10" ColumnDefinitions="84,*,Auto" ColumnSpacing="12">
-                                <TextBlock Text="所在目录" Classes="caption" VerticalAlignment="Center" />
-                                <SelectableTextBlock Grid.Column="1" Text="{Binding DirectoryPath}" FontSize="12"
-                                                     LineHeight="18" Foreground="{DynamicResource MutedBrush}"
-                                                     TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="iconAction" Command="{Binding CopyPathCommand}"
-                                        ToolTip.Tip="复制完整路径" AutomationProperties.Name="复制完整路径">
-                                    <LucideIcon Kind="Copy" Size="14" />
-                                </Button>
-                            </Grid>
-
-                            <!-- Workshop ID Row -->
-                            <Separator IsVisible="{Binding HasWorkshopId}" Margin="0" />
-                            <Grid IsVisible="{Binding HasWorkshopId}" Margin="16,10,12,10"
-                                  ColumnDefinitions="84,*,Auto" ColumnSpacing="12">
-                                <TextBlock Text="工坊 ID" Classes="caption" VerticalAlignment="Center" />
-                                <SelectableTextBlock Grid.Column="1" Text="{Binding WorkshopId}" FontSize="13"
-                                                     LineHeight="19" TextWrapping="Wrap" VerticalAlignment="Center" />
-                                <Button Grid.Column="2" Classes="iconAction" Command="{Binding CopyWorkshopIdCommand}"
-                                        ToolTip.Tip="复制工坊 ID" AutomationProperties.Name="复制工坊 ID">
-                                    <LucideIcon Kind="Copy" Size="14" />
-                                </Button>
-                            </Grid>
-
-                            <!-- Tags Row -->
-                            <Separator IsVisible="{Binding HasTags}" Margin="0" />
-                            <Grid IsVisible="{Binding HasTags}" Margin="16,11,16,11"
-                                  ColumnDefinitions="84,*" ColumnSpacing="12">
-                                <TextBlock Text="标签" Classes="caption" VerticalAlignment="Top" Margin="0,3,0,0" />
-                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Item.Tags}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <WrapPanel ItemSpacing="6" LineSpacing="6" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <Border Classes="fluentTag">
-                                                <TextBlock Text="{Binding}" />
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Grid>
-                        </StackPanel>
+            <Panel>
+                <!-- Edit Mode Form -->
+                <StackPanel IsVisible="{Binding IsEditing}" Margin="24,0,24,18" Spacing="12">
+                    <Border IsVisible="{Binding HasEditError}" Classes="fluentInfoBar">
+                        <TextBlock Text="{Binding EditError}" Foreground="{DynamicResource WarningText}" TextWrapping="Wrap" />
                     </Border>
+                    <Border Classes="card padded">
+                        <Grid ColumnDefinitions="120,*" ColumnSpacing="14">
+                            <Border Width="120" Height="76" CornerRadius="6" ClipToBounds="True"
+                                    Background="{DynamicResource TintBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+                                <Panel>
+                                    <LucideIcon IsVisible="{Binding !HasEditPreview}" Kind="Image" Size="24" Foreground="{DynamicResource AccentTextBrush}" />
+                                    <Image Source="{Binding EditPreview}" Stretch="UniformToFill" />
+                                </Panel>
+                            </Border>
+                            <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                                <TextBlock Text="封面缩略图" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding ThumbnailHint}" Classes="caption" TextWrapping="Wrap" />
+                                <StackPanel Classes="actions">
+                                    <Button Content="选择图片" Command="{Binding ChooseThumbnailCommand}" />
+                                    <Button Content="移除封面" Command="{Binding RemoveThumbnailCommand}" IsEnabled="{Binding CanRemoveThumbnail}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="工坊 ID" Classes="caption" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox Text="{Binding EditWorkshopId, Mode=TwoWay}" PlaceholderText="工坊 ID 或链接" />
+                            <Button Grid.Column="1" Content="获取工坊信息" Command="{Binding FetchWorkshopInfoCommand}" IsEnabled="{Binding !IsFetchingWorkshop}" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="标题" Classes="caption" />
+                        <TextBox Text="{Binding EditTitle, Mode=TwoWay}" PlaceholderText="Mod 名称" />
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="作者" Classes="caption" />
+                        <TextBox Text="{Binding EditAuthor, Mode=TwoWay}" PlaceholderText="作者名称" />
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="简介" Classes="caption" />
+                        <TextBox Text="{Binding EditDescription, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap"
+                                 MinHeight="96" MaxHeight="180" PlaceholderText="简介内容" />
+                    </StackPanel>
                 </StackPanel>
 
-                <!-- Description Group -->
-                <StackPanel IsVisible="{Binding HasDescription}" Spacing="8">
-                    <TextBlock Text="简介" Classes="bodyStrong" VerticalAlignment="Center" />
-                    <Border Classes="card" Padding="16,12">
-                        <controls:RichDescription Markup="{Binding Item.Description}" />
+                <!-- Read Mode Details -->
+                <StackPanel IsVisible="{Binding !IsEditing}" Margin="24,0,24,18" Spacing="14">
+                    <Border IsVisible="{Binding Item.HasWarning}" Classes="fluentInfoBar">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <LucideIcon Kind="TriangleExclamationPoint" Size="16"
+                                        Foreground="{DynamicResource WarningText}"
+                                        VerticalAlignment="Top" Margin="0,2,0,0" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="文件异常" FontSize="13" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource WarningText}" />
+                                <SelectableTextBlock Text="{Binding Item.Warning}" FontSize="13"
+                                                     LineHeight="19" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Grid>
                     </Border>
+
+                    <!-- Properties Card -->
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="属性" Classes="bodyStrong" />
+                        <Border Classes="card">
+                            <StackPanel>
+                                <UniformGrid Columns="3" Margin="16,11">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="文件大小" Classes="caption" />
+                                        <TextBlock Text="{Binding Item.SizeText}" Classes="bodyStrong"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="资源数量" Classes="caption" />
+                                        <TextBlock Text="{Binding Item.FileCountText}" Classes="bodyStrong"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="修改时间" Classes="caption" />
+                                        <TextBlock Text="{Binding Item.ModifiedText}" Classes="bodyStrong"
+                                                   TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                </UniformGrid>
+
+                                <Separator Margin="0" />
+
+                                <!-- File Name Row -->
+                                <Grid Margin="16,9,10,9" ColumnDefinitions="68,*,Auto" ColumnSpacing="12">
+                                    <TextBlock Text="文件名" Classes="caption" VerticalAlignment="Center" />
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding Item.Name}" FontSize="13"
+                                                         LineHeight="19" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <Button Grid.Column="2" Classes="iconAction" Command="{Binding CopyFileNameCommand}"
+                                            ToolTip.Tip="复制文件名" AutomationProperties.Name="复制文件名">
+                                        <LucideIcon Kind="Copy" Size="14" />
+                                    </Button>
+                                </Grid>
+
+                                <Separator Margin="0" />
+
+                                <!-- Directory Row -->
+                                <Grid Margin="16,9,10,9" ColumnDefinitions="68,*,Auto" ColumnSpacing="12">
+                                    <TextBlock Text="所在目录" Classes="caption" VerticalAlignment="Center" />
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding DirectoryPath}" FontSize="12"
+                                                         LineHeight="18" Foreground="{DynamicResource MutedBrush}"
+                                                         TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                        <Button Classes="iconAction" Command="{Binding OpenFolderCommand}"
+                                                ToolTip.Tip="打开目录" AutomationProperties.Name="打开目录">
+                                            <LucideIcon Kind="FolderOpen" Size="14" />
+                                        </Button>
+                                        <Button Classes="iconAction" Command="{Binding CopyPathCommand}"
+                                                ToolTip.Tip="复制路径" AutomationProperties.Name="复制路径">
+                                            <LucideIcon Kind="Copy" Size="14" />
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Workshop ID Row -->
+                                <Separator IsVisible="{Binding HasWorkshopId}" Margin="0" />
+                                <Grid IsVisible="{Binding HasWorkshopId}" Margin="16,9,10,9"
+                                      ColumnDefinitions="68,*,Auto" ColumnSpacing="12">
+                                    <TextBlock Text="工坊 ID" Classes="caption" VerticalAlignment="Center" />
+                                    <SelectableTextBlock Grid.Column="1" Text="{Binding WorkshopId}" FontSize="13"
+                                                         LineHeight="19" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
+                                        <Button Classes="iconAction" Command="{Binding OpenWorkshopCommand}"
+                                                ToolTip.Tip="打开 Steam 工坊" AutomationProperties.Name="打开 Steam 工坊">
+                                            <LucideIcon Kind="ExternalLink" Size="14" />
+                                        </Button>
+                                        <Button Classes="iconAction" Command="{Binding CopyWorkshopIdCommand}"
+                                                ToolTip.Tip="复制工坊 ID" AutomationProperties.Name="复制工坊 ID">
+                                            <LucideIcon Kind="Copy" Size="14" />
+                                        </Button>
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Tags Row -->
+                                <Separator IsVisible="{Binding HasTags}" Margin="0" />
+                                <Grid IsVisible="{Binding HasTags}" Margin="16,10,16,10"
+                                      ColumnDefinitions="68,*" ColumnSpacing="12">
+                                    <TextBlock Text="标签" Classes="caption" VerticalAlignment="Top" Margin="0,3,0,0" />
+                                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Item.Tags}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <WrapPanel ItemSpacing="6" LineSpacing="6" />
+                                            </ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <Border Classes="fluentTag">
+                                                    <TextBlock Text="{Binding}" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Description Card -->
+                    <StackPanel IsVisible="{Binding HasDescription}" Spacing="6">
+                        <TextBlock Text="简介" Classes="bodyStrong" VerticalAlignment="Center" />
+                        <Border Classes="card" Padding="16,12">
+                            <controls:RichDescription Markup="{Binding Item.Description}" />
+                        </Border>
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </Panel>
         </ScrollViewer>
 
-        <!-- Fluent ContentDialog CommandSpace -->
+        <!-- Footer -->
         <Border Grid.Row="2" Classes="dialogFooter">
-            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <StackPanel Classes="actions">
-                    <Button IsVisible="{Binding CanDisable}" Command="{Binding DisableModCommand}"
-                            ToolTip.Tip="将此 Mod 移至禁用目录">
-                        <TextBlock Text="禁用模组" />
-                    </Button>
-                    <Button IsVisible="{Binding CanEnable}" Command="{Binding EnableModCommand}"
-                            ToolTip.Tip="重新启用此 Mod">
-                        <TextBlock Text="启用模组" />
-                    </Button>
-                    <Button Command="{Binding OpenFolderCommand}" ToolTip.Tip="在文件管理器中打开所在目录">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <LucideIcon Kind="FolderOpen" Size="15" />
-                            <TextBlock Text="打开目录" />
-                        </StackPanel>
-                    </Button>
-                    <Button IsVisible="{Binding HasWorkshopId}" Command="{Binding OpenWorkshopCommand}"
-                            ToolTip.Tip="在浏览器中打开 Steam 创意工坊页面">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                            <LucideIcon Kind="ExternalLink" Size="15" />
-                            <TextBlock Text="Steam 工坊" />
-                        </StackPanel>
-                    </Button>
+            <Panel>
+                <Grid IsVisible="{Binding ShowFooterActions}" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Classes="actions">
+                        <Button IsVisible="{Binding CanEditInfo}" Command="{Binding BeginEditCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <LucideIcon Kind="Pencil" Size="14" />
+                                <TextBlock Text="编辑信息" />
+                            </StackPanel>
+                        </Button>
+                        <Button IsVisible="{Binding CanDisable}" Command="{Binding DisableModCommand}" Content="禁用模组" />
+                        <Button IsVisible="{Binding CanEnable}" Command="{Binding EnableModCommand}" Content="启用模组" />
+                    </StackPanel>
+                    <Button x:Name="CloseButton" Grid.Column="1" Content="关闭"
+                            Classes="accent dialogAction" IsDefault="True" Click="OnCloseClick" />
+                </Grid>
+                <StackPanel IsVisible="{Binding IsEditing}" Classes="actions" HorizontalAlignment="Right">
+                    <Button Content="取消" Classes="dialogAction" Command="{Binding CancelEditCommand}" IsEnabled="{Binding !IsSavingEdit}" />
+                    <Button Content="保存" Classes="accent dialogAction" Command="{Binding SaveEditCommand}" IsEnabled="{Binding !IsSavingEdit}" />
                 </StackPanel>
-                <Button x:Name="CloseButton" Grid.Column="1" Content="关闭"
-                        Classes="accent dialogAction" IsDefault="True" Click="OnCloseClick" />
-            </Grid>
+            </Panel>
         </Border>
     </Grid>
 </UserControl>

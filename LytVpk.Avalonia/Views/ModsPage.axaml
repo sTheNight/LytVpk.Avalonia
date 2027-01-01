@@ -23,7 +23,6 @@
             <Separator />
             <MenuItem Header="重命名" Command="{Binding RenameCommand}" IsEnabled="{Binding CanRename}" />
             <MenuItem Header="修改标签" Command="{Binding TagCommand}" IsEnabled="{Binding CanEdit}" />
-            <MenuItem Header="切换隐藏状态" Command="{Binding ToggleHiddenCommand}" IsEnabled="{Binding CanEdit}" />
             <MenuItem Header="{Binding DeleteLabel}" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
             <Separator />
             <MenuItem Header="导出 ZIP" Command="{Binding ExportCommand}" />
@@ -47,6 +46,12 @@
         <Grid Margin="28,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
             <controls:PageHeader Title="Mod 管理">
                 <StackPanel Classes="actions">
+                    <Button Command="{Binding CheckUpdatesCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="检查工坊 Mod 是否有更新">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <LucideIcon Kind="CloudDownload" />
+                            <TextBlock Text="检查更新" />
+                        </StackPanel>
+                    </Button>
                     <Button Command="{Binding RefreshCommand}" IsEnabled="{Binding HasFolder}" ToolTip.Tip="重新扫描 · F5">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <LucideIcon Kind="RefreshCw" />
@@ -215,7 +220,6 @@
                                 <MenuItem Header="打开所在目录" Command="{Binding OpenFolderCommand}" IsEnabled="{Binding HasDetail}" />
                                 <MenuItem Header="重命名" Command="{Binding RenameCommand}" IsEnabled="{Binding CanRename}" />
                                 <MenuItem Header="修改标签" Command="{Binding TagCommand}" IsEnabled="{Binding CanEdit}" />
-                                <MenuItem Header="切换隐藏状态" Command="{Binding ToggleHiddenCommand}" IsEnabled="{Binding CanEdit}" />
                                 <MenuItem Header="{Binding DeleteLabel}" Command="{Binding RecycleCommand}" IsVisible="{Binding CanRecycle}" />
                             </MenuFlyout>
                         </DropDownButton.Flyout>
