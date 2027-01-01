@@ -36,6 +36,46 @@
                                           IsChecked="{Binding KeepWorkshopMetadata, Mode=TwoWay}"
                                           OffContent="关" OnContent="开" AutomationProperties.Name="工坊信息存储" />
                         </controls:OptionRow>
+                        <Separator />
+                        <StackPanel Spacing="10">
+                            <controls:OptionRow Icon="Languages" Title="简介翻译服务"
+                                                Description="微软 / Yandex / 自定义 AI">
+                                <ComboBox Width="158"
+                                          ItemsSource="{Binding TranslateProviderOptions}"
+                                          SelectedItem="{Binding SelectedTranslateProvider, Mode=TwoWay}"
+                                          AutomationProperties.Name="简介翻译服务">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SelectOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </controls:OptionRow>
+                            <StackPanel Margin="48,0,0,0" Spacing="8" IsVisible="{Binding IsCustomTranslate}">
+                                <Grid ColumnDefinitions="80,*" ColumnSpacing="8">
+                                    <TextBlock Text="Base URL" Classes="secondary" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" Text="{Binding TranslateCustomBaseUrl, Mode=TwoWay}"
+                                             PlaceholderText="https://api.openai.com/v1"
+                                             AutomationProperties.Name="自定义 AI Base URL" />
+                                </Grid>
+                                <Grid ColumnDefinitions="80,*" ColumnSpacing="8">
+                                    <TextBlock Text="模型 ID" Classes="secondary" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" Text="{Binding TranslateCustomModelId, Mode=TwoWay}"
+                                             PlaceholderText="gpt-4o-mini"
+                                             AutomationProperties.Name="自定义 AI 模型 ID" />
+                                </Grid>
+                                <Grid ColumnDefinitions="80,*,Auto" ColumnSpacing="8">
+                                    <TextBlock Text="API Key" Classes="secondary" VerticalAlignment="Center" />
+                                    <TextBox Grid.Column="1" Text="{Binding TranslateCustomApiKey, Mode=TwoWay}"
+                                             PasswordChar="•" PlaceholderText="sk-..."
+                                             AutomationProperties.Name="自定义 AI API Key" />
+                                    <Button Grid.Column="2" Content="保存" Classes="accent"
+                                            Command="{Binding ApplyCustomTranslateCommand}" />
+                                </Grid>
+                                <TextBlock Classes="secondary" Text="{Binding TranslateCustomStatus}"
+                                           IsVisible="{Binding TranslateCustomStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

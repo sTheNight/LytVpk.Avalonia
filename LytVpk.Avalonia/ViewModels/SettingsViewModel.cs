@@ -24,11 +24,17 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         new("直连", NetworkConfig.ProxyDirect),
         new("手动配置", NetworkConfig.ProxyManual)
     ];
+    private static readonly IReadOnlyList<SelectOption> TranslateProviderList = [
+        new("微软翻译", TranslationService.ProviderMicrosoft),
+        new("Yandex 翻译", TranslationService.ProviderYandex),
+        new("自定义 AI", TranslationService.ProviderCustom)
+    ];
     private bool _loading;
 
     public IReadOnlyList<ThemeOption> ThemeOptions => ThemeList;
     public IReadOnlyList<SelectOption> ApiLineOptions => ApiLineList;
     public IReadOnlyList<SelectOption> ProxyModeOptions => ProxyModeList;
+    public IReadOnlyList<SelectOption> TranslateProviderOptions => TranslateProviderList;
 
     [ObservableProperty] public partial ThemeOption? SelectedTheme { get; set; }
     [ObservableProperty] public partial bool UseSystemAccentColor { get; set; }
@@ -47,9 +53,16 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     [ObservableProperty] public partial bool KeepWorkshopMetadata { get; set; }
     [ObservableProperty] public partial bool PreferPermanentDelete { get; set; }
     [ObservableProperty] public partial int MaxConcurrentDownloads { get; set; } = 3;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCustomTranslate))]
+    public partial SelectOption? SelectedTranslateProvider { get; set; }
+    [ObservableProperty] public partial string TranslateCustomBaseUrl { get; set; } = "";
+    [ObservableProperty] public partial string TranslateCustomModelId { get; set; } = "";
+    [ObservableProperty] public partial string TranslateCustomApiKey { get; set; } = "";
+    [ObservableProperty] public partial string TranslateCustomStatus { get; private set; } = "";
     [ObservableProperty] public partial string SnapshotFolder { get; private set; }
     public bool IsCustomApi => SelectedApiLine?.Value == NetworkConfig.ApiCustom;
     public bool IsManualProxy => SelectedProxyMode?.Value == NetworkConfig.ProxyManual;
+    public bool IsCustomTranslate => SelectedTranslateProvider?.Value == TranslationService.ProviderCustom;
     public bool CanOptimizeIp => !IsManualProxy;
     public bool CanProbeIp => !IsManualProxy && IpOptimizeEnabled && !IsProbingIps;
     public WorkspaceViewModel Workspace => _workspace;
@@ -77,6 +90,12 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         KeepWorkshopMetadata = settings.WorkshopMetaEnabled != false;
         PreferPermanentDelete = settings.PreferPermanentDelete == true;
         MaxConcurrentDownloads = Math.Clamp(settings.MaxConcurrentDownloads ?? 3, 1, 6);
+        var translateProvider = TranslationService.NormalizeProvider(settings.TranslateProvider);
+        SelectedTranslateProvider = TranslateProviderList.FirstOrDefault(o => o.Value == translateProvider) ?? TranslateProviderList[0];
+        TranslateCustomBaseUrl = settings.TranslateCustomBaseUrl ?? "";
+        TranslateCustomModelId = settings.TranslateCustomModelId ?? "";
+        TranslateCustomApiKey = settings.TranslateCustomApiKey ?? "";
+        TranslateCustomStatus = "";
         SnapshotFolder = _workspace.State.SnapshotDirectory;
         _loading = false;
     }
@@ -169,6 +188,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
         var next = settings with { IpOptimizeEnabled = value };
         if (TrySave(next)) {
             WorkshopService.ConfigureNetwork(next);
+            TranslationService.ConfigureNetwork(next);
             RefreshIpOptimizeStatus();
         }
     }
@@ -200,6 +220,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
     private void SaveNetwork(AppSettings next) {
         if (TrySave(next)) {
             WorkshopService.ConfigureNetwork(next);
+            TranslationService.ConfigureNetwork(next);
             RefreshNetworkStatuses();
         }
     }
@@ -209,6 +230,7 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             return;
 
         WorkshopService.ConfigureNetwork(next);
+        TranslationService.ConfigureNetwork(next);
         RefreshNetworkStatuses();
         _workspace.SetStatus($"{title}：{value}");
         _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, title, value);
@@ -333,6 +355,53 @@ internal sealed partial class SettingsViewModel : ObservableObject {
             return;
 
         TrySave(settings with { MaxConcurrentDownloads = clamped });
+    }
+
+    partial void OnSelectedTranslateProviderChanged(SelectOption? value) {
+        if (_loading || value is null)
+            return;
+
+        var settings = _workspace.State.Settings;
+        var provider = TranslationService.NormalizeProvider(value.Value);
+        if (provider == TranslationService.NormalizeProvider(settings.TranslateProvider))
+            return;
+
+        TrySave(settings with { TranslateProvider = provider });
+        TranslateCustomStatus = "";
+    }
+
+    [RelayCommand]
+    private void ApplyCustomTranslate() {
+        var baseUrl = TranslateCustomBaseUrl.Trim();
+        var modelId = TranslateCustomModelId.Trim();
+        var apiKey = TranslateCustomApiKey.Trim();
+        if (string.IsNullOrEmpty(baseUrl) || !Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri) ||
+            uri.Scheme is not ("http" or "https")) {
+            TranslateCustomStatus = "Base URL 无效。";
+            return;
+        }
+        if (string.IsNullOrEmpty(modelId)) {
+            TranslateCustomStatus = "请填写模型 ID。";
+            return;
+        }
+        if (string.IsNullOrEmpty(apiKey)) {
+            TranslateCustomStatus = "请填写 API Key。";
+            return;
+        }
+
+        TranslateCustomBaseUrl = baseUrl.TrimEnd('/');
+        TranslateCustomModelId = modelId;
+        TranslateCustomApiKey = apiKey;
+        var next = _workspace.State.Settings with {
+            TranslateProvider = TranslationService.ProviderCustom,
+            TranslateCustomBaseUrl = TranslateCustomBaseUrl,
+            TranslateCustomModelId = modelId,
+            TranslateCustomApiKey = apiKey
+        };
+        if (TrySave(next)) {
+            TranslateCustomStatus = "已保存";
+            _workspace.Desktop.ShowNotification(DesktopNotificationType.Success, "已保存翻译设置", modelId);
+        }
     }
 
     private bool TrySave(AppSettings settings) {

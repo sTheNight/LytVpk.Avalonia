@@ -22,6 +22,7 @@ internal sealed partial class WorkshopTileViewModel(WorkshopItem item) : Observa
 internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : ObservableObject {
     private const int PageSize = 50;
     private const string QueryKey = "workshop-query";
+    private const string TranslateKey = "workshop-detail-translate";
     private const string WatchListHint = "在物品详情页点击「稍后再看」，就能在这里找到它。";
     private static readonly IReadOnlyList<SelectOption> SortList = [
         new("热门趋势", "trend"),
@@ -79,9 +80,26 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPreview))]
     public partial Bitmap? Preview { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Description))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Description)), NotifyPropertyChangedFor(nameof(CanTranslateDetail))]
     public partial bool IsLoadingDetail { get; private set; }
     [ObservableProperty] public partial bool HasCreator { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TranslateButtonLabel), nameof(CanTranslateDetail))]
+    public partial bool IsTranslating { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TranslateButtonLabel), nameof(ShowTranslatedTitle), nameof(ActiveDescriptionTranslations))]
+    public partial bool IsShowingTranslation { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowTranslatedTitle))]
+    public partial string? TranslatedTitle { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ActiveDescriptionTranslations))]
+    public partial IReadOnlyDictionary<string, string>? DescriptionTranslations { get; private set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTranslationError))]
+    public partial string? TranslationError { get; private set; }
+    public bool HasTranslationError => !string.IsNullOrEmpty(TranslationError);
+    public bool ShowTranslatedTitle => IsShowingTranslation && !string.IsNullOrWhiteSpace(TranslatedTitle);
+    public IReadOnlyDictionary<string, string>? ActiveDescriptionTranslations =>
+        IsShowingTranslation ? DescriptionTranslations : null;
+    public bool CanTranslateDetail => !IsTranslating && !IsLoadingDetail && Detail is not null;
+    public string TranslateButtonLabel => IsTranslating ? "翻译中…" : IsShowingTranslation ? "显示原文" : "翻译";
+    private string? _translatedDetailId;
     public bool Empty => Results.Count == 0;
     public bool HasDetail => Detail is not null;
     public bool HasPreview => Preview is not null;
@@ -274,6 +292,8 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             item = item with { Author = author };
 
         Detail = item;
+        if (!sameItem)
+            ClearTranslation();
         HasCreator = item.Creator is { } creator && WorkshopService.TryParseId(creator) == creator;
         if (string.IsNullOrWhiteSpace(author) && HasCreator &&
             (!sameItem || previous?.Creator != item.Creator || _authorRequest is null))
@@ -309,6 +329,7 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
     private Task BackAsync() {
         Interlocked.Increment(ref _queryGeneration);
         workspace.Tasks.CancelByKey(QueryKey, supersede: true);
+        ClearTranslation();
         Detail = null;
         IsLoadingDetail = false;
         HasCreator = false;
@@ -361,6 +382,63 @@ internal sealed partial class WorkshopViewModel(WorkspaceViewModel workspace) : 
             workspace.SetStatus(removed == 0 ? "已加入稍后再看。" : "已移除稍后再看。");
             return Task.CompletedTask;
         });
+
+    [RelayCommand]
+    private async Task ToggleTranslateDetailAsync() {
+        if (Detail is not { } item || IsTranslating || IsLoadingDetail)
+            return;
+
+        if (IsShowingTranslation) {
+            IsShowingTranslation = false;
+            TranslationError = null;
+            return;
+        }
+
+        if (_translatedDetailId == item.Id && (DescriptionTranslations is { Count: > 0 } || TranslatedTitle is not null)) {
+            IsShowingTranslation = true;
+            TranslationError = null;
+            return;
+        }
+
+        TranslationError = null;
+        IsTranslating = true;
+        var detailId = item.Id;
+        try {
+            ModTranslationResult? result = null;
+            var config = TranslationConfig.FromSettings(workspace.State.Settings);
+            var title = item.Label;
+            var description = item.Description;
+            var status = await workspace.RunTaskAsync(
+                new TaskOptions(TaskKind.Network, "正在翻译工坊详情…", Key: TranslateKey,
+                    Conflict: TaskConflictPolicy.ReplacePrevious, BlocksExit: false, ErrorNotificationTitle: "翻译失败"),
+                async token => {
+                    result = await TranslationService.Shared.TranslateModAsync(title, description, config, token);
+                });
+
+            if (status == TaskRunStatus.Completed && result is not null && Detail?.Id == detailId) {
+                TranslatedTitle = result.Title;
+                DescriptionTranslations = result.ToLookup();
+                _translatedDetailId = detailId;
+                IsShowingTranslation = true;
+            } else if (status == TaskRunStatus.Failed && Detail?.Id == detailId) {
+                TranslationError = "翻译失败，请稍后重试。";
+            }
+        } catch (Exception exception) when (TaskCoordinator.IsHandledException(exception)) {
+            if (Detail?.Id == detailId)
+                TranslationError = exception.Message;
+        } finally {
+            IsTranslating = false;
+        }
+    }
+
+    private void ClearTranslation() {
+        workspace.Tasks.CancelByKey(TranslateKey, supersede: true);
+        _translatedDetailId = null;
+        IsShowingTranslation = false;
+        TranslatedTitle = null;
+        DescriptionTranslations = null;
+        TranslationError = null;
+    }
 
     [RelayCommand]
     private Task DownloadAsync() => Detail is { } item ? workspace.Downloads.DownloadAsync(item) : Task.CompletedTask;

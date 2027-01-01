@@ -28,9 +28,12 @@ public sealed partial class RichDescription : UserControl {
     [GeneratedStyledProperty]
     public partial bool IsRaw { get; set; }
 
+    [GeneratedStyledProperty]
+    public partial IReadOnlyDictionary<string, string>? Translations { get; set; }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
         base.OnPropertyChanged(change);
-        if (change.Property == MarkupProperty || change.Property == IsRawProperty)
+        if (change.Property == MarkupProperty || change.Property == IsRawProperty || change.Property == TranslationsProperty)
             Rebuild();
     }
 
@@ -68,9 +71,11 @@ public sealed partial class RichDescription : UserControl {
         var blocks = ParseBlocks(text);
         foreach (var block in blocks) {
             switch (block) {
-                case HeadingBlock heading:
-                    panel.Children.Add(BuildHeading(heading, panel.Children.Count == 0));
+                case HeadingBlock heading: {
+                    var control = BuildHeading(heading, panel.Children.Count == 0);
+                    panel.Children.Add(AppendTranslation(control, heading.Content));
                     break;
+                }
                 case QuoteBlock quote:
                     panel.Children.Add(BuildQuote(quote, depth + 1));
                     break;
@@ -91,8 +96,10 @@ public sealed partial class RichDescription : UserControl {
                     break;
                 case ParagraphBlock paragraph:
                     var trimmed = paragraph.Content.Trim('\n');
-                    if (!string.IsNullOrWhiteSpace(trimmed))
-                        panel.Children.Add(CreateInlineBlock(trimmed, fontSize: 14, lineHeight: 22));
+                    if (!string.IsNullOrWhiteSpace(trimmed)) {
+                        var control = CreateInlineBlock(trimmed, fontSize: 14, lineHeight: 22);
+                        panel.Children.Add(AppendTranslation(control, trimmed));
+                    }
                     break;
             }
         }
@@ -742,6 +749,97 @@ public sealed partial class RichDescription : UserControl {
         }
     }
 
+    private Control AppendTranslation(Control original, string markup) {
+        if (Translations is not { Count: > 0 } map)
+            return original;
+
+        var key = NormalizeTranslationKey(markup);
+        if (string.IsNullOrEmpty(key) || !map.TryGetValue(key, out var translated))
+            return original;
+
+        var cleanTranslated = translated.Trim();
+        if (string.IsNullOrEmpty(cleanTranslated) ||
+            string.Equals(CollapseWhitespace(key), CollapseWhitespace(cleanTranslated), StringComparison.Ordinal))
+            return original;
+
+        var accentBar = new Border {
+            Width = 2,
+            CornerRadius = new CornerRadius(1)
+        };
+        accentBar[!Border.BackgroundProperty] = this.GetResourceObservable("AccentBrush").ToBinding();
+
+        var text = new SelectableTextBlock {
+            Text = cleanTranslated,
+            FontSize = 13,
+            LineHeight = 20,
+            TextWrapping = TextWrapping.Wrap
+        };
+        text[!TextBlock.ForegroundProperty] = this.GetResourceObservable("MutedBrush").ToBinding();
+
+        var note = new Grid {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            ColumnSpacing = 8,
+            Margin = new Thickness(0, 2, 0, 2)
+        };
+        note.Children.Add(accentBar);
+        Grid.SetColumn(text, 1);
+        note.Children.Add(text);
+
+        return new StackPanel {
+            Spacing = 3,
+            Children = { original, note }
+        };
+    }
+
+    internal static IReadOnlyList<string> ExtractTranslatableTexts(string? raw) {
+        if (string.IsNullOrWhiteSpace(raw))
+            return [];
+
+        var decoded = NormalizeLineEndings(WebUtility.HtmlDecode(raw) ?? "");
+        var results = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        CollectTranslatableTexts(decoded, depth: 0, results, seen);
+        return results;
+    }
+
+    private static void CollectTranslatableTexts(string text, int depth, List<string> results, HashSet<string> seen) {
+        if (depth >= MaxDepth)
+            return;
+
+        foreach (var block in ParseBlocks(text)) {
+            switch (block) {
+                case HeadingBlock heading:
+                    AddTranslatable(heading.Content, results, seen);
+                    break;
+                case ParagraphBlock paragraph:
+                    AddTranslatable(paragraph.Content.Trim('\n'), results, seen);
+                    break;
+                case ListBlock list:
+                    foreach (var item in list.Items)
+                        CollectTranslatableTexts(item.Trim(), depth + 1, results, seen);
+                    break;
+                case QuoteBlock quote:
+                    CollectTranslatableTexts(quote.Content.Trim(), depth + 1, results, seen);
+                    break;
+                case SpoilerBlock spoiler:
+                    CollectTranslatableTexts(spoiler.Content.Trim(), depth + 1, results, seen);
+                    break;
+            }
+        }
+    }
+
+    private static void AddTranslatable(string markup, List<string> results, HashSet<string> seen) {
+        var key = NormalizeTranslationKey(markup);
+        if (string.IsNullOrEmpty(key) || !TranslationService.HasTranslatableLetters(key))
+            return;
+        if (seen.Add(key))
+            results.Add(key);
+    }
+
+    internal static string NormalizeTranslationKey(string markup) => StripTags(markup).Trim();
+
+    private static string CollapseWhitespace(string value) => WhitespaceRun().Replace(value.Trim(), " ");
+
     private static string StripTags(string markup) => AnyTag().Replace(markup, "").Trim();
 
     private readonly record struct InlineStyle(bool Bold = false, bool Italic = false, bool Underline = false,
@@ -779,6 +877,9 @@ public sealed partial class RichDescription : UserControl {
 
     [GeneratedRegex(@"\[/?[a-z0-9*]+(?:=[^\]\r\n]+)?\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex AnyTag();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex WhitespaceRun();
 
     [GeneratedRegex("""https?\\?://[^\s<>\[\]()（）"'，。；！？]+""",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]

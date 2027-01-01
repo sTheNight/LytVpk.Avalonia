@@ -68,6 +68,7 @@ internal sealed partial class WorkspaceViewModel : ObservableObject {
         State = state;
         Desktop = desktop;
         WorkshopService.ConfigureNetwork(state.Settings);
+        TranslationService.ConfigureNetwork(state.Settings);
         _idleStatus = state.ReadWarning ?? "就绪";
         Status = _idleStatus.Replace('\n', ' ');
         Message = _idleStatus;

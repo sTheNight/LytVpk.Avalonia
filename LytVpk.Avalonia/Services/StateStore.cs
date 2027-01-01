@@ -76,6 +76,10 @@ internal sealed record AppSettings {
     public bool? WorkshopMetaEnabled { get; init; }
     public bool? PreferPermanentDelete { get; init; }
     public int? MaxConcurrentDownloads { get; init; }
+    public string? TranslateProvider { get; init; }
+    public string? TranslateCustomBaseUrl { get; init; }
+    public string? TranslateCustomModelId { get; init; }
+    public string? TranslateCustomApiKey { get; init; }
 }
 
 internal sealed class StateStore {
